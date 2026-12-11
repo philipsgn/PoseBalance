@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import csv
 import json
 import random
@@ -173,21 +174,25 @@ def train_one(kind, x, y, w, epochs, batch_size, seed):
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, epochs))
     keep = w > 0
-    tx = torch.from_numpy(x[keep]).to(device)
-    ty = torch.from_numpy(y[keep]).to(device)
-    tw = torch.from_numpy(w[keep]).to(device)
+    ids_clean = np.flatnonzero(keep)
+    if not len(ids_clean): raise ValueError("No valid clean training frames")
     model.train()
     for _ in range(epochs):
-        order = torch.randperm(len(tx), device=device)
-        for ids in order.split(batch_size):
-            pred = model(tx[ids])
-            loss = (((pred - ty[ids]) ** 2).mean(dim=1) * tw[ids]).sum() / tw[ids].sum().clamp_min(1.0)
+        order = np.random.permutation(ids_clean)
+        for start in range(0,len(order),batch_size):
+            ids = order[start:start+batch_size]
+            xb = torch.from_numpy(x[ids]).to(device)
+            yb = torch.from_numpy(y[ids]).to(device)
+            wb = torch.from_numpy(w[ids]).to(device)
+            pred = model(xb)
+            loss = (((pred - yb) ** 2).mean(dim=1) * wb).sum() / wb.sum().clamp_min(1.0)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
         sched.step()
     model.eval()
-    del tx, ty, tw
+    del opt, sched, xb, yb, wb, pred, loss
+    gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
     return model
@@ -223,12 +228,19 @@ def _load_source_bundle(source_kind, root=DATA, cache_dir=Path("splits/rehab24_g
                     with np.load(npz_p) as d:
                         kpts = d["coco17"].astype(np.float32)
                         a2_arr = d["angles9"].astype(np.float32)
+                        if kpts.shape != (len(a2_arr),17,3):
+                            raise ValueError(f"Cache shape mismatch {npz_p}")
                         n = min(len(a2_arr), len(a3))
                         a2_arr = a2_arr[:n]
                         conf = np.stack([coco17_joint_confidences_to_angles9(kpts[i]) for i in range(n)], axis=0)
                         if "valid_mask" in d:
+                            if d["valid_mask"].shape != (len(kpts),):
+                                raise ValueError(f"Invalid valid_mask shape {npz_p}")
                             vm = d["valid_mask"][:n].astype(np.float32)[:, None]
                             conf = conf * vm
+                if n == 0 or not np.isfinite(a2_arr).all() or not np.isfinite(a3[:n]).all():
+                    raise ValueError(f"Empty/nonfinite recording {vid}-{cam}")
+                valid = np.any(conf > 0,axis=1)
                 win, tgt, _ = build_causal_examples([(a2_arr, conf, a3[:n], 1.0, ex_id)])
                 lw = np.zeros(n, np.float32)
                 rep_slices = []
@@ -242,15 +254,20 @@ def _load_source_bundle(source_kind, root=DATA, cache_dir=Path("splits/rehab24_g
                         "lo": lo, "hi": hi, "exercise_id": ex_id, "subtype": r["exercise_subtype"],
                         "correctness": r["correctness"], "mocap_erroneous": r["mocap_erroneous"],
                     })
+                for r in reps:
+                    if r["mocap_erroneous"]:
+                        lw[max(0,r["first_frame"]):min(n,r["last_frame"]+1)] = 0.0
+                lw *= valid
                 bundle[(vid, cam)] = {
                     "video_id": vid, "camera": cam, "person_id": str(reps[0]["person_id"]),
-                    "win": win, "raw": a2_arr, "gt3d": a3[:n], "tgt": tgt, "lw": lw, "reps": rep_slices,
+                    "valid": valid, "win": win, "raw": a2_arr, "gt3d": a3[:n], "tgt": tgt, "lw": lw, "reps": rep_slices,
                 }
     return bundle
 
 
 def _predict_recording(model, win, raw, batch_size=512):
     import torch
+    model.eval()
     device = next(model.parameters()).device
     deltas = []
     with torch.no_grad():
@@ -263,28 +280,47 @@ def _predict_recording(model, win, raw, batch_size=512):
 
 def _score_bundle_slices(items):
     from sklearn.metrics import f1_score
-    raw_err, cal_err, y_true, y_raw, y_cal = [], [], [], [], []
-    for rec, cal in items:
+    raw_err,cal_err = [],[]
+    labels = {"all":([],[],[]),"clean":([],[],[])}
+    abstained = 0
+    for rec,cal in items:
         for rep in rec["reps"]:
-            if rep["mocap_erroneous"] == 1:
-                continue
-            lo, hi = rep["lo"], rep["hi"]
-            raw_err.append(rec["raw"][lo:hi] - rec["gt3d"][lo:hi])
-            cal_err.append(cal[lo:hi] - rec["gt3d"][lo:hi])
-            y_true.append(rep["correctness"])
-            y_raw.append(evaluate_rep_correctness(rep["exercise_id"], rec["raw"][lo:hi], rep["subtype"])["correct"])
-            y_cal.append(evaluate_rep_correctness(rep["exercise_id"], cal[lo:hi], rep["subtype"])["correct"])
-    re = np.concatenate(raw_err, axis=0)
-    ce = np.concatenate(cal_err, axis=0)
-    return {
-        "clean_view_reps": len(y_true),
-        "raw_mae_deg": float(np.mean(np.abs(re))),
-        "raw_rmse_deg": float(np.sqrt(np.mean(re ** 2))),
-        "cal_mae_deg": float(np.mean(np.abs(ce))),
-        "cal_rmse_deg": float(np.sqrt(np.mean(ce ** 2))),
-        "raw_rep_macro_f1": float(f1_score(y_true, y_raw, average="macro", zero_division=0)),
-        "cal_rep_macro_f1": float(f1_score(y_true, y_cal, average="macro", zero_division=0)),
-    }
+            lo,hi = rep["lo"],rep["hi"]
+            valid = rec.get("valid",np.ones(len(cal),dtype=bool))[lo:hi]
+            if not valid.any():
+                abstained += 1; continue
+            raw = rec["raw"][lo:hi][valid]; predicted=cal[lo:hi][valid]
+            if not rep["mocap_erroneous"]:
+                raw_err.append(raw-rec["gt3d"][lo:hi][valid])
+                cal_err.append(predicted-rec["gt3d"][lo:hi][valid])
+            yr=evaluate_rep_correctness(rep["exercise_id"],raw,rep["subtype"])["correct"]
+            yc=evaluate_rep_correctness(rep["exercise_id"],predicted,rep["subtype"])["correct"]
+            for key in (("all",) if rep["mocap_erroneous"] else ("all","clean")):
+                labels[key][0].append(rep["correctness"]);labels[key][1].append(yr);labels[key][2].append(yc)
+    if not raw_err: raise ValueError("No valid clean evaluation frames")
+    re,ce=np.concatenate(raw_err),np.concatenate(cal_err)
+    out={"raw_mae_deg":float(np.mean(np.abs(re))),"cal_mae_deg":float(np.mean(np.abs(ce))),
+         "raw_rmse_deg":float(np.sqrt(np.mean(re**2))),"cal_rmse_deg":float(np.sqrt(np.mean(ce**2))),
+         "abstained_view_reps":abstained}
+    for key,(truth,yr,yc) in labels.items():
+        out[key+"_view_reps"]=len(truth)
+        out["raw_rep_macro_f1_"+key]=float(f1_score(truth,yr,labels=[0,1],average="macro",zero_division=0))
+        out["cal_rep_macro_f1_"+key]=float(f1_score(truth,yc,labels=[0,1],average="macro",zero_division=0))
+    return out
+
+
+def validate_fold(train,test):
+    if not train or not test: raise ValueError("Empty fold")
+    if {v["person_id"] for v in train} & {v["person_id"] for v in test}:
+        raise ValueError("Subject leakage in evaluation fold")
+    if {v["video_id"] for v in train} & {v["video_id"] for v in test}:
+        raise ValueError("Recording leakage in evaluation fold")
+
+
+def release_cuda():
+    import torch
+    gc.collect()
+    if torch.cuda.is_available(): torch.cuda.empty_cache()
 
 
 def _export_and_probe_onnx(model, out_path: Path):
@@ -302,6 +338,7 @@ def _export_and_probe_onnx(model, out_path: Path):
         dynamic_axes={"input": {0: "batch"}, "residual_deg": {0: "batch"}},
         **export_kw,
     )
+    model_cpu.eval()
     sess = ort.InferenceSession(str(out_path), providers=["CPUExecutionProvider"])
     probe = np.random.default_rng(7).normal(size=(1, WINDOW_SIZE, INPUT_DIM)).astype(np.float32)
     with torch.no_grad():
@@ -332,6 +369,7 @@ def evaluate_source(source_kind, split, bundle, candidates, seeds, epochs, batch
                 test_vids = set(fold["test_recordings"])
                 tr = [v for k, v in bundle.items() if v["video_id"] in train_vids]
                 te = [v for k, v in bundle.items() if v["video_id"] in test_vids]
+                validate_fold(tr,te)
                 tx = np.concatenate([v["win"] for v in tr], axis=0)
                 ty = np.concatenate([v["tgt"] for v in tr], axis=0)
                 tw = np.concatenate([v["lw"] for v in tr], axis=0)
@@ -340,25 +378,29 @@ def evaluate_source(source_kind, split, bundle, candidates, seeds, epochs, batch
                 for rec in te:
                     oof_items.append((rec, _predict_recording(m, rec["win"], rec["raw"])))
                 del m
+                release_cuda()
             loso_runs.append(_score_bundle_slices(oof_items))
 
             cv_items = []
-            for tr_cam, te_cam in (("c17", "c18"), ("c18", "c17")):
-                tr = [v for k, v in bundle.items() if v["camera"] == tr_cam]
-                te = [v for k, v in bundle.items() if v["camera"] == te_cam]
-                tx = np.concatenate([v["win"] for v in tr], axis=0)
-                ty = np.concatenate([v["tgt"] for v in tr], axis=0)
-                tw = np.concatenate([v["lw"] for v in tr], axis=0)
-                m = train_one(kind, tx, ty, tw, epochs, batch_size, seed)
-                del tx, ty, tw
-                for rec in te:
-                    cv_items.append((rec, _predict_recording(m, rec["win"], rec["raw"])))
-                del m
+            for fold in folds:
+                for tr_cam, te_cam in (("c17", "c18"), ("c18", "c17")):
+                    tr = [v for k, v in bundle.items() if v["camera"] == tr_cam and v["video_id"] in set(fold["train_recordings"])]
+                    te = [v for k, v in bundle.items() if v["camera"] == te_cam and v["video_id"] in set(fold["test_recordings"])]
+                    validate_fold(tr,te)
+                    tx = np.concatenate([v["win"] for v in tr], axis=0)
+                    ty = np.concatenate([v["tgt"] for v in tr], axis=0)
+                    tw = np.concatenate([v["lw"] for v in tr], axis=0)
+                    m = train_one(kind, tx, ty, tw, epochs, batch_size, seed)
+                    del tx, ty, tw
+                    for rec in te:
+                        cv_items.append((rec, _predict_recording(m, rec["win"], rec["raw"])))
+                    del m
+                    release_cuda()
             cv_runs.append(_score_bundle_slices(cv_items))
 
         def agg(runs):
             out = {}
-            for key in ("raw_mae_deg", "cal_mae_deg", "raw_rmse_deg", "cal_rmse_deg", "raw_rep_macro_f1", "cal_rep_macro_f1"):
+            for key in ("raw_mae_deg", "cal_mae_deg", "raw_rmse_deg", "cal_rmse_deg", "raw_rep_macro_f1_all", "cal_rep_macro_f1_all", "raw_rep_macro_f1_clean", "cal_rep_macro_f1_clean"):
                 vals = [r[key] for r in runs]
                 out[key] = {
                     "mean": float(np.mean(vals)),
@@ -392,19 +434,22 @@ def main(argv=None):
     seeds = (args.seed,) if args.seed is not None else tuple(args.seeds)
     candidates = tuple(args.candidates)
     sources = ["gate_b", "oracle_2d"] if args.source == "both" else [args.source]
-    results = {"protocol": "10-subject LOSO + Cross-View (c17<->c18), 15 mocap_erroneous masked (1057 clean reps)", "sources": {}}
+    results = {"protocol": "10-subject LOSO + subject-disjoint Cross-View LOSO (c17<->c18), 15 mocap_erroneous masked (1057 clean reps)", "sources": {}}
     primary_bundle = None
     primary_winner = None
     for src in sources:
         bundle = _load_source_bundle(src, args.data_root, Path(args.cache_dir))
         if len(bundle) < 130:
-            results["sources"][src] = {"status": "UNVERIFIED", "loaded_views": len(bundle), "expected_views": 130}
-            continue
+            raise ValueError(f"Incomplete {src}: {len(bundle)}/130 views; refusing partial benchmark")
+        print(f"Loaded {len(bundle)} views for {src}",flush=True)
         rep = evaluate_source(src, split, bundle, candidates, seeds, args.epochs, args.batch_size)
         results["sources"][src] = rep
         if primary_bundle is None or src == "gate_b":
             primary_bundle = bundle
             primary_winner = rep["winner"]
+        if bundle is not primary_bundle:
+            del bundle
+            gc.collect()
     if primary_bundle is not None and primary_winner is not None:
         all_items = list(primary_bundle.values())
         tx = np.concatenate([v["win"] for v in all_items], axis=0)

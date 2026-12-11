@@ -29,12 +29,12 @@ def test_train_tab1_loader_and_helpers():
     curve = compute_risk_coverage_curve(y, probs)
     assert len(curve) == 7 and curve[0]["macro_f1"] >= curve[-1]["macro_f1"]
     assert select_gate_a_winner({
-        "DRF": {"macro_f1_summary": {"mean": 0.80}, "onnx_cpu_clip_ms": 20.0},
-        "CTR-GCN-lite": {"macro_f1_summary": {"mean": 0.805}, "onnx_cpu_clip_ms": 19.0},
+        "DRF": {"validation_macro_f1_summary": {"mean": 0.80}, "onnx_cpu_clip_ms": 20.0},
+        "CTR-GCN-lite": {"validation_macro_f1_summary": {"mean": 0.805}, "onnx_cpu_clip_ms": 19.0},
     }) == "DRF"
     assert select_gate_a_winner({
-        "DRF": {"macro_f1_summary": {"mean": 0.80}, "onnx_cpu_clip_ms": 20.0},
-        "CTR-GCN-lite": {"macro_f1_summary": {"mean": 0.815}, "onnx_cpu_clip_ms": 19.0},
+        "DRF": {"validation_macro_f1_summary": {"mean": 0.80}, "onnx_cpu_clip_ms": 20.0},
+        "CTR-GCN-lite": {"validation_macro_f1_summary": {"mean": 0.815}, "onnx_cpu_clip_ms": 19.0},
     }) == "CTR-GCN-lite"
 
 def test_real_pickle_load_if_available():
@@ -63,3 +63,24 @@ def test_conditional_torch_onnx_parity():
     from scripts.train_tab1_cloud import build_model, export_onnx
     model=build_model("DRF"); diff, _ = export_onnx(model,Path(".tmp_test_tab1.onnx")); assert diff<=1e-4
     Path(".tmp_test_tab1.onnx").unlink(missing_ok=True)
+
+
+def test_internal_validation_requires_real_subject_map():
+    from scripts.train_tab1_cloud import internal_validation_indices
+    with pytest.raises(ValueError, match="Subject-disjoint"):
+        internal_validation_indices(np.array([0,1,2]), ["a","b","c"], None)
+    ids=[str(i) for i in range(30)]
+    subjects={sid:str(int(sid)//3) for sid in ids}
+    y=np.array([i%3 for i in range(30)])
+    tr,va=internal_validation_indices(y,ids,subjects)
+    assert not ({subjects[ids[i]] for i in tr} & {subjects[ids[i]] for i in va})
+    assert set(y[tr]) == set(y[va]) == {0,1,2}
+
+
+def test_quality_floor_rejects_collapse_and_baseline():
+    from scripts.train_tab1_cloud import passes_quality_floor
+    info={"macro_f1_summary":{"mean":.2},"majority_baseline_macro_f1":.239,
+          "per_seed":[{"recall_negative":1.,"recall_neutral":0.,"recall_positive":0.}]}
+    assert not passes_quality_floor(info)
+    info["macro_f1_summary"]["mean"]=.8
+    assert not passes_quality_floor(info)

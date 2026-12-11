@@ -93,3 +93,35 @@ def test_vectorized_causal_windows_match_stepwise():
 def test_visibility_mapping_is_nine_angles():
     p = np.ones((17, 3), dtype=np.float32)
     assert coco17_joint_confidences_to_angles9(p).shape == (9,)
+
+
+def test_fold_rejects_shared_subject_and_recording():
+    from scripts.train_tab3_cloud import validate_fold
+    a={"person_id":"1","video_id":"A"}
+    with pytest.raises(ValueError,match="Subject leakage"):
+        validate_fold([a],[{"person_id":"1","video_id":"B"}])
+    with pytest.raises(ValueError,match="Recording leakage"):
+        validate_fold([a],[{"person_id":"2","video_id":"A"}])
+    validate_fold([a],[{"person_id":"2","video_id":"B"}])
+
+
+def test_bundle_masks_bad_mocap_and_invalid_cache(tmp_path,monkeypatch):
+    import io,zipfile
+    from scripts import train_tab3_cloud as tr
+    def payload(a):
+        b=io.BytesIO();np.save(b,a);return b.getvalue()
+    for name in ("2d_joints.zip","3d_joints.zip"):
+        with zipfile.ZipFile(tmp_path/name,"w") as z:
+            if name=="3d_joints.zip":z.writestr("Ex1/PM_000-30fps.npy",payload(np.ones((5,26,4))))
+    rows=[{"exercise_id":1,"video_id":"PM_000","person_id":1,"first_frame":0,"last_frame":4,
+           "exercise_subtype":"","correctness":1,"mocap_erroneous":0},
+          {"exercise_id":1,"video_id":"PM_000","person_id":1,"first_frame":2,"last_frame":3,
+           "exercise_subtype":"","correctness":0,"mocap_erroneous":1}]
+    monkeypatch.setattr(tr,"load_rehab24",lambda root:rows)
+    monkeypatch.setattr(tr,"compute_angles_rehab3d",lambda a:np.full((len(a),9),90,dtype=np.float32))
+    for cam in ("c17","c18"):
+        np.savez(tmp_path/f"PM_000-{cam}.npz",coco17=np.ones((5,17,3)),angles9=np.full((5,9),80),valid_mask=np.array([1,0,1,1,1]))
+    bundle=tr._load_source_bundle("gate_b",tmp_path,tmp_path)
+    for rec in bundle.values():np.testing.assert_array_equal(rec["lw"],[1,0,0,0,1])
+    scores=tr._score_bundle_slices([(r,r["raw"]) for r in bundle.values()])
+    assert scores["all_view_reps"]==4 and scores["clean_view_reps"]==2

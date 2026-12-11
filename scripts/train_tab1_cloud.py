@@ -7,6 +7,7 @@ against `splits/Scoliosis1K_118.json` (`744` train / `749` test).
 from __future__ import annotations
 
 import argparse
+import gc
 import inspect
 import json
 import pickle
@@ -85,7 +86,7 @@ def compute_risk_coverage_curve(
     for cov in quantiles:
         k = max(1, int(round(cov * n)))
         keep = order[:k]
-        f1 = float(f1_score(y_true[keep], preds[keep], average="macro", zero_division=0))
+        f1 = float(f1_score(y_true[keep], preds[keep], average="macro", labels=[0, 1, 2], zero_division=0))
         acc = float(accuracy_score(y_true[keep], preds[keep]))
         curve.append(
             {
@@ -100,83 +101,91 @@ def compute_risk_coverage_curve(
 
 
 def build_model(backbone: str = "DRF"):
-    """Construct compact ONNX-friendly PyTorch gait classifier (DRF, CTR-GCN-lite, ST-GCN-lite)."""
+    """Compact research variants; not reproductions of published DRF/GCN weights."""
     import torch
     from torch import nn
+    if backbone not in ("DRF", "CTR-GCN-lite", "ST-GCN-lite"):
+        raise ValueError(backbone)
+    # COCO-17 anatomical edges, symmetric message passing plus self connections.
+    edges = ((0,1),(0,2),(1,3),(2,4),(3,5),(4,6),(5,6),(5,7),(7,9),
+             (6,8),(8,10),(5,11),(6,12),(11,12),(11,13),(13,15),(12,14),(14,16))
+    adj = torch.eye(17)
+    for u,v in edges:
+        adj[u,v] = adj[v,u] = 1.0
+    adj = adj / adj.sum(dim=0, keepdim=True)
 
-    if backbone == "DRF":
-        class DRFNet(nn.Module):
-            def __init__(self):
-                super().__init__()
-                self.skel_branch = nn.Sequential(
-                    nn.Conv2d(3, 32, (5, 1), padding=(2, 0)),
-                    nn.BatchNorm2d(32),
-                    nn.ReLU(),
-                    nn.Conv2d(32, 64, (3, 1), padding=(1, 0)),
-                    nn.BatchNorm2d(64),
-                    nn.ReLU(),
-                    nn.AdaptiveAvgPool2d((1, 17)),
-                    nn.Flatten(),
-                    nn.Linear(64 * 17, 64),
-                    nn.ReLU(),
-                )
-                self.pav_branch = nn.Sequential(
-                    nn.Linear(3, 16),
-                    nn.ReLU(),
-                )
-                self.head = nn.Linear(64 + 16, 3)
+    class GraphTemporal(nn.Module):
+        def __init__(self, cin, cout, adaptive=False):
+            super().__init__()
+            self.register_buffer("adjacency", adj.clone())
+            self.value = nn.Conv2d(cin, cout, 1)
+            self.adaptive = adaptive
+            if adaptive:
+                self.query = nn.Conv2d(cin, cout, 1)
+                self.key = nn.Conv2d(cin, cout, 1)
+                self.alpha = nn.Parameter(torch.zeros(1))
+            self.temporal = nn.Sequential(nn.BatchNorm2d(cout), nn.ReLU(),
+                nn.Conv2d(cout, cout, (5,1), stride=(2,1), padding=(2,0)),
+                nn.BatchNorm2d(cout), nn.ReLU())
+        def forward(self, x):
+            a = self.adjacency
+            if self.adaptive:
+                # Sample- and channel-specific topology refinement (N,C,V,V).
+                q = self.query(x).mean(dim=2)
+                k = self.key(x).mean(dim=2)
+                a = a + self.alpha * torch.tanh(q.unsqueeze(-1) - k.unsqueeze(-2))
+            return self.temporal(torch.matmul(self.value(x), a))
 
-            def forward(self, x, p):
-                return self.head(torch.cat([self.skel_branch(x), self.pav_branch(p)], dim=1))
-
-        return DRFNet()
-
-    if backbone == "CTR-GCN-lite":
-        class CTRGCNLite(nn.Module):
-            def __init__(self):
-                super().__init__()
-                self.net = nn.Sequential(
-                    nn.Conv2d(3, 32, (1, 1)),
-                    nn.BatchNorm2d(32),
-                    nn.ReLU(),
-                    nn.Conv2d(32, 48, (3, 3), padding=(1, 1)),
-                    nn.BatchNorm2d(48),
-                    nn.ReLU(),
-                    nn.Conv2d(48, 48, (5, 1), padding=(2, 0), groups=4),
-                    nn.ReLU(),
-                    nn.AdaptiveAvgPool2d((1, 17)),
-                    nn.Flatten(),
-                    nn.Linear(48 * 17, 64),
-                    nn.ReLU(),
-                )
-                self.head = nn.Linear(64 + 3, 3)
-
-            def forward(self, x, p):
-                return self.head(torch.cat([self.net(x), p], dim=1))
-
-        return CTRGCNLite()
-
-    class STGCNLite(nn.Module):
+    class GaitNet(nn.Module):
         def __init__(self):
             super().__init__()
-            self.net = nn.Sequential(
-                nn.Conv2d(3, 32, (9, 1), padding=(4, 0)),
-                nn.BatchNorm2d(32),
-                nn.ReLU(),
-                nn.Conv2d(32, 64, (5, 3), padding=(2, 1)),
-                nn.BatchNorm2d(64),
-                nn.ReLU(),
-                nn.AdaptiveAvgPool2d((1, 17)),
-                nn.Flatten(),
-                nn.Linear(64 * 17, 64),
-                nn.ReLU(),
-            )
-            self.head = nn.Linear(64 + 3, 3)
+            if backbone == "DRF":
+                self.features = nn.Sequential(
+                    nn.Conv2d(6,32,(5,1),stride=(2,1),padding=(2,0)), nn.BatchNorm2d(32), nn.ReLU(),
+                    nn.Conv2d(32,48,(5,1),stride=(2,1),padding=(2,0)), nn.BatchNorm2d(48), nn.ReLU())
+            else:
+                self.features = nn.Sequential(GraphTemporal(3,32,backbone=="CTR-GCN-lite"),
+                                              GraphTemporal(32,48,backbone=="CTR-GCN-lite"))
+            # Preserve ordered temporal bins and individual joints after temporal convolutions.
+            self.pools = nn.ModuleList([nn.AdaptiveAvgPool2d((t,17)) for t in (1,2,5)])
+            self.pose_head = nn.Sequential(nn.Linear(48*8*17,64),nn.ReLU(),nn.Dropout(0.2))
+            self.pav_branch = nn.Sequential(nn.Linear(3,16),nn.ReLU())
+            self.head = nn.Linear(80,3)
+        def forward(self,x,p):
+            if backbone == "DRF":
+                velocity = torch.cat([torch.zeros_like(x[:,:,:1]), x[:,:,1:]-x[:,:,:-1]],dim=2)
+                x = torch.cat([x,velocity],dim=1)
+            z = self.features(x)
+            z = self.pose_head(torch.cat([pool(z).flatten(1) for pool in self.pools],dim=1))
+            # Keep public PAV contract in ratios/degrees, scale internally for the network.
+            p = p / p.new_tensor([1.,1.,90.])
+            return self.head(torch.cat([z,self.pav_branch(p)],dim=1))
+    return GaitNet()
 
-        def forward(self, x, p):
-            return self.head(torch.cat([self.net(x), p], dim=1))
 
-    return STGCNLite()
+def internal_validation_indices(labels, sequence_ids, subject_map, seed=2026):
+    """Fail closed without real subject identities; never infer subjects from sequence IDs."""
+    if not subject_map or any(sid not in subject_map for sid in sequence_ids):
+        raise ValueError("Subject-disjoint validation requires --subject-map JSON {sequence_id: subject_id}; mapping UNVERIFIED/missing")
+    groups = sorted(set(subject_map[sid] for sid in sequence_ids))
+    rng = np.random.default_rng(seed)
+    best = None
+    for _ in range(1000):
+        vg = set(rng.choice(groups, max(1,round(len(groups)*0.2)), replace=False))
+        va = np.array([i for i,sid in enumerate(sequence_ids) if subject_map[sid] in vg])
+        tr = np.array([i for i,sid in enumerate(sequence_ids) if subject_map[sid] not in vg])
+        if len(tr) and len(va) and len(set(labels[tr])) == len(set(labels[va])) == 3:
+            score = abs(len(va)/len(labels)-0.2) + np.abs(np.bincount(labels[va],minlength=3)/len(va)-np.bincount(labels,minlength=3)/len(labels)).sum()
+            if best is None or score < best[0]: best = (score,tr,va)
+    if best is None:
+        raise ValueError("Cannot construct three-class subject-disjoint internal validation")
+    return best[1],best[2]
+
+
+def release_cuda():
+    import torch
+    gc.collect()
+    if torch.cuda.is_available(): torch.cuda.empty_cache()
 
 
 def _tensorize(
@@ -214,7 +223,7 @@ def _predict_metrics(model, tx: np.ndarray, tp: np.ndarray, ty: np.ndarray, devi
 
     model.eval()
     with torch.no_grad():
-        logits = model(torch.from_numpy(tx).to(device), torch.from_numpy(tp).to(device)).cpu().numpy()
+        logits = np.concatenate([model(torch.from_numpy(tx[i:i+32]).to(device), torch.from_numpy(tp[i:i+32]).to(device)).cpu().numpy() for i in range(0,len(tx),32)])
     prob = torch.softmax(torch.tensor(logits), dim=1).numpy()
     pred = prob.argmax(axis=1)
     try:
@@ -223,7 +232,7 @@ def _predict_metrics(model, tx: np.ndarray, tp: np.ndarray, ty: np.ndarray, devi
         auc = float("nan")
     recalls = recall_score(ty, pred, labels=[0, 1, 2], average=None, zero_division=0)
     return {
-        "macro_f1": round(float(f1_score(ty, pred, average="macro")), 4),
+        "macro_f1": round(float(f1_score(ty, pred, labels=[0,1,2], average="macro", zero_division=0)), 4),
         "accuracy": round(float(accuracy_score(ty, pred)), 4),
         "recall_negative": round(float(recalls[0]), 4),
         "recall_neutral": round(float(recalls[1]), 4),
@@ -237,91 +246,84 @@ def _ci95(values: list[float]) -> dict[str, float]:
     if len(values) < 2:
         return {"mean": round(mean, 4), "ci95_half": 0.0}
     se = statistics.stdev(values) / (len(values) ** 0.5)
-    return {"mean": round(mean, 4), "ci95_half": round(1.96 * se, 4)}
+    return {"mean": round(mean, 4), "ci95_half": round((4.303 if len(values) == 3 else 12.706 if len(values) == 2 else 1.96) * se, 4)}
 
 
-def train_and_evaluate(
-    backbone: str = "DRF",
-    seeds: tuple[int, ...] = (42, 43, 44),
-    epochs: int = 30,
-    batch_size: int = 32,
-    noise_aware_train: bool = True,
-    device: str | None = None,
-    data_root: Path = PKL_ROOT,
-) -> tuple[Any, dict[str, Any]]:
+def train_and_evaluate(backbone="DRF", seeds=(42,43,44), epochs=30, batch_size=32,
+                       noise_aware_train=True, device=None, data_root=PKL_ROOT, subject_map=None):
     import torch
-
+    if epochs < 1 or not seeds: raise ValueError("positive epochs and seeds required")
     data = load_samples(root=data_root)
+    split = json.loads(SPLIT_PATH.read_text(encoding="utf-8"))
+    subject_map = subject_map or {}
+    ids = [str(s) for s in split["TRAIN_SET"]]
+    test_ids = [str(s) for s in split["TEST_SET"]]
+    if any(s not in subject_map for s in ids+test_ids):
+        raise ValueError("Missing verified subject mapping; --subject-map is required for all sequences")
+    if {subject_map[s] for s in ids} & {subject_map[s] for s in test_ids}:
+        raise ValueError("Official train/test subject overlap detected; cannot claim leakage-free evaluation")
+    labels = np.array([y for _,y in data["TRAIN_SET"]])
+    tri,vai = internal_validation_indices(labels,ids,subject_map)
+    train_rows = [data["TRAIN_SET"][i] for i in tri]
+    vx,vp,vy = _tensorize([data["TRAIN_SET"][i] for i in vai])
     dev = device or ("cuda" if torch.cuda.is_available() else "cpu")
-    tx_clean, tp_clean, ty = _tensorize(data["TEST_SET"])
-
-    per_seed: list[dict[str, Any]] = []
-    best_model = None
-    best_f1 = -1.0
-    last_probs = None
-
+    stress_specs = (("clean",0.,0.,0.,0.), ("jitter_dropout_10pct",.02,.10,.10,0.),
+                    ("jitter_dropout_30pct",.04,.30,.30,0.), ("vitpose_to_gate_b_shift",.02,.10,.10,.025))
+    per_seed, stress_runs, validation = [], {s[0]:[] for s in stress_specs}, []
+    best_model,best_val,best_probs = None,-1.,None
+    counts = np.bincount(labels[tri],minlength=3)
+    weights = len(tri)/(3*counts)
     for seed in seeds:
-        random.seed(seed)
-        np.random.seed(seed)
-        torch.manual_seed(seed)
-
-        if noise_aware_train:
-            trx, trp, try_ = _tensorize(
-                data["TRAIN_SET"],
-                noise_std=0.02,
-                joint_dropout=0.10,
-                frame_dropout=0.10,
-                domain_shift_scale=0.015,
-                seed=seed * 1000,
-            )
-        else:
-            trx, trp, try_ = _tensorize(data["TRAIN_SET"])
-
+        random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
+        if torch.cuda.is_available(): torch.cuda.manual_seed_all(seed)
         model = build_model(backbone).to(dev)
-        opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
-        loss_fn = torch.nn.CrossEntropyLoss(weight=torch.tensor(CLASS_WEIGHTS, dtype=torch.float32, device=dev))
-        for _ in range(epochs):
+        opt = torch.optim.AdamW(model.parameters(),lr=1e-3,weight_decay=1e-4)
+        loss_fn = torch.nn.CrossEntropyLoss(weight=torch.tensor(weights,dtype=torch.float32,device=dev))
+        checkpoint,seed_val,best_epoch = None,-1.,None
+        for epoch in range(epochs):
+            # Fresh perturbations each epoch; validation is always clean.
+            trx,trp,try_ = _tensorize(train_rows, .02 if noise_aware_train else 0.,
+                .1 if noise_aware_train else 0., .1 if noise_aware_train else 0.,
+                .015 if noise_aware_train else 0., seed=seed*10000+epoch*1000)
             model.train()
-            order = np.random.permutation(len(try_))
-            for start in range(0, len(order), batch_size):
-                ix = order[start : start + batch_size]
-                xb = torch.from_numpy(trx[ix]).to(dev)
-                pb = torch.from_numpy(trp[ix]).to(dev)
-                yb = torch.from_numpy(try_[ix]).to(dev)
-                opt.zero_grad()
-                loss = loss_fn(model(xb, pb), yb)
-                loss.backward()
-                opt.step()
-
-        metrics, prob = _predict_metrics(model, tx_clean, tp_clean, ty, dev)
-        metrics["seed"] = int(seed)
-        per_seed.append(metrics)
-        if metrics["macro_f1"] > best_f1:
-            best_f1 = metrics["macro_f1"]
-            best_model = model
-            last_probs = prob
-
-    ablation_1: dict[str, Any] = {}
-    stress_specs = (
-        ("clean", 0.0, 0.0, 0.0, 0.0),
-        ("jitter_dropout_10pct", 0.02, 0.10, 0.10, 0.0),
-        ("jitter_dropout_30pct", 0.04, 0.30, 0.30, 0.0),
-        ("vitpose_to_gate_b_shift", 0.02, 0.10, 0.10, 0.025),
-    )
-    for tag, ns, jd, fd, ds in stress_specs:
-        sx, sp, sy = _tensorize(data["TEST_SET"], ns, jd, fd, ds, seed=99)
-        m, _ = _predict_metrics(best_model, sx, sp, sy, dev)
-        ablation_1[tag] = m
-
-    return best_model, {
-        "backbone": backbone,
-        "noise_aware_train": noise_aware_train,
-        "per_seed": per_seed,
-        "macro_f1_summary": _ci95([r["macro_f1"] for r in per_seed]),
-        "recall_neutral_summary": _ci95([r["recall_neutral"] for r in per_seed]),
-        "risk_coverage": compute_risk_coverage_curve(ty, last_probs),
-        "ablation_1": ablation_1,
-    }
+            for ix in np.array_split(np.random.permutation(len(try_)), max(1,int(np.ceil(len(try_)/batch_size)))):
+                opt.zero_grad(set_to_none=True)
+                loss = loss_fn(model(torch.from_numpy(trx[ix]).to(dev),torch.from_numpy(trp[ix]).to(dev)),torch.from_numpy(try_[ix]).to(dev))
+                loss.backward(); opt.step()
+            vm,_ = _predict_metrics(model,vx,vp,vy,dev)
+            if vm["macro_f1"] > seed_val:
+                seed_val,best_epoch = vm["macro_f1"],epoch+1
+                checkpoint = {k:v.detach().cpu().clone() for k,v in model.state_dict().items()}
+        model.load_state_dict(checkpoint)
+        validation.append({"seed":seed,"macro_f1":seed_val,"best_epoch":best_epoch})
+        clean_probs = None
+        for tag,ns,jd,fd,ds in stress_specs:
+            sx,sp,sy = _tensorize(data["TEST_SET"],ns,jd,fd,ds,seed=99)
+            m,prob = _predict_metrics(model,sx,sp,sy,dev)
+            m["seed"] = seed; stress_runs[tag].append(m)
+            if tag == "clean": per_seed.append(m); clean_probs = prob
+        # Seed selection depends exclusively on internal validation, never test.
+        if seed_val > best_val:
+            best_val = seed_val
+            best_model = build_model(backbone).cpu()
+            best_model.load_state_dict(checkpoint); best_model.eval()
+            best_probs = clean_probs
+            selected_seed = seed
+        del model,opt,checkpoint; release_cuda()
+    def aggregate(runs):
+        return {"per_seed":runs, "macro_f1_summary":_ci95([r["macro_f1"] for r in runs])}
+    test_y = np.array([y for _,y in data["TEST_SET"]])
+    majority = int(np.argmax(np.bincount(labels,minlength=3)))
+    baseline = float(f1_score(test_y,np.full_like(test_y,majority),labels=[0,1,2],average="macro",zero_division=0))
+    return best_model, {"backbone":backbone,"architecture":"compact research variant; published reproduction UNVERIFIED",
+        "noise_aware_train":noise_aware_train,"selected_seed":selected_seed,"validation_per_seed":validation,
+        "validation_macro_f1_summary":_ci95([v["macro_f1"] for v in validation]),
+        "validation_train_ids":[ids[i] for i in tri],"validation_ids":[ids[i] for i in vai],
+        "class_weights":weights.tolist(),"majority_baseline_macro_f1":baseline,
+        "per_seed":per_seed,"macro_f1_summary":_ci95([r["macro_f1"] for r in per_seed]),
+        "recall_neutral_summary":_ci95([r["recall_neutral"] for r in per_seed]),
+        "risk_coverage":compute_risk_coverage_curve(test_y,best_probs),
+        "ablation_1":{k:aggregate(v) for k,v in stress_runs.items()}}
 
 
 def export_onnx(model, path: str | Path = REPO_ROOT / "models" / "tab1_gait.onnx", runs_for_latency: int = 30) -> tuple[float, float]:
@@ -345,6 +347,7 @@ def export_onnx(model, path: str | Path = REPO_ROOT / "models" / "tab1_gait.onnx
         dynamic_axes={"skeleton": {0: "batch"}, "pav": {0: "batch"}, "logits": {0: "batch"}},
         **export_kw,
     )
+    model.eval()  # exporter can restore child modes; reset before parity
     sess = ort.InferenceSession(str(out_path), providers=["CPUExecutionProvider"])
     got = sess.run(None, {"skeleton": x.numpy(), "pav": p.numpy()})[0]
     with torch.no_grad():
@@ -362,28 +365,40 @@ def export_onnx(model, path: str | Path = REPO_ROOT / "models" / "tab1_gait.onnx
     return diff, round(latency_ms, 3)
 
 
-def select_gate_a_winner(candidate_summaries: dict[str, dict[str, Any]]) -> str:
-    """Switch from DRF only if alternative beats DRF >= +0.01 Macro-F1 or ties within 0.005 with >=25% lower latency."""
-    drf = candidate_summaries["DRF"]
-    drf_f1 = drf["macro_f1_summary"]["mean"]
-    drf_lat = drf["onnx_cpu_clip_ms"]
-    winner = "DRF"
-    best_f1 = drf_f1
-    for name, info in candidate_summaries.items():
-        if name == "DRF":
-            continue
-        f1 = info["macro_f1_summary"]["mean"]
-        lat = info["onnx_cpu_clip_ms"]
-        beats_margin = (f1 - drf_f1) >= 0.01 and f1 > best_f1
-        ties_faster = abs(f1 - drf_f1) <= 0.005 and lat <= 0.75 * drf_lat
-        if beats_margin or ties_faster:
-            winner = name
-            best_f1 = f1
+def select_gate_a_winner(candidate_summaries):
+    """Choose by internal validation only. Test metrics only veto scientific acceptance."""
+    if not candidate_summaries: return None
+    key = "validation_macro_f1_summary"
+    def score(info): return info[key]["mean"]
+    base = "DRF" if "DRF" in candidate_summaries else next(iter(candidate_summaries))
+    winner = base
+    drf = candidate_summaries[base]
+    for name,info in candidate_summaries.items():
+        beats = score(info)-score(drf) >= .01 and score(info)>score(candidate_summaries[winner])
+        ties = abs(score(info)-score(drf))<=.005 and info["onnx_cpu_clip_ms"]<=.75*drf["onnx_cpu_clip_ms"]
+        if beats or ties: winner=name
     return winner
+
+
+def passes_quality_floor(info):
+    runs=info.get("per_seed",[])
+    return bool(runs) and info["macro_f1_summary"]["mean"] > info["majority_baseline_macro_f1"] and all(
+        r[k]>0 for r in runs for k in ("recall_negative","recall_neutral","recall_positive"))
+
+
+def smoke_summary(data_root=PKL_ROOT):
+    data=load_samples(root=data_root)
+    x,p,y=_tensorize(data["TRAIN_SET"][:3])
+    assert x.shape==(3,3,120,17) and p.shape==(3,3) and np.isfinite(x).all()
+    return {"train_sequences":len(data["TRAIN_SET"]),"test_sequences":len(data["TEST_SET"]),
+            "skeleton_shape":list(x.shape),"subject_disjoint_validation":"UNVERIFIED: requires --subject-map",
+            "gpu_training":"UNVERIFIED"}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Train and evaluate Tab 1 Gate A candidates on Colab/Kaggle T4.")
+    ap.add_argument("--smoke-test", action="store_true")
+    ap.add_argument("--subject-map", type=Path, help="Verified JSON sequence_id -> subject_id for all 1493 sequences")
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44])
@@ -391,11 +406,16 @@ def main() -> None:
     ap.add_argument("--data-root", type=Path, default=PKL_ROOT)
     args = ap.parse_args()
 
+    if args.smoke_test:
+        print(json.dumps(smoke_summary(args.data_root),indent=2)); return
+    if args.subject_map is None:
+        ap.error("--subject-map required; subject-disjoint validation cannot be inferred from sequence IDs")
+    subject_map = json.loads(args.subject_map.read_text(encoding="utf-8"))
     summaries: dict[str, dict[str, Any]] = {}
     models: dict[str, tuple[Any, float]] = {}
     for idx, name in enumerate(args.backbones):
         model, summary = train_and_evaluate(
-            name, seeds=tuple(args.seeds), epochs=args.epochs, batch_size=args.batch_size, noise_aware_train=True, data_root=args.data_root
+            name, seeds=tuple(args.seeds), epochs=args.epochs, batch_size=args.batch_size, noise_aware_train=True, data_root=args.data_root, subject_map=subject_map
         )
         tmp_onnx = REPO_ROOT / "models" / f".tmp_{name}.onnx"
         diff, clip_ms = export_onnx(model, tmp_onnx)
@@ -403,21 +423,26 @@ def main() -> None:
         summary["onnx_max_abs_diff"] = diff
         summary["onnx_cpu_clip_ms"] = clip_ms
         summaries[name] = summary
-        models[name] = (model, diff)
+        models[name] = (model.cpu(), diff)
+        release_cuda()
 
-    winner_name = select_gate_a_winner(summaries) if "DRF" in summaries else args.backbones[0]
-    _, clean_winner_ablation = train_and_evaluate(
-        winner_name, seeds=(args.seeds[0],), epochs=args.epochs, batch_size=args.batch_size, noise_aware_train=False, data_root=args.data_root
+    winner_name = select_gate_a_winner(summaries)
+    clean_model, clean_winner_ablation = train_and_evaluate(
+        winner_name, seeds=tuple(args.seeds), epochs=args.epochs, batch_size=args.batch_size, noise_aware_train=False, data_root=args.data_root, subject_map=subject_map
     )
+    del clean_model
+    release_cuda()
     final_diff, final_ms = export_onnx(models[winner_name][0], REPO_ROOT / "models" / "tab1_gait.onnx")
 
     report = {
-        "status": "MEASURED_CLOUD_T4",
+        "status": "PASS" if passes_quality_floor(summaries[winner_name]) else "FAIL",
+        "training_device": "cuda" if __import__("torch").cuda.is_available() else "cpu",
         "split": str(SPLIT_PATH),
         "candidates": summaries,
         "ablation_1_clean_trained_baseline": clean_winner_ablation["ablation_1"],
-        "winner": winner_name,
-        "winner_rule": "alternative >= +1.0% Macro-F1 vs DRF, or within 0.5% with >=25% lower ONNX CPU latency",
+        "selected_candidate": winner_name,
+        "winner": winner_name if passes_quality_floor(summaries[winner_name]) else None,
+        "winner_rule": "internal validation only: +0.01 Macro-F1 or within 0.005 and 25% faster; test veto: above train-majority baseline and every class recall >0 for every seed",
         "onnx_path": "models/tab1_gait.onnx",
         "onnx_max_abs_diff": final_diff,
         "onnx_cpu_clip_ms": final_ms,
@@ -426,6 +451,8 @@ def main() -> None:
     out_json.parent.mkdir(parents=True, exist_ok=True)
     out_json.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
+    if report["status"] == "FAIL":
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":
