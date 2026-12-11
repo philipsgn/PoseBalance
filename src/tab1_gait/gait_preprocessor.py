@@ -4,6 +4,7 @@ import numpy as np
 
 JOINTS = ("nose","left_eye","right_eye","left_ear","right_ear","left_shoulder","right_shoulder","left_elbow","right_elbow","left_wrist","right_wrist","left_hip","right_hip","left_knee","right_knee","left_ankle","right_ankle")
 T = 120
+PREPROCESSING_VERSION = "torso_v2_missing_joint_interpolation"
 
 def pose_frames_to_array(pose_frames):
     """Convert PoseFrameCOCO17 dictionaries into (frames,17,3) float32."""
@@ -35,10 +36,22 @@ def preprocess_gait_sequence(sequence, frames=T):
     if len(a)==0: a=np.zeros((1,17,3),np.float32)
     a=np.nan_to_num(a,nan=0,posinf=0,neginf=0).astype(np.float32)
     a[...,2]=np.clip(a[...,2],0,1)
+    # A detector dropout is missing data, not a landmark at image pixel (0,0).
+    # Pass-2 gait scoring has the whole clip: interpolate xy only, retaining zero
+    # confidence to identify imputed joints/frames to the network.
+    observed=a[...,2]>0
+    timeline=np.arange(len(a))
+    for joint in range(17):
+        valid=observed[:,joint]
+        for axis in range(2):
+            a[:,joint,axis]=np.interp(timeline,timeline[valid],a[valid,joint,axis]) if valid.any() else 0
     lh,rh,ls,rs=11,12,5,6
     midhip=(a[:,lh,:2]+a[:,rh,:2])*0.5
     midshoulder=(a[:,ls,:2]+a[:,rs,:2])*0.5
     torso=np.linalg.norm(midshoulder-midhip,axis=1)
+    # A torso anchor missing for the entire clip cannot be reconstructed.
+    if not observed[:,[lh,rh,ls,rs]].any(axis=0).all():
+        torso[:]=0
     safe=np.where(torso>1e-6,torso,1.0)
     a[:,:,:2]=(a[:,:,:2]-midhip[:,None,:])/safe[:,None,None]
     a[:,:,:2]=np.where((torso>1e-6)[:,None,None],a[:,:,:2],0)

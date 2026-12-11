@@ -26,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.tab1_gait.gait_preprocessor import apply_ablation1_perturbation, preprocess_gait_sequence
+from src.tab1_gait.gait_preprocessor import PREPROCESSING_VERSION, apply_ablation1_perturbation, preprocess_gait_sequence
 
 SPLIT_PATH = REPO_ROOT / "splits" / "Scoliosis1K_118.json"
 SEQUENCE_SPLIT_PATH = REPO_ROOT / "splits" / "Scoliosis1K_sequence_validation.json"
@@ -447,10 +447,22 @@ def majority_reference_baselines(train_y,test_y):
             "acceptance_baseline_role":"test-majority constant-class oracle; post-selection veto only, never seed/checkpoint/candidate selection"}
 
 
-def passes_quality_floor(info):
+def quality_failure_reasons(info):
+    reasons=[]
     runs=info.get("per_seed",[])
-    return len(runs)==3 and len({r.get("seed") for r in runs})==3 and info["macro_f1_summary"]["mean"] > info["majority_baseline_macro_f1"] and all(
-        r[k]>0 for r in runs for k in ("recall_negative","recall_neutral","recall_positive"))
+    if len(runs)!=3 or len({r.get("seed") for r in runs})!=3:
+        reasons.append("Exactly three distinct seed results are required")
+    if not info["macro_f1_summary"]["mean"]>info["majority_baseline_macro_f1"]:
+        reasons.append("Mean test Macro-F1 does not exceed the majority acceptance baseline")
+    for run in runs:
+        for cls in CLASSES:
+            if not run.get("recall_"+cls,0)>0:
+                reasons.append(f"Seed {run.get('seed')}: {cls} recall is zero")
+    return reasons
+
+
+def passes_quality_floor(info):
+    return not quality_failure_reasons(info)
 
 
 def smoke_summary(data_root=PKL_ROOT):
@@ -463,12 +475,14 @@ def smoke_summary(data_root=PKL_ROOT):
             "evaluation_unit":"sequence", "participant_independence":"NOT_ESTABLISHED; accepted dataset limitation",
             "fit_sequences":len(sequence_validation_indices([y for _,y in data["TRAIN_SET"]],list(range(len(data["TRAIN_SET"]))))[0]),
             "validation_sequences":len(sequence_validation_indices([y for _,y in data["TRAIN_SET"]],list(range(len(data["TRAIN_SET"]))))[1]),
+            "preprocessing_version":PREPROCESSING_VERSION,
             "gpu_training":"UNVERIFIED"}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Train and evaluate Tab 1 Gate A candidates on Colab/Kaggle T4.")
     ap.add_argument("--smoke-test", action="store_true")
+    ap.add_argument("--run-id", help="Notebook run token used to reject stale reports")
     ap.add_argument("--validation-unit",choices=("sequence","subject"),default="sequence")
     ap.add_argument("--subject-map", type=Path, help="Verified JSON sequence_id -> subject_id for all 1493 sequences")
     ap.add_argument("--epochs", type=int, default=30)
@@ -514,7 +528,11 @@ def main() -> None:
     final_diff, final_ms = export_onnx(models[winner_name][0], REPO_ROOT / "models" / "tab1_gait.onnx")
 
     report = {
+        "run_id":args.run_id,
         "status": "PASS" if passes_quality_floor(summaries[winner_name]) else "FAIL",
+        "completion_status":"TRAINING_COMPLETED_GATE_PASS" if passes_quality_floor(summaries[winner_name]) else "TRAINING_COMPLETED_GATE_FAIL",
+        "quality_failure_reasons":quality_failure_reasons(summaries[winner_name]),
+        "preprocessing_version":PREPROCESSING_VERSION,
         "training_device": "cuda" if __import__("torch").cuda.is_available() else "cpu",
         "evaluation_unit":args.validation_unit,
         "participant_independence":"NOT_ESTABLISHED" if args.validation_unit=="sequence" else "VERIFIED_BY_MAPPING",

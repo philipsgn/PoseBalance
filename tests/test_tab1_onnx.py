@@ -189,3 +189,64 @@ def test_notebook02_displays_sd_separately_from_ci(capsys):
     assert "95% seed-mean CI half-width=0.4969" in output
     assert "Clean-training baseline / clean" in output
     assert "not a participant-clustered CI" in output
+
+
+def test_dropout_torso_normalization_is_translation_invariant():
+    a=sample();b=a.copy();b[...,:2]+=np.array([1000.,-500.],np.float32)
+    def corrupt(arr):
+        return apply_ablation1_perturbation(arr,noise_std=0,joint_dropout=.2,frame_dropout=.1,seed=42)
+    damaged=corrupt(a)
+    x,pav=preprocess_gait_sequence(damaged,frames=len(a))
+    shifted,shifted_pav=preprocess_gait_sequence(corrupt(b),frames=len(a))
+    np.testing.assert_allclose(x,shifted,atol=5e-4)
+    assert pav==pytest.approx(shifted_pav,abs=.01)
+    np.testing.assert_array_equal(x[2],damaged[...,2])
+    assert np.isfinite(x).all()
+    all_missing=np.ones_like(a);all_missing[...,2]=0
+    empty,empty_pav=preprocess_gait_sequence(all_missing)
+    assert not empty.any() and not any(empty_pav.values())
+
+
+def test_gate_failure_reasons_preserve_class_recall_veto():
+    from scripts.train_tab1_cloud import quality_failure_reasons,passes_quality_floor
+    info={"macro_f1_summary":{"mean":.4},"majority_baseline_macro_f1":.239,
+          "per_seed":[{"seed":s,"recall_negative":.8,"recall_neutral":.2,"recall_positive":.5} for s in [42,43,44]]}
+    assert not quality_failure_reasons(info)
+    info["per_seed"][0]["recall_neutral"]=0
+    assert "Seed 42: neutral recall is zero" in quality_failure_reasons(info)
+    assert not passes_quality_floor(info)
+    info["per_seed"][0]["recall_neutral"]=.2
+    info["macro_f1_summary"]["mean"]=float("nan")
+    assert not passes_quality_floor(info)
+
+
+@pytest.mark.parametrize("code,fresh",[(2,True),(1,True),(2,False)])
+def test_notebook02_retains_quality_fail_and_propagates_runtime_error(tmp_path,monkeypatch,code,fresh):
+    import json,sys,types,subprocess,zipfile,os
+    notebook=json.loads(Path("notebooks/02_tab1_gait_gate_a_gpu.ipynb").read_text(encoding="utf-8"))
+    for i,cell in enumerate(notebook["cells"]):
+        if cell["cell_type"]=="code":compile("".join(cell["source"]),f"cell{i}","exec")
+    working=tmp_path/"working";working.mkdir()
+    repo=tmp_path/"repo";(repo/"splits").mkdir(parents=True);(repo/"models").mkdir()
+    result_path=repo/"splits"/"gate_a_results.json"
+    report={"status":"FAIL","completion_status":"TRAINING_COMPLETED_GATE_FAIL","winner":None,
+            "quality_failure_reasons":["Seed 42: neutral recall is zero"]}
+    if not fresh:
+        result_path.write_text(json.dumps(report));os.utime(result_path,(1,1))
+    def fake_popen(*args,**kwargs):
+        assert "--train" not in args[0] and "--validation-unit" in args[0]
+        if fresh:
+            report["run_id"]=args[0][args[0].index("--run-id")+1]
+            result_path.write_text(json.dumps(report))
+        return types.SimpleNamespace(stdout=["simulated training log\n"],wait=lambda:code)
+    monkeypatch.setattr(subprocess,"Popen",fake_popen)
+    monkeypatch.setitem(sys.modules,"torch",types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda:True)))
+    source="".join(notebook["cells"][4]["source"]).replace("/kaggle/working/",working.as_posix()+"/")
+    scope={"REPO_DIR":repo,"DATA_ROOT":tmp_path}
+    if code==2 and fresh:exec(source,scope)
+    else:
+        with pytest.raises(subprocess.CalledProcessError):exec(source,scope)
+    with zipfile.ZipFile(working/"notebook02_diagnostics.zip") as z:
+        assert "notebook02_training.log" in z.namelist()
+        assert ("splits/gate_a_results.json" in z.namelist())==fresh
+    assert json.loads(result_path.read_text())["winner"] is None
