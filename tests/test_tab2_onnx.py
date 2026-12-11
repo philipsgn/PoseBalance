@@ -111,3 +111,80 @@ def test_conditional_torch_onnx_parity():
     with torch.no_grad(): expected=model(x).numpy()
     assert float(np.max(np.abs(expected-actual)))<=1e-4
     dest.unlink(missing_ok=True)
+
+
+def test_phone_affine_targets_align_with_pixels():
+    from scripts.train_tab2_cloud import phone_capture
+    class FixedRng:
+        def uniform(self,*args):return 10.
+        def random(self):return 1.
+        def normal(self,*args):return np.zeros(args[-1])
+    xy=_full_points()
+    image=np.zeros((512,256),np.uint8)
+    for x,y in xy:image[int(round(y*512)),int(round(x*256))]=255
+    augmented,points=phone_capture(image,FixedRng(),landmarks=xy)
+    mat=cv2.getRotationMatrix2D((128,256),10.,1.)
+    expected=(xy*np.array([256,512]))@mat[:,:2].T+mat[:,2]
+    np.testing.assert_allclose(points*np.array([256,512]),expected,atol=1e-4)
+    assert not np.allclose(points,xy)
+    for x,y in expected:
+        ix,iy=int(round(x)),int(round(y))
+        assert augmented[max(0,iy-2):iy+3,max(0,ix-2):ix+3].max()>0
+
+
+def test_gate_c_selection_uses_cv_cobb_not_holdout_or_nme():
+    from scripts.train_tab2_cloud import select_gate_c_winner
+    base={'cv_cobb_mae_mean':5.,'cv_nme_mean':.01,'holdout':{'Main_Cobb_MAE':0.}}
+    alt={'cv_cobb_mae_mean':3.9,'cv_nme_mean':.1,'holdout':{'Main_Cobb_MAE':100.}}
+    assert select_gate_c_winner({'hrnet_w18':base,'rtmpose_s':alt})=='rtmpose_s'
+    alt['cv_cobb_mae_mean']=4.5
+    assert select_gate_c_winner({'hrnet_w18':base,'rtmpose_s':alt})=='hrnet_w18'
+
+
+def test_patient_grouping_matches_frozen_audit():
+    from scripts.train_tab2_cloud import patient_group,load_aasce
+    from scripts.eda_audit_all import _extract_aasce_patient_id
+    data=load_aasce()
+    assert all(patient_group(n)==_extract_aasce_patient_id(n) for n in data['filenames'])
+
+
+@pytest.mark.parametrize("candidate",["hrnet_w18","rtmpose_s","rtmpose_m"])
+def test_actual_candidate_loss_export_and_runtime_decode(candidate,tmp_path):
+    import os,sys
+    torch=pytest.importorskip("torch")
+    pytest.importorskip("timm");pytest.importorskip("onnx")
+    ort=pytest.importorskip("onnxruntime")
+    from scripts.train_tab2_cloud import build_model,_compute_landmark_loss,_model_predict,_export_onnx
+    torch.set_num_threads(4);torch.manual_seed(42)
+    model=build_model(candidate,pretrained=False)
+    x=torch.randn(2,3,512,256)
+    loss=_compute_landmark_loss(model,x,torch.from_numpy(np.repeat(_full_points()[None],2,axis=0)))
+    assert torch.isfinite(loss);loss.backward()
+    assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
+    path=tmp_path/f'{candidate}.onnx'
+    result=_export_onnx(model,path,'cpu')
+    assert result['parity_max_abs']<=1e-4 and all(not m.training for m in model.modules())
+    session=ort.InferenceSession(str(path),providers=['CPUExecutionProvider'])
+    raw=session.run(None,{session.get_inputs()[0].name:x[:1].numpy()})
+    xy,conf=XRayLandmarkOnnx(session=session).decode_outputs(raw)
+    with torch.no_grad():expected,expected_conf=_model_predict(model,x[:1])
+    np.testing.assert_allclose(xy,expected.numpy()[0],atol=1e-4,rtol=0)
+    np.testing.assert_allclose(conf,expected_conf.numpy()[0],atol=1e-4,rtol=0)
+
+
+def test_smape_matches_documented_formula_and_pixel_diagonal_nme(monkeypatch):
+    from scripts.train_tab2_cloud import compute_metrics
+    import src.tab2_xray.cobb_solver as solver
+    monkeypatch.setattr(solver,'compute_cobb_output',lambda *a,**k:{'cobb_angles_deg':{'main_thoracic':30.,'proximal_thoracic':20.,'thoracolumbar_lumbar':10.},'convexity_direction':'L'})
+    xy=_full_points()[None];pred=xy+np.array([.01,.02],np.float32)
+    result=compute_metrics(pred,xy,np.array([[60.,40.,20.]]),image_sizes=np.array([[256,512]]))
+    assert result['SMAPE']==pytest.approx(100/3,abs=1e-5)
+    pixels=xy[0]*[256,512]
+    expected=np.linalg.norm(np.array([.01,.02])*[256,512])/np.linalg.norm(pixels.max(0)-pixels.min(0))
+    assert result['NME']==pytest.approx(expected,rel=1e-5)
+
+
+def test_yolo_cleanup_rejects_outside_models_directory(tmp_path):
+    from scripts.train_tab2_cloud import train_yolo11n_pose_baseline
+    with pytest.raises(ValueError,match='child of repository models'):
+        train_yolo11n_pose_baseline({},work_dir=tmp_path)

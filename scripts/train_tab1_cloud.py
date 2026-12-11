@@ -309,7 +309,7 @@ def train_and_evaluate(backbone="DRF", seeds=(42,43,44), epochs=30, batch_size=3
             best_model.load_state_dict(checkpoint); best_model.eval()
             best_probs = clean_probs
             selected_seed = seed
-        del model,opt,checkpoint; release_cuda()
+        del model,opt,checkpoint,loss; release_cuda()
     def aggregate(runs):
         return {"per_seed":runs, "macro_f1_summary":_ci95([r["macro_f1"] for r in runs])}
     test_y = np.array([y for _,y in data["TEST_SET"]])
@@ -382,7 +382,7 @@ def select_gate_a_winner(candidate_summaries):
 
 def passes_quality_floor(info):
     runs=info.get("per_seed",[])
-    return bool(runs) and info["macro_f1_summary"]["mean"] > info["majority_baseline_macro_f1"] and all(
+    return len(runs)==3 and len({r.get("seed") for r in runs})==3 and info["macro_f1_summary"]["mean"] > info["majority_baseline_macro_f1"] and all(
         r[k]>0 for r in runs for k in ("recall_negative","recall_neutral","recall_positive"))
 
 
@@ -408,6 +408,8 @@ def main() -> None:
 
     if args.smoke_test:
         print(json.dumps(smoke_summary(args.data_root),indent=2)); return
+    if len(args.seeds)!=3 or len(set(args.seeds))!=3:
+        ap.error("Gate A and Ablation 1 require exactly three distinct seeds")
     if args.subject_map is None:
         ap.error("--subject-map required; subject-disjoint validation cannot be inferred from sequence IDs")
     subject_map = json.loads(args.subject_map.read_text(encoding="utf-8"))

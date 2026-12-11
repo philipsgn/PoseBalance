@@ -125,3 +125,15 @@ def test_bundle_masks_bad_mocap_and_invalid_cache(tmp_path,monkeypatch):
     for rec in bundle.values():np.testing.assert_array_equal(rec["lw"],[1,0,0,0,1])
     scores=tr._score_bundle_slices([(r,r["raw"]) for r in bundle.values()])
     assert scores["all_view_reps"]==4 and scores["clean_view_reps"]==2
+
+
+def test_gate_b_cache_requires_validity_schema(tmp_path,monkeypatch):
+    import io,zipfile
+    from scripts import train_tab3_cloud as tr
+    b=io.BytesIO();np.save(b,np.ones((2,26,4)))
+    with zipfile.ZipFile(tmp_path/'3d_joints.zip','w') as z:z.writestr('Ex1/PM_000-30fps.npy',b.getvalue())
+    with zipfile.ZipFile(tmp_path/'2d_joints.zip','w'):pass
+    monkeypatch.setattr(tr,'load_rehab24',lambda root:[{'exercise_id':1,'video_id':'PM_000','person_id':1}])
+    np.savez(tmp_path/'PM_000-c17.npz',coco17=np.ones((2,17,3)),angles9=np.ones((2,9)))
+    with pytest.raises(ValueError,match='schema missing'):
+        tr._load_source_bundle('gate_b',tmp_path,tmp_path)

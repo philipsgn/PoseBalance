@@ -84,3 +84,14 @@ def test_quality_floor_rejects_collapse_and_baseline():
     assert not passes_quality_floor(info)
     info["macro_f1_summary"]["mean"]=.8
     assert not passes_quality_floor(info)
+
+
+def test_gate_a_requires_three_distinct_noncollapsed_seeds():
+    from scripts.train_tab1_cloud import passes_quality_floor
+    runs=[{'seed':s,'recall_negative':.8,'recall_neutral':.4,'recall_positive':.6} for s in [42,43,44]]
+    info={'macro_f1_summary':{'mean':.6},'majority_baseline_macro_f1':.239,'per_seed':runs}
+    assert passes_quality_floor(info)
+    info['per_seed']=runs[:1]
+    assert not passes_quality_floor(info)
+    info['per_seed']=[runs[0]]*3
+    assert not passes_quality_floor(info)

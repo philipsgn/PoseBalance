@@ -225,7 +225,14 @@ def _load_source_bundle(source_kind, root=DATA, cache_dir=Path("splits/rehab24_g
                     npz_p = cache_dir / f"{vid}-{cam}.npz"
                     if not npz_p.is_file():
                         continue
-                    with np.load(npz_p) as d:
+                    with np.load(npz_p,allow_pickle=False) as d:
+                        required={'coco17','angles9','valid_mask'}
+                        if not required.issubset(d.files): raise ValueError(f"Cache schema missing keys {npz_p}")
+                        if d['angles9'].ndim!=2 or d['angles9'].shape[1]!=9:
+                            raise ValueError(f"Invalid angles9 shape {npz_p}")
+                        if not np.isfinite(d['coco17']).all() or not np.isfinite(d['angles9']).all():
+                            raise ValueError(f"Nonfinite cache {npz_p}")
+                        if not np.isin(d['valid_mask'],[0,1]).all(): raise ValueError(f"Nonbinary valid_mask {npz_p}")
                         kpts = d["coco17"].astype(np.float32)
                         a2_arr = d["angles9"].astype(np.float32)
                         if kpts.shape != (len(a2_arr),17,3):
@@ -339,13 +346,14 @@ def _export_and_probe_onnx(model, out_path: Path):
         **export_kw,
     )
     model_cpu.eval()
-    sess = ort.InferenceSession(str(out_path), providers=["CPUExecutionProvider"])
+    options=ort.SessionOptions(); options.intra_op_num_threads=4; options.inter_op_num_threads=1
+    sess = ort.InferenceSession(str(out_path), sess_options=options, providers=["CPUExecutionProvider"])
     probe = np.random.default_rng(7).normal(size=(1, WINDOW_SIZE, INPUT_DIM)).astype(np.float32)
     with torch.no_grad():
         expected = model_cpu(torch.from_numpy(probe)).numpy()
     actual = sess.run(None, {sess.get_inputs()[0].name: probe})[0]
     parity = float(np.max(np.abs(expected - actual)))
-    if parity > 1e-4:
+    if not np.isfinite(parity) or parity > 1e-4:
         raise RuntimeError(f"PyTorch/ONNX parity failed: {parity}")
     for _ in range(10):
         sess.run(None, {sess.get_inputs()[0].name: probe})
@@ -414,8 +422,54 @@ def evaluate_source(source_kind, split, bundle, candidates, seeds, epochs, batch
     return report
 
 
+def preflight_sources(root,cache_dir,source="both",check_models=True):
+    """Verify complete source contents/folds before a costly GPU sweep."""
+    split=json.loads(SPLITS.read_text(encoding="utf-8"))
+    rows=load_rehab24(root)
+    expected={(r['video_id'],cam) for r in rows for cam in ('c17','c18')}
+    report={"status":"VERIFIED_LOCAL_DATA_PREFLIGHT","sources":{},"trained_metrics":"UNVERIFIED"}
+    for src in (["gate_b","oracle_2d"] if source=="both" else [source]):
+        bundle=_load_source_bundle(src,root,cache_dir)
+        if set(bundle)!=expected: raise ValueError(f"Incomplete source {src}: {len(bundle)}/130 views")
+        if len({r['person_id'] for r in bundle.values()})!=10: raise ValueError("Expected 10 subjects")
+        tests=[]
+        for fold in split['loso_folds']:
+            tr=[r for r in bundle.values() if r['video_id'] in fold['train_recordings']]
+            te=[r for r in bundle.values() if r['video_id'] in fold['test_recordings']]
+            validate_fold(tr,te)
+            tests.extend((r['video_id'],r['camera']) for r in te)
+            for a,b in [('c17','c18'),('c18','c17')]:
+                validate_fold([r for r in tr if r['camera']==a],[r for r in te if r['camera']==b])
+        if len(tests)!=len(expected) or set(tests)!=expected:raise ValueError("LOSO coverage mismatch")
+        zero_valid=[]
+        for key,r in bundle.items():
+            if not r['valid'].any():zero_valid.append(key)
+            for rep in r['reps']:
+                if rep['mocap_erroneous'] and r['lw'][rep['lo']:rep['hi']].any():
+                    raise ValueError("Erroneous MoCap interval entered loss")
+        if zero_valid:raise ValueError(f"Views with zero valid frames: {zero_valid}")
+        report['sources'][src]={"views":len(bundle),"subjects":10,"loso_folds":10,"cross_view_folds":20,"bad_mocap_mask":"VERIFIED"}
+        del bundle; gc.collect()
+    if check_models:
+        import torch
+        report['models']={}
+        for kind in ('residual_mlp','causal_tcn','small_gru'):
+            torch.manual_seed(42)
+            m=build_model(kind)
+            x=torch.randn(2,WINDOW_SIZE,INPUT_DIM)
+            out=m(x)
+            if out.shape!=(2,9):raise ValueError("Calibrator shape mismatch")
+            loss=out.square().mean();loss.backward()
+            if not torch.isfinite(loss):raise ValueError("Nonfinite preflight loss")
+            probe=_export_and_probe_onnx(m,ROOT/'.pytest_cache'/'tab3_preflight'/f'{kind}.onnx')
+            report['models'][kind]={"parameters":sum(p.numel() for p in m.parameters()),"export_probe":probe}
+            del m;release_cuda()
+    return report
+
+
 def main(argv=None):
     p = argparse.ArgumentParser()
+    p.add_argument("--preflight",action="store_true")
     p.add_argument("--train", action="store_true"); p.add_argument("--smoke-test", action="store_true")
     p.add_argument("--source", choices=("both", "gate_b", "oracle_2d"), default="both")
     p.add_argument("--epochs", type=int, default=12); p.add_argument("--batch-size", type=int, default=512)
@@ -428,6 +482,8 @@ def main(argv=None):
     args = p.parse_args(argv)
     if args.smoke_test:
         print(json.dumps(smoke_summary(root=args.data_root), indent=2)); return 0
+    if args.preflight:
+        print(json.dumps(preflight_sources(args.data_root,Path(args.cache_dir),args.source),indent=2)); return 0
     if not args.train:
         p.error("select --train or --smoke-test")
     split = json.loads(SPLITS.read_text(encoding="utf-8"))
