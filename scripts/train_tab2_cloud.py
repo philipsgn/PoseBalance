@@ -116,7 +116,7 @@ def build_model(candidate: str="rtmpose_s"):
 
 def phone_capture(image: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     h,w=image.shape[:2]; angle=float(rng.uniform(-15,15)); mat=cv2.getRotationMatrix2D((w/2,h/2),angle,1.0)
-    out=cv2.warpAffine(image,mat,(w,h),borderMode=cv2.BORDER_CONSTANT,value=0)
+    out=cv2.warpAffine(image,mat,(w,h),borderMode=cv2.BORDER_CONSTANT,borderValue=0)
     if rng.random()<.7:
         overlay=np.zeros_like(out); cv2.ellipse(overlay,(int(w*rng.uniform(.2,.8)),int(h*rng.uniform(.2,.8))),(int(w*.15),int(h*.08)),float(rng.uniform(0,180)),0,360,255,-1); out=cv2.addWeighted(out,1.0,overlay,.18,0)
     noise=rng.normal(0,6,out.shape); return np.clip(out.astype(np.float32)+noise,0,255).astype(np.uint8)
