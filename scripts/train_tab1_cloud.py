@@ -313,13 +313,12 @@ def train_and_evaluate(backbone="DRF", seeds=(42,43,44), epochs=30, batch_size=3
     def aggregate(runs):
         return {"per_seed":runs, "macro_f1_summary":_ci95([r["macro_f1"] for r in runs])}
     test_y = np.array([y for _,y in data["TEST_SET"]])
-    majority = int(np.argmax(np.bincount(labels,minlength=3)))
-    baseline = float(f1_score(test_y,np.full_like(test_y,majority),labels=[0,1,2],average="macro",zero_division=0))
+    baselines = majority_reference_baselines(labels,test_y)
     return best_model, {"backbone":backbone,"architecture":"compact research variant; published reproduction UNVERIFIED",
         "noise_aware_train":noise_aware_train,"selected_seed":selected_seed,"validation_per_seed":validation,
         "validation_macro_f1_summary":_ci95([v["macro_f1"] for v in validation]),
         "validation_train_ids":[ids[i] for i in tri],"validation_ids":[ids[i] for i in vai],
-        "class_weights":weights.tolist(),"majority_baseline_macro_f1":baseline,
+        "class_weights":weights.tolist(),**baselines,
         "per_seed":per_seed,"macro_f1_summary":_ci95([r["macro_f1"] for r in per_seed]),
         "recall_neutral_summary":_ci95([r["recall_neutral"] for r in per_seed]),
         "risk_coverage":compute_risk_coverage_curve(test_y,best_probs),
@@ -380,6 +379,20 @@ def select_gate_a_winner(candidate_summaries):
     return winner
 
 
+def majority_reference_baselines(train_y,test_y):
+    """Keep deployable train-majority and test-majority oracle acceptance distinct."""
+    train_y=np.asarray(train_y,dtype=np.int64)
+    test_y=np.asarray(test_y,dtype=np.int64)
+    if not len(train_y) or not len(test_y): raise ValueError("Nonempty labels required")
+    train_class=int(np.argmax(np.bincount(train_y,minlength=3)))
+    test_class=int(np.argmax(np.bincount(test_y,minlength=3)))
+    def score(cls):
+        return float(f1_score(test_y,np.full_like(test_y,cls),labels=[0,1,2],average="macro",zero_division=0))
+    return {"train_majority_baseline_macro_f1":score(train_class),
+            "majority_baseline_macro_f1":score(test_class),
+            "acceptance_baseline_role":"test-majority constant-class oracle; post-selection veto only, never seed/checkpoint/candidate selection"}
+
+
 def passes_quality_floor(info):
     runs=info.get("per_seed",[])
     return len(runs)==3 and len({r.get("seed") for r in runs})==3 and info["macro_f1_summary"]["mean"] > info["majority_baseline_macro_f1"] and all(
@@ -391,7 +404,9 @@ def smoke_summary(data_root=PKL_ROOT):
     x,p,y=_tensorize(data["TRAIN_SET"][:3])
     assert x.shape==(3,3,120,17) and p.shape==(3,3) and np.isfinite(x).all()
     return {"train_sequences":len(data["TRAIN_SET"]),"test_sequences":len(data["TEST_SET"]),
-            "skeleton_shape":list(x.shape),"subject_disjoint_validation":"UNVERIFIED: requires --subject-map",
+            "skeleton_shape":list(x.shape),
+            **majority_reference_baselines([y for _,y in data["TRAIN_SET"]],[y for _,y in data["TEST_SET"]]),
+            "subject_disjoint_validation":"UNVERIFIED: requires --subject-map",
             "gpu_training":"UNVERIFIED"}
 
 
@@ -444,7 +459,7 @@ def main() -> None:
         "ablation_1_clean_trained_baseline": clean_winner_ablation["ablation_1"],
         "selected_candidate": winner_name,
         "winner": winner_name if passes_quality_floor(summaries[winner_name]) else None,
-        "winner_rule": "internal validation only: +0.01 Macro-F1 or within 0.005 and 25% faster; test veto: above train-majority baseline and every class recall >0 for every seed",
+        "winner_rule": "internal validation only: +0.01 Macro-F1 or within 0.005 and 25% faster; test veto: above test-majority oracle acceptance reference and every class recall >0 for all three distinct seeds",
         "onnx_path": "models/tab1_gait.onnx",
         "onnx_max_abs_diff": final_diff,
         "onnx_cpu_clip_ms": final_ms,

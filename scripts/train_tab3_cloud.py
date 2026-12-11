@@ -448,7 +448,21 @@ def preflight_sources(root,cache_dir,source="both",check_models=True):
                 if rep['mocap_erroneous'] and r['lw'][rep['lo']:rep['hi']].any():
                     raise ValueError("Erroneous MoCap interval entered loss")
         if zero_valid:raise ValueError(f"Views with zero valid frames: {zero_valid}")
-        report['sources'][src]={"views":len(bundle),"subjects":10,"loso_folds":10,"cross_view_folds":20,"bad_mocap_mask":"VERIFIED"}
+        view_reps=sum(len(r['reps']) for r in bundle.values())
+        clean_view_reps=sum(not rep['mocap_erroneous'] for r in bundle.values() for rep in r['reps'])
+        if view_reps!=2*len(rows) or clean_view_reps!=2*sum(not r['mocap_erroneous'] for r in rows):
+            raise ValueError('Repetition coverage lost after stream alignment')
+        clipped=[]
+        for row in rows:
+            for cam in ('c17','c18'):
+                n=len(bundle[(row['video_id'],cam)]['raw'])
+                if row['first_frame']<0 or row['last_frame']>=n:
+                    clipped.append({'recording':row['video_id'],'camera':cam,'rep':int(row['repetition_number']),
+                                    'tail_frames_removed':max(0,row['last_frame']-(n-1))})
+        report['sources'][src]={"views":len(bundle),"subjects":10,"loso_folds":10,"cross_view_folds":20,
+                               "bad_mocap_mask":"VERIFIED","covered_view_reps":view_reps,
+                               "clean_view_reps":clean_view_reps,"clipped_repetition_bounds":clipped,
+                               "alignment_scope":"indexed frame alignment with min-length slicing; not a timestamp-level or clinical validation"}
         del bundle; gc.collect()
     if check_models:
         import torch

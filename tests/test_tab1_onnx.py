@@ -95,3 +95,14 @@ def test_gate_a_requires_three_distinct_noncollapsed_seeds():
     assert not passes_quality_floor(info)
     info['per_seed']=[runs[0]]*3
     assert not passes_quality_floor(info)
+
+
+def test_gate_a_uses_requested_test_majority_acceptance_floor():
+    from scripts.train_tab1_cloud import majority_reference_baselines,passes_quality_floor
+    train=np.repeat([0,1,2],[596,74,74]);test=np.repeat([0,1,2],[204,126,419])
+    baseline=majority_reference_baselines(train,test)
+    assert baseline['train_majority_baseline_macro_f1']==pytest.approx(.14270724029380902)
+    assert baseline['majority_baseline_macro_f1']==pytest.approx(.23915525114155253)
+    info={**baseline,'macro_f1_summary':{'mean':.2243},'per_seed':[
+        {'seed':seed,'recall_negative':.2,'recall_neutral':.2,'recall_positive':.2} for seed in [42,43,44]]}
+    assert not passes_quality_floor(info)
