@@ -65,17 +65,20 @@ python scripts/verify_docs.py --stage all
 ```
 *(Note: `verify_docs.py` enforces structural invariants, required/forbidden terms, banned `cm`/`mm` units, JSON syntax, and split file presence ONLY — it is NOT a semantic scientific or legal license audit; human/agent verification of dataset claims and licenses remains mandatory.)*
 
-### Workflow E — Single-Batch Kaggle GPU Execution (`Gate A` + `Gate C` + `Tab 3`)
+### Workflow E — Kaggle Execution & Quota-Safe Ordering (`Gate A` + `Gate C` + `Tab 3`)
 
-Execute sequentially in one Kaggle GPU T4 session after cloning the repository and attaching Kaggle Input datasets (`--data-root` overrides default `dataset/` paths cleanly for `/kaggle/input/...`):
+All 4 scripts resolve `splits/` and `models/` relative to repository root (`REPO_ROOT`) and force legacy ONNX `opset=17` (`dynamo=False` when available on PyTorch 2.5+), failing loudly if export fails. To save GPU quota, run `extract_rehab24_gate_b.py` first on local CPU or a **free CPU-only Kaggle session** (`130` MP4s = `373,066` frames; `--resume` safe), then execute training cells sequentially in a **GPU T4** notebook (`--data-root` overrides default `dataset/` paths for `/kaggle/input/...`):
 ```bash
 pip install -r requirements-cloud.txt
+# Step 0 (CPU-only session or local CPU to save T4 GPU quota):
+python scripts/extract_rehab24_gate_b.py --workers 4 --resume --data-root /kaggle/input/rehab24-6
+
+# GPU T4 Session (run in independent cells per tab):
 python scripts/train_tab1_cloud.py --epochs 30 --batch-size 32 --data-root /kaggle/input/scoliosis1k-pose/Scoliosis1K-pose-pkl
 python scripts/train_tab2_cloud.py --train --epochs 30 --batch-size 8 --data-root /kaggle/input/aasce
-python scripts/extract_rehab24_gate_b.py --workers 4 --resume --data-root /kaggle/input/rehab24-6
 python scripts/train_tab3_cloud.py --train --source both --epochs 12 --batch-size 512 --data-root /kaggle/input/rehab24-6
 ```
-(Omit `--data-root` when `dataset/` is placed directly inside the working repository root.) Download the generated ONNX weights (`models/tab1_gait.onnx`, `models/tab2_xray_68lm.onnx`, `models/tab3_angle_calib.onnx`) and JSON benchmark manifests (`splits/gate_a_results.json`, `splits/gate_c_results.json`, `splits/tab3_calibration_results.json`) before advancing to `Phase 5`.
+*(Tip: For quick baseline triage within a single T4 session before the full `3-seed × 10-LOSO` sweep, pass `--seed 42` on `train_tab2_cloud.py`/`train_tab3_cloud.py` and `--source oracle_2d` or `--candidates residual_mlp small_gru` on `train_tab3_cloud.py`, then complete full `3-seed` runs cleanly.)* Download `models/tab1_gait.onnx`, `models/tab2_xray_68lm.onnx`, `models/tab3_angle_calib.onnx` and `splits/{gate_a_results,gate_c_results,tab3_calibration_results}.json` before starting `Phase 5`.
 
 ---
 

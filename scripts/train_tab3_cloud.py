@@ -288,16 +288,19 @@ def _score_bundle_slices(items):
 
 
 def _export_and_probe_onnx(model, out_path: Path):
+    import inspect
     import torch
     import onnxruntime as ort
     model_cpu = model.cpu().eval()
     sample = torch.randn(1, WINDOW_SIZE, INPUT_DIM, dtype=torch.float32)
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    export_kw = {"dynamo": False} if "dynamo" in inspect.signature(torch.onnx.export).parameters else {}
     torch.onnx.export(
         model_cpu, sample, str(out_path), opset_version=17,
         input_names=["input"], output_names=["residual_deg"],
         dynamic_axes={"input": {0: "batch"}, "residual_deg": {0: "batch"}},
+        **export_kw,
     )
     sess = ort.InferenceSession(str(out_path), providers=["CPUExecutionProvider"])
     probe = np.random.default_rng(7).normal(size=(1, WINDOW_SIZE, INPUT_DIM)).astype(np.float32)
@@ -320,6 +323,7 @@ def evaluate_source(source_kind, split, bundle, candidates, seeds, epochs, batch
     report = {"source": source_kind, "status": "MEASURED", "candidates": {}}
     folds = split["loso_folds"]
     for kind in candidates:
+        print(f"[Tab 3] Evaluating {kind} ({source_kind}) across {len(seeds)} seed(s)...", flush=True)
         loso_runs, cv_runs = [], []
         for seed in seeds:
             oof_items = []
@@ -332,6 +336,7 @@ def evaluate_source(source_kind, split, bundle, candidates, seeds, epochs, batch
                 ty = np.concatenate([v["tgt"] for v in tr], axis=0)
                 tw = np.concatenate([v["lw"] for v in tr], axis=0)
                 m = train_one(kind, tx, ty, tw, epochs, batch_size, seed)
+                del tx, ty, tw
                 for rec in te:
                     oof_items.append((rec, _predict_recording(m, rec["win"], rec["raw"])))
                 del m
@@ -345,6 +350,7 @@ def evaluate_source(source_kind, split, bundle, candidates, seeds, epochs, batch
                 ty = np.concatenate([v["tgt"] for v in tr], axis=0)
                 tw = np.concatenate([v["lw"] for v in tr], axis=0)
                 m = train_one(kind, tx, ty, tw, epochs, batch_size, seed)
+                del tx, ty, tw
                 for rec in te:
                     cv_items.append((rec, _predict_recording(m, rec["win"], rec["raw"])))
                 del m
@@ -373,9 +379,10 @@ def main(argv=None):
     p.add_argument("--epochs", type=int, default=12); p.add_argument("--batch-size", type=int, default=512)
     p.add_argument("--seeds", type=int, nargs="+", default=list(SEEDS))
     p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--candidates", nargs="+", default=["residual_mlp", "causal_tcn", "small_gru"])
     p.add_argument("--data-root", type=Path, default=DATA)
-    p.add_argument("--cache-dir", default="splits/rehab24_gate_b_cache")
-    p.add_argument("--output", default="splits/tab3_calibration_results.json")
+    p.add_argument("--cache-dir", default=str(ROOT / "splits" / "rehab24_gate_b_cache"))
+    p.add_argument("--output", default=str(ROOT / "splits" / "tab3_calibration_results.json"))
     args = p.parse_args(argv)
     if args.smoke_test:
         print(json.dumps(smoke_summary(root=args.data_root), indent=2)); return 0
@@ -383,7 +390,7 @@ def main(argv=None):
         p.error("select --train or --smoke-test")
     split = json.loads(SPLITS.read_text(encoding="utf-8"))
     seeds = (args.seed,) if args.seed is not None else tuple(args.seeds)
-    candidates = ("residual_mlp", "causal_tcn", "small_gru")
+    candidates = tuple(args.candidates)
     sources = ["gate_b", "oracle_2d"] if args.source == "both" else [args.source]
     results = {"protocol": "10-subject LOSO + Cross-View (c17<->c18), 15 mocap_erroneous masked (1057 clean reps)", "sources": {}}
     primary_bundle = None
@@ -404,12 +411,15 @@ def main(argv=None):
         ty = np.concatenate([v["tgt"] for v in all_items], axis=0)
         tw = np.concatenate([v["lw"] for v in all_items], axis=0)
         final_model = train_one(primary_winner, tx, ty, tw, args.epochs, args.batch_size, seeds[0])
+        del tx, ty, tw
         results["winner"] = primary_winner
         results["export"] = _export_and_probe_onnx(final_model, ROOT / "models" / "tab3_angle_calib.onnx")
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(json.dumps(results, indent=2))
+    if "export" not in results:
+        raise SystemExit(1)
     return 0
 
 

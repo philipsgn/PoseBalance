@@ -7,10 +7,12 @@ against `splits/Scoliosis1K_118.json` (`744` train / `749` test).
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import pickle
 import random
 import statistics
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -18,10 +20,14 @@ from typing import Any
 import numpy as np
 from sklearn.metrics import accuracy_score, f1_score, recall_score, roc_auc_score
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 from src.tab1_gait.gait_preprocessor import apply_ablation1_perturbation, preprocess_gait_sequence
 
-SPLIT_PATH = Path("splits/Scoliosis1K_118.json")
-PKL_ROOT = Path("dataset/Scoliosis1k/extracted/Scoliosis1K-pose-pkl")
+SPLIT_PATH = REPO_ROOT / "splits" / "Scoliosis1K_118.json"
+PKL_ROOT = REPO_ROOT / "dataset" / "Scoliosis1k" / "extracted" / "Scoliosis1K-pose-pkl"
 CLASSES = ("negative", "neutral", "positive")
 CLASS_WEIGHTS = (0.4161, 3.3514, 3.3514)
 
@@ -318,7 +324,7 @@ def train_and_evaluate(
     }
 
 
-def export_onnx(model, path: str | Path = "models/tab1_gait.onnx", runs_for_latency: int = 30) -> tuple[float, float]:
+def export_onnx(model, path: str | Path = REPO_ROOT / "models" / "tab1_gait.onnx", runs_for_latency: int = 30) -> tuple[float, float]:
     """Export PyTorch model to ONNX opset>=17, assert <=1e-4 parity, and measure CPU ms/clip."""
     import onnxruntime as ort
     import torch
@@ -328,6 +334,7 @@ def export_onnx(model, path: str | Path = "models/tab1_gait.onnx", runs_for_late
     model = model.cpu().eval()
     x = torch.randn(2, 3, 120, 17)
     p = torch.randn(2, 3)
+    export_kw = {"dynamo": False} if "dynamo" in inspect.signature(torch.onnx.export).parameters else {}
     torch.onnx.export(
         model,
         (x, p),
@@ -336,6 +343,7 @@ def export_onnx(model, path: str | Path = "models/tab1_gait.onnx", runs_for_late
         output_names=["logits"],
         opset_version=17,
         dynamic_axes={"skeleton": {0: "batch"}, "pav": {0: "batch"}, "logits": {0: "batch"}},
+        **export_kw,
     )
     sess = ort.InferenceSession(str(out_path), providers=["CPUExecutionProvider"])
     got = sess.run(None, {"skeleton": x.numpy(), "pav": p.numpy()})[0]
@@ -389,7 +397,7 @@ def main() -> None:
         model, summary = train_and_evaluate(
             name, seeds=tuple(args.seeds), epochs=args.epochs, batch_size=args.batch_size, noise_aware_train=True, data_root=args.data_root
         )
-        tmp_onnx = Path(f"models/.tmp_{name}.onnx")
+        tmp_onnx = REPO_ROOT / "models" / f".tmp_{name}.onnx"
         diff, clip_ms = export_onnx(model, tmp_onnx)
         tmp_onnx.unlink(missing_ok=True)
         summary["onnx_max_abs_diff"] = diff
@@ -401,7 +409,7 @@ def main() -> None:
     _, clean_winner_ablation = train_and_evaluate(
         winner_name, seeds=(args.seeds[0],), epochs=args.epochs, batch_size=args.batch_size, noise_aware_train=False, data_root=args.data_root
     )
-    final_diff, final_ms = export_onnx(models[winner_name][0], Path("models/tab1_gait.onnx"))
+    final_diff, final_ms = export_onnx(models[winner_name][0], REPO_ROOT / "models" / "tab1_gait.onnx")
 
     report = {
         "status": "MEASURED_CLOUD_T4",
@@ -414,7 +422,9 @@ def main() -> None:
         "onnx_max_abs_diff": final_diff,
         "onnx_cpu_clip_ms": final_ms,
     }
-    Path("splits/gate_a_results.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    out_json = REPO_ROOT / "splits" / "gate_a_results.json"
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
 
 

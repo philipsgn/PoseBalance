@@ -4,7 +4,7 @@ All benchmark results remain UNVERIFIED until executed on the frozen protocol.
 Zenodo curated labels are intentionally excluded from every training/evaluation path.
 """
 from __future__ import annotations
-import argparse, csv, json, random, statistics, time, sys
+import argparse, csv, inspect, json, random, statistics, time, sys
 from pathlib import Path
 from typing import Any
 import cv2
@@ -13,8 +13,8 @@ import numpy as np
 REPO_ROOT=Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path: sys.path.insert(0,str(REPO_ROOT))
 
-ROOT=Path("dataset/AASCE")
-SPLIT_PATH=Path("splits/aasce_group_splits.json")
+ROOT=REPO_ROOT/"dataset"/"AASCE"
+SPLIT_PATH=REPO_ROOT/"splits"/"aasce_group_splits.json"
 IMAGE_SIZE=(256,512)
 SEEDS=(42,123,777)
 
@@ -235,7 +235,8 @@ def _export_onnx(model, path: Path, device: str) -> dict[str,float]:
     model.eval(); wrapper=Export(model).to(device)
     sample=torch.randn(1,3,512,256,device=device)
     path.parent.mkdir(parents=True,exist_ok=True)
-    torch.onnx.export(wrapper,sample,str(path),opset_version=17,input_names=['image'],output_names=['output_0','output_1'] if model.kind!='hrnet_w18' else ['heatmaps'],dynamic_axes=None)
+    export_kw={'dynamo':False} if 'dynamo' in inspect.signature(torch.onnx.export).parameters else {}
+    torch.onnx.export(wrapper,sample,str(path),opset_version=17,input_names=['image'],output_names=['output_0','output_1'] if model.kind!='hrnet_w18' else ['heatmaps'],dynamic_axes=None,**export_kw)
     import onnxruntime as ort
     sess=ort.InferenceSession(str(path),providers=['CPUExecutionProvider'])
     inp=np.random.default_rng(42).normal(size=(1,3,512,256)).astype(np.float32)
@@ -251,7 +252,7 @@ def _export_onnx(model, path: Path, device: str) -> dict[str,float]:
     return {'parity_max_abs':parity,'cpu_latency_ms':latency,'opset':17}
 
 
-def train_candidate(candidate: str, data: dict[str,Any], *, epochs: int=30, batch_size: int=8, seeds=SEEDS, output_dir=Path('models/gate_c_candidates')) -> dict[str,Any]:
+def train_candidate(candidate: str, data: dict[str,Any], *, epochs: int=30, batch_size: int=8, seeds=SEEDS, output_dir=REPO_ROOT/'models'/'gate_c_candidates') -> dict[str,Any]:
     """Run five patient-grouped folds for each seed; keep frozen holdout untouched."""
     rows=[]; best=None
     holdout=data['holdout']
@@ -293,37 +294,40 @@ def train_candidate(candidate: str, data: dict[str,Any], *, epochs: int=30, batc
     return {'candidate':candidate,'status':'MEASURED','fold_runs':rows,'cv_nme_mean':float(np.mean(cv_nme)),'cv_nme_ci95_half':float(1.96*np.std(cv_nme,ddof=1)/np.sqrt(len(cv_nme))) if len(cv_nme)>1 else 0.0,'cv_metrics_95ci':cv_summary,'holdout':hold_metrics,'ablation2':ablation,'checkpoint':str(best_path)}
 
 
-def train_yolo11n_pose_baseline(data: dict[str,Any], *, epochs: int=30, seed: int=42, work_dir: Path=Path('models/gate_c_yolo_tmp')) -> dict[str,Any]:
+def train_yolo11n_pose_baseline(data: dict[str,Any], *, epochs: int=30, seed: int=42, work_dir: Path=REPO_ROOT/'models'/'gate_c_yolo_tmp') -> dict[str,Any]:
     """Run Ultralytics YOLO11n-Pose 68-keypoint baseline on fold 0 + holdout when weights/pkg available."""
     import shutil
     from ultralytics import YOLO
     fold=data['folds'][0]; lookup={str(n):i for i,n in enumerate(data['filenames'])}
     root=Path(work_dir); shutil.rmtree(root,ignore_errors=True)
-    for split_name,names in (('train',fold['train_filenames']),('val',fold['val_filenames']),('test',data['holdout'])):
-        (root/'images'/split_name).mkdir(parents=True,exist_ok=True); (root/'labels'/split_name).mkdir(parents=True,exist_ok=True)
-        for name in names:
-            idx=lookup[str(name)]; src=Path(data['image_paths'][idx]).resolve()
-            dst=root/'images'/split_name/f'{idx:04d}.jpg'
-            shutil.copy2(src,dst)
-            xy=data['landmarks'][idx].reshape(2,68).T
-            kpt=' '.join(f'{float(x):.6f} {float(y):.6f} 2' for x,y in xy)
-            (root/'labels'/split_name/f'{idx:04d}.txt').write_text(f'0 0.5 0.5 0.98 0.98 {kpt}\n',encoding='utf-8')
-    yaml_path=root/'aasce.yaml'
-    yaml_path.write_text(f"path: {root.resolve().as_posix()}\ntrain: images/train\nval: images/val\nkpt_shape: [68, 3]\nnames:\n  0: spine\n",encoding='utf-8')
-    yolo=YOLO('yolo11n-pose.pt')
-    yolo.train(data=str(yaml_path),epochs=epochs,imgsz=512,seed=seed,project=str(root/'runs'),name='gate_c',verbose=False)
-    preds=[]; confs=[]; trues=[]; angs=[]; sizes=[]
-    for name in data['holdout']:
-        idx=lookup[str(name)]
-        res=yolo.predict(str(root/'images'/'test'/f'{idx:04d}.jpg'),imgsz=512,verbose=False)
-        if res and res[0].keypoints is not None and len(res[0].keypoints.xyn)>0:
-            xy=res[0].keypoints.xyn[0].cpu().numpy().astype(np.float32)
-            cf=res[0].keypoints.conf[0].cpu().numpy().astype(np.float32) if res[0].keypoints.conf is not None else np.ones(68,np.float32)
-        else:
-            xy=np.zeros((68,2),np.float32); cf=np.zeros(68,np.float32)
-        preds.append(xy); confs.append(cf); trues.append(data['landmarks'][idx].reshape(2,68).T); angs.append(data['angles'][idx]); sizes.append(data['image_sizes'][idx])
-    hold_metrics=compute_metrics(np.stack(preds),np.stack(trues),np.stack(angs),np.stack(confs),image_sizes=np.stack(sizes))
-    return {'candidate':'yolo11n_pose','status':'MEASURED','fold_seed':seed,'holdout':hold_metrics}
+    try:
+        for split_name,names in (('train',fold['train_filenames']),('val',fold['val_filenames']),('test',data['holdout'])):
+            (root/'images'/split_name).mkdir(parents=True,exist_ok=True); (root/'labels'/split_name).mkdir(parents=True,exist_ok=True)
+            for name in names:
+                idx=lookup[str(name)]; src=Path(data['image_paths'][idx]).resolve()
+                dst=root/'images'/split_name/f'{idx:04d}.jpg'
+                shutil.copy2(src,dst)
+                xy=data['landmarks'][idx].reshape(2,68).T
+                kpt=' '.join(f'{float(x):.6f} {float(y):.6f} 2' for x,y in xy)
+                (root/'labels'/split_name/f'{idx:04d}.txt').write_text(f'0 0.5 0.5 0.98 0.98 {kpt}\n',encoding='utf-8')
+        yaml_path=root/'aasce.yaml'
+        yaml_path.write_text(f"path: {root.resolve().as_posix()}\ntrain: images/train\nval: images/val\nkpt_shape: [68, 3]\nnames:\n  0: spine\n",encoding='utf-8')
+        yolo=YOLO('yolo11n-pose.pt')
+        yolo.train(data=str(yaml_path),epochs=epochs,imgsz=512,seed=seed,project=str(root/'runs'),name='gate_c',verbose=False)
+        preds=[]; confs=[]; trues=[]; angs=[]; sizes=[]
+        for name in data['holdout']:
+            idx=lookup[str(name)]
+            res=yolo.predict(str(root/'images'/'test'/f'{idx:04d}.jpg'),imgsz=512,verbose=False)
+            if res and res[0].keypoints is not None and len(res[0].keypoints.xyn)>0:
+                xy=res[0].keypoints.xyn[0].cpu().numpy().astype(np.float32)
+                cf=res[0].keypoints.conf[0].cpu().numpy().astype(np.float32) if res[0].keypoints.conf is not None else np.ones(68,np.float32)
+            else:
+                xy=np.zeros((68,2),np.float32); cf=np.zeros(68,np.float32)
+            preds.append(xy); confs.append(cf); trues.append(data['landmarks'][idx].reshape(2,68).T); angs.append(data['angles'][idx]); sizes.append(data['image_sizes'][idx])
+        hold_metrics=compute_metrics(np.stack(preds),np.stack(trues),np.stack(angs),np.stack(confs),image_sizes=np.stack(sizes))
+        return {'candidate':'yolo11n_pose','status':'MEASURED','fold_seed':seed,'holdout':hold_metrics}
+    finally:
+        shutil.rmtree(root,ignore_errors=True)
 
 
 def main() -> None:
@@ -334,7 +338,7 @@ def main() -> None:
     parser.add_argument('--batch-size',type=int,default=8)
     parser.add_argument('--seed',type=int,choices=SEEDS,default=None)
     parser.add_argument('--data-root',type=Path,default=ROOT)
-    parser.add_argument('--output',type=Path,default=Path('splits/gate_c_results.json'))
+    parser.add_argument('--output',type=Path,default=REPO_ROOT/'splits'/'gate_c_results.json')
     args=parser.parse_args(); data=load_aasce(root=args.data_root)
     if args.smoke_test:
         print(json.dumps(smoke_test(data),indent=2)); return
@@ -342,13 +346,16 @@ def main() -> None:
     seeds=(args.seed,) if args.seed is not None else SEEDS
     results={'protocol':'5-fold CV on 384 patient-grouped train_pool; frozen 97-image holdout','metrics_status':'UNVERIFIED until Cloud T4 execution','zenodo_training_labels':'EXCLUDED','candidates':{}}
     for candidate in ('hrnet_w18','rtmpose_s','rtmpose_m'):
+        print(f'[Gate C] Training {candidate}...',flush=True)
         try: results['candidates'][candidate]=train_candidate(candidate,data,epochs=args.epochs,batch_size=args.batch_size,seeds=seeds)
         except Exception as exc: results['candidates'][candidate]={'status':'UNVERIFIED','error':f'{type(exc).__name__}: {exc}'}
     try:
+        print('[Gate C] Training yolo11n_pose baseline...',flush=True)
         results['candidates']['yolo11n_pose']=train_yolo11n_pose_baseline(data,epochs=args.epochs,seed=seeds[0])
     except Exception as exc:
         results['candidates']['yolo11n_pose']={'status':'UNVERIFIED','error':f'{type(exc).__name__}: {exc}'}
     measured=[(k,v) for k,v in results['candidates'].items() if v.get('status')=='MEASURED' and 'cv_nme_mean' in v]
+    export_ok=False
     if measured:
         import torch
         winner=min(measured,key=lambda kv:kv[1]['cv_nme_mean'])[0]
@@ -357,11 +364,12 @@ def main() -> None:
             payload=torch.load(results['candidates'][winner]['checkpoint'],map_location='cpu',weights_only=True)
             model=build_model(winner); model.load_state_dict(payload['state_dict'])
             # Export uses the model's output representation; inference wrapper decodes heatmap/SimCC.
-            exp=_export_onnx(model,Path('models/tab2_xray_68lm.onnx'),'cpu')
-            results['export']=exp
+            exp=_export_onnx(model,REPO_ROOT/'models'/'tab2_xray_68lm.onnx','cpu')
+            results['export']=exp; export_ok=True
         except Exception as exc: results['export']={'status':'UNVERIFIED','error':f'{type(exc).__name__}: {exc}'}
     args.output.parent.mkdir(parents=True,exist_ok=True); args.output.write_text(json.dumps(results,indent=2),encoding='utf-8')
     print(json.dumps(results,indent=2))
+    if not export_ok: raise SystemExit(1)
 
 if __name__=="__main__": main()
 

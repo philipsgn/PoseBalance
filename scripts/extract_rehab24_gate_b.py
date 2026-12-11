@@ -1,12 +1,13 @@
 """Extract Gate B COCO-17 pose and analytical angles from REHAB24-6 videos."""
 from __future__ import annotations
-import argparse, csv, json, zipfile
+import argparse, csv, json, shutil, sys, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import cv2
 import numpy as np
 
 ROOT=Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
 DATA=ROOT/"dataset"/"REHAB24-6"
 
 def _rows(data_root=DATA):
@@ -26,14 +27,14 @@ def extract_video(video_id, camera, extra_person, output_dir, video_zip=None, ru
     output_dir=Path(output_dir); suffix=f"{video_id}-c{camera}.npz"; target=output_dir/suffix
     if video_zip is None: video_zip=Path(data_root)/"videos.zip"
     if runner_factory is None: runner_factory=MediaPipeTasksRunner
+    import tempfile
     with zipfile.ZipFile(video_zip) as z:
         # Discover exercise folder containing the recording.
         candidates=[n for n in z.namelist() if n.endswith(f"/{video_id}-Camera{camera}-30fps.mp4") or n.endswith(f"/{video_id}-Camera18-30fps-transposed.mp4")] if camera==18 else [n for n in z.namelist() if n.endswith(f"/{video_id}-Camera17-30fps.mp4")]
         if not candidates: raise FileNotFoundError(f"video member absent for {video_id} camera {camera}")
         member=candidates[0]
-        raw=z.read(member)
-    import tempfile
-    with tempfile.NamedTemporaryFile(suffix=".mp4",delete=False) as f: f.write(raw); video_path=f.name
+        with z.open(member) as src, tempfile.NamedTemporaryFile(suffix=".mp4",delete=False) as f:
+            shutil.copyfileobj(src,f); video_path=f.name
     cap=cv2.VideoCapture(video_path); poses=[]
     try:
         # MediaPipeTasksRunner uses internal PersonTracker when num_poses=2 (extra_person==3).
@@ -55,7 +56,7 @@ def extract_video(video_id, camera, extra_person, output_dir, video_zip=None, ru
     return {"video_id":video_id,"camera":camera,"frames":len(pose),"path":suffix,"valid_frames":int(valid.sum())}
 
 def main(argv=None):
-    p=argparse.ArgumentParser(); p.add_argument("--max-videos",type=int); p.add_argument("--workers",type=int,default=1); p.add_argument("--resume",action="store_true"); p.add_argument("--dry-run",action="store_true"); p.add_argument("--data-root",type=Path,default=DATA); p.add_argument("--output-dir",default="splits/rehab24_gate_b_cache")
+    p=argparse.ArgumentParser(); p.add_argument("--max-videos",type=int); p.add_argument("--workers",type=int,default=1); p.add_argument("--resume",action="store_true"); p.add_argument("--dry-run",action="store_true"); p.add_argument("--data-root",type=Path,default=DATA); p.add_argument("--output-dir",default=str(ROOT/"splits"/"rehab24_gate_b_cache"))
     a=p.parse_args(argv); out=Path(a.output_dir); rows=_rows(a.data_root)
     # Dataset video ID list is sourced from the frozen split metadata, in recording order.
     ids=list(dict.fromkeys(row["video_id"] for row in rows))
