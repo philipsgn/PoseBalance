@@ -67,6 +67,8 @@ python scripts/verify_docs.py --stage all
 
 ### Workflow E — Kaggle Execution & Quota-Safe Ordering (`Gate A` + `Gate C` + `Tab 3`)
 
+Ready-to-import thin-wrapper notebooks live in `notebooks/` (`01_rehab24_extract_gate_b_cpu.ipynb`, `02_tab1_gait_gate_a_gpu.ipynb`, `03_tab2_xray_gate_c_gpu.ipynb`, `04_tab3_calibrator_gpu.ipynb`) invoking the tested scripts below directly via `subprocess.run(..., check=True)` with `/kaggle/input` auto-discovery.
+
 All 4 scripts resolve `splits/` and `models/` relative to repository root (`REPO_ROOT`) and force legacy ONNX `opset=17` (`dynamo=False` when available on PyTorch 2.5+), failing loudly if export fails. To save GPU quota, run `extract_rehab24_gate_b.py` first on local CPU or a **free CPU-only Kaggle session** (`130` MP4s = `373,066` frames; `--resume` safe), then execute training cells sequentially in a **GPU T4** notebook (`--data-root` overrides default `dataset/` paths for `/kaggle/input/...`):
 ```bash
 pip install -r requirements-cloud.txt
