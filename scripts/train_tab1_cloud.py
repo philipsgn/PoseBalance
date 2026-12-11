@@ -270,12 +270,29 @@ def _predict_metrics(model, tx: np.ndarray, tp: np.ndarray, ty: np.ndarray, devi
     }, prob
 
 
-def _ci95(values: list[float]) -> dict[str, float]:
+SEED_UNCERTAINTY_NOTE = (
+    "Mean +/- sample SD (ddof=1) describes optimization-seed variability on one fixed split. "
+    "The 95% CI is an interval for the seed-run mean conditional on this dataset, split and "
+    "training recipe, assuming independent seed runs; it is not a participant-clustered CI, "
+    "external-validation evidence or a guarantee for unseen participants. Participant mapping "
+    "is unavailable in the current sequence-level protocol."
+)
+
+
+def _ci95(values: list[float]) -> dict[str, Any]:
+    """Describe seed variability; preserve legacy mean/ci95_half JSON keys."""
+    if not values or not np.isfinite(values).all():
+        raise ValueError("At least one finite seed metric is required")
+    n = len(values)
     mean = statistics.mean(values)
-    if len(values) < 2:
-        return {"mean": round(mean, 4), "ci95_half": 0.0}
-    se = statistics.stdev(values) / (len(values) ** 0.5)
-    return {"mean": round(mean, 4), "ci95_half": round((4.303 if len(values) == 3 else 12.706 if len(values) == 2 else 1.96) * se, 4)}
+    sd = statistics.stdev(values) if n >= 2 else None
+    # Gate A CLI requires exactly three distinct seeds: t(.975, df=2).
+    critical = 4.303 if n == 3 else 12.706 if n == 2 else 1.96
+    half = critical * sd / (n ** 0.5) if sd is not None else None
+    return {"mean": round(mean, 4), "sd": round(sd, 4) if sd is not None else None,
+            "n": n, "ci95_half": round(half, 4) if half is not None else None,
+            "ci_method": "not_estimable" if n < 2 else "student_t" if n in (2, 3) else "normal_approximation",
+            "uncertainty_note": SEED_UNCERTAINTY_NOTE}
 
 
 def train_and_evaluate(backbone="DRF", seeds=(42,43,44), epochs=30, batch_size=32,
@@ -349,6 +366,7 @@ def train_and_evaluate(backbone="DRF", seeds=(42,43,44), epochs=30, batch_size=3
     test_y = np.array([y for _,y in data["TEST_SET"]])
     baselines = majority_reference_baselines(labels,test_y)
     return best_model, {"backbone":backbone,"architecture":"compact research variant; published reproduction UNVERIFIED",
+        "uncertainty_note":SEED_UNCERTAINTY_NOTE,
         "noise_aware_train":noise_aware_train,"selected_seed":selected_seed,
         "evaluation_unit":validation_unit,"participant_independence":"VERIFIED_BY_MAPPING" if validation_unit=="subject" else "NOT_ESTABLISHED",
         "validation_split_seed":2026,"fit_sequences":len(tri),"validation_sequences":len(vai),"validation_per_seed":validation,
@@ -504,6 +522,7 @@ def main() -> None:
         "split": str(SPLIT_PATH),
         "split_sha256":hashlib.sha256(SPLIT_PATH.read_bytes()).hexdigest(),
         "sequence_validation_manifest":str(SEQUENCE_SPLIT_PATH) if args.validation_unit=="sequence" else None,
+        "uncertainty_note":SEED_UNCERTAINTY_NOTE,
         "candidates": summaries,
         "ablation_1_clean_trained_baseline": clean_winner_ablation["ablation_1"],
         "selected_candidate": winner_name,

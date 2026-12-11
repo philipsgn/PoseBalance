@@ -143,8 +143,49 @@ def test_sequence_training_runs_without_subject_mapping(tmp_path,monkeypatch):
     assert report["participant_independence"]=="NOT_ESTABLISHED"
     assert (report["fit_sequences"],report["validation_sequences"])==(24,6)
     assert len(report["per_seed"])==3
+    assert report["macro_f1_summary"]["n"]==3
+    assert report["macro_f1_summary"]["sd"] is not None
+    assert "not a participant-clustered CI" in report["uncertainty_note"]
+    assert all(arm["macro_f1_summary"]["n"]==3 for arm in report["ablation_1"].values())
     assert all(len(arm["per_seed"])==3 for arm in report["ablation_1"].values())
     selected=max(report["validation_per_seed"],key=lambda row:row["macro_f1"])
     assert report["selected_seed"]==selected["seed"]
     with pytest.raises(ValueError,match="genuine mapping"):
         training.train_and_evaluate(epochs=1,device="cpu",validation_unit="subject")
+
+
+def test_seed_summary_reports_sample_sd_and_conditional_ci():
+    from scripts.train_tab1_cloud import _ci95
+    summary=_ci95([.2,.4,.6])
+    assert summary["mean"]==pytest.approx(.4)
+    assert summary["sd"]==pytest.approx(.2)  # sample SD, not population SD
+    assert summary["n"]==3
+    assert summary["ci95_half"]==pytest.approx(.4969)
+    assert summary["ci_method"]=="student_t"
+    assert "not a participant-clustered CI" in summary["uncertainty_note"]
+    single=_ci95([.4])
+    assert single["sd"] is None and single["ci95_half"] is None
+    assert single["ci_method"]=="not_estimable"
+    with pytest.raises(ValueError):_ci95([])
+    with pytest.raises(ValueError):_ci95([.4,float("nan")])
+
+
+def test_notebook02_displays_sd_separately_from_ci(capsys):
+    import json
+    from scripts.train_tab1_cloud import _ci95,SEED_UNCERTAINTY_NOTE
+    notebook=json.loads(Path("notebooks/02_tab1_gait_gate_a_gpu.ipynb").read_text(encoding="utf-8"))
+    for i,cell in enumerate(notebook["cells"]):
+        if cell["cell_type"]=="code":compile("".join(cell["source"]),f"cell{i}","exec")
+    source="".join(notebook["cells"][5]["source"])
+    display=source[source.index("# SD and CI"):source.index("zip_out = Path(")]
+    summary=_ci95([.2,.4,.6]);arm={"clean":{"macro_f1_summary":summary}}
+    candidate={"validation_macro_f1_summary":summary,"macro_f1_summary":summary,
+               "recall_neutral_summary":summary,"ablation_1":arm}
+    report={"uncertainty_note":SEED_UNCERTAINTY_NOTE,"candidates":{"DRF":candidate},
+            "ablation_1_clean_trained_baseline":arm}
+    exec(display,{"report":report})
+    output=capsys.readouterr().out
+    assert "0.4000 +/- 0.2000 (sample SD; n=3)" in output
+    assert "95% seed-mean CI half-width=0.4969" in output
+    assert "Clean-training baseline / clean" in output
+    assert "not a participant-clustered CI" in output
