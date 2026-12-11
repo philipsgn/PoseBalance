@@ -1,0 +1,65 @@
+import pickle
+from pathlib import Path
+import numpy as np
+import pytest
+from src.tab1_gait.gait_preprocessor import preprocess_gait_sequence, pose_frames_to_array, apply_ablation1_perturbation
+from src.tab1_gait.gait_inference import GaitClassifierOnnx
+
+def sample():
+    a=np.zeros((30,17,3),np.float32); a[:,:,2]=1
+    a[:,5,:2]=[.4,.3]; a[:,6,:2]=[.6,.3]; a[:,11,:2]=[.42,.6]; a[:,12,:2]=[.58,.6]
+    a[:,0,:2]=[.5,.2]; return a
+
+def test_scale_translation_invariance():
+    a=sample(); s,p=preprocess_gait_sequence(a)
+    b=a.copy(); b[:,:,:2]=b[:,:,:2]*800+np.array([73,-21]); sb,pb=preprocess_gait_sequence(b)
+    np.testing.assert_allclose(s,sb,atol=1e-5); assert p==pytest.approx(pb,abs=1e-5)
+
+def test_ablation_perturbs_and_drops():
+    a=sample(); b=apply_ablation1_perturbation(a,noise_std=.1,joint_dropout=.3,frame_dropout=.3,domain_shift_scale=.05,seed=2)
+    assert b.shape==a.shape and not np.array_equal(a,b) and np.any(np.all(b==0,axis=(1,2)))
+
+def test_train_tab1_loader_and_helpers():
+    from scripts.train_tab1_cloud import compute_risk_coverage_curve, index_scoliosis1k_pkls, select_gate_a_winner
+    idx = index_scoliosis1k_pkls()
+    if idx:
+        assert len(idx) == 1493
+    y = np.array([0, 1, 2, 0, 1, 2])
+    probs = np.array([[.9,.05,.05],[.1,.8,.1],[.1,.1,.8],[.6,.2,.2],[.4,.3,.3],[.34,.33,.33]])
+    curve = compute_risk_coverage_curve(y, probs)
+    assert len(curve) == 7 and curve[0]["macro_f1"] >= curve[-1]["macro_f1"]
+    assert select_gate_a_winner({
+        "DRF": {"macro_f1_summary": {"mean": 0.80}, "onnx_cpu_clip_ms": 20.0},
+        "CTR-GCN-lite": {"macro_f1_summary": {"mean": 0.805}, "onnx_cpu_clip_ms": 19.0},
+    }) == "DRF"
+    assert select_gate_a_winner({
+        "DRF": {"macro_f1_summary": {"mean": 0.80}, "onnx_cpu_clip_ms": 20.0},
+        "CTR-GCN-lite": {"macro_f1_summary": {"mean": 0.815}, "onnx_cpu_clip_ms": 19.0},
+    }) == "CTR-GCN-lite"
+
+def test_real_pickle_load_if_available():
+    root=Path("dataset/Scoliosis1k/extracted/Scoliosis1K-pose-pkl/00000")
+    f=next(root.rglob("*.pkl"),None) if root.exists() else None
+    if f is None: pytest.skip("Scoliosis1K sample absent")
+    with f.open("rb") as h: a=pickle.load(h)
+    assert np.asarray(a).shape==(300,17,3); sk,_=preprocess_gait_sequence(a); assert sk.shape==(3,120,17)
+
+class Input:
+    def __init__(self,name): self.name=name
+class Session:
+    def __init__(self,*a,**kw): pass
+    def get_inputs(self): return [Input("skeleton"),Input("pav")]
+    def run(self,*a): return [np.array([[0.,2.,-1.]],np.float32)]
+
+def test_inference_contract_and_units():
+    result=GaitClassifierOnnx(inference_session_cls=Session).predict(np.zeros((3,120,17),np.float32),{"shd_norm":.1,"phd_norm":.2,"trunk_tilt_deg":3})
+    assert result["schema"]=="GaitScreeningOutput" and result["sequence_frames"]==120
+    assert result["predicted_class"]=="Neutral" and set(result["probabilities"])=={"Negative","Neutral","Positive"}
+    assert "cm" not in str(result).lower() and "mm" not in str(result).lower()
+
+
+def test_conditional_torch_onnx_parity():
+    torch=pytest.importorskip("torch"); pytest.importorskip("onnx"); pytest.importorskip("onnxruntime")
+    from scripts.train_tab1_cloud import build_model, export_onnx
+    model=build_model("DRF"); diff, _ = export_onnx(model,Path(".tmp_test_tab1.onnx")); assert diff<=1e-4
+    Path(".tmp_test_tab1.onnx").unlink(missing_ok=True)

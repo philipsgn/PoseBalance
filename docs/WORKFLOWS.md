@@ -1,0 +1,90 @@
+# Agent Workflows & Adjusted 10-Week Execution Playbook — PoseBalance
+
+All team tracks (**Member A**, **Member B**, **Member C**) and AI coding agents (**Antigravity** planning + first-baseline; **Codex** fixes/finetuning + testing) follow these gated workflows strictly under [AGENTS.md](../AGENTS.md) and the single canonical Phase plan [POSEBALANCE_MASTER_PHASE_PLAN.md](superpowers/plans/POSEBALANCE_MASTER_PHASE_PLAN.md).
+
+---
+
+## 0. Live Phase & Gate Status Ledger (Doc-First Rule 9)
+
+**Execution Order (`Gate != Chronological Phase`):** `Phase 0` → `Phase 1 (Gate B)` → `Phase 2 (Tab 1 / Gate A)` → `Phase 3 (Tab 2 / Gate C)` → `Phase 4 (Tab 3)` → `Phase 5 (Platform & Optional Gate D)`. Work strictly one active Phase at a time; never write code before updating specs and never close a Phase without syncing all core docs and passing `verify_docs.py`.
+
+| Phase | Track / Gate | Status | Key Verified Evidence / Exit Gate |
+| :--- | :--- | :--- | :--- |
+| **Phase 0** | Governance, `.venv` `3.12.10`, 3-Dataset Deep EDA & Frozen Splits | **`DONE` (EDA & Split Lock Verified — Zero Feature Code)** | `splits/Scoliosis1K_118.json` (`744/749`), `splits/aasce_group_splits.json` (`384/97`, `0` leak), `splits/rehab24_splits.json` (`10` LOSO, `30fps` sync), `splits/eda_summary.json` |
+| **Phase 1** | Shared Vision Core (`src/core_vision/`) — **Gate B** | **`DONE` (`Gate B Locked`: `MediaPipe full_max640_p1` vs measured `RTMPose-t/s`)** | `splits/gate_b_comparison.json` (`full_p1`: `20.716 ms` mean, `28.347 ms` p95, `48.271 FPS`; vs `RTMPose-t/s` `K=1` `80 ms` / `K=5` p95 `77–95 ms`) + `person_tracker` + `QualityGate` + `RTMPoseOnnxRunner` (`22/22` pytest `[PASS]`) |
+| **Phase 2** | Tab 1 Posture & Gait (`src/tab1_gait/`) — **Gate A** | **`CODE COMPLETE — Cloud GPU Pending`** (`Branch 2A + 2B` CPU Tests `PASS`) | Steps 1–3 FSM + Static Photo (`test_tab1_rules.py` `[PASS]`) + `gait_preprocessor.py` + `gait_inference.py` + `scripts/train_tab1_cloud.py` (`Gate A` / `Ablation 1` / ONNX export pending Kaggle T4 batch) |
+| **Phase 3** | Tab 2 X-Ray Cobb (`src/tab2_xray/`) — **Gate C** | **`CODE COMPLETE — Cloud GPU Pending`** (`Branch 3A + 3B` CPU Tests `PASS`) | OpenCV Top-Hat PII (`6.439 ms` real `AASCE`), 3-state Gatekeeper, Cobb/`L5-CSVL` (`0.01°` match), `landmark_inference.py`, `scripts/train_tab2_cloud.py --smoke-test PASS` (`384/97`, `Gate C` / `Ablation 2` pending Kaggle T4 batch) |
+| **Phase 4** | Tab 3 Calibrator & Coach (`src/tab3_coach/`) — **LOSO / Cross-View** | **`CODE COMPLETE — Cloud GPU Pending`** (`Branch 4A + 4B + 4C` CPU Tests `PASS`) | `angles_2d.py` (`9` 2D angles), `extract_rehab24_gate_b.py` (`--dry-run PASS`), `exercise_fsm.py` (`Ex1..6`), `safety_guardrails.py` (`40°` lock + Yoga), `set_analytics.py` (`< 0.5 ms`), `calibrator.py` (`W=21`, no Transformer, `< 2 ms`), `train_tab3_cloud.py --smoke-test PASS` (`Oracle-2D 11.1910° MAE`; Kaggle GPU batch pending) |
+| **Phase 5** | Web Platform (`web/` + `src/advisor/`), `20–30` Volunteers & Optional **Gate D** | **`PENDING` (`Gate D` excluded from 7-day sprint)** | FastAPI + WebSocket 3-Column UI, `SpineProfile`, `480×480` `.webm` 3D Anatomy Loops (`10` clips), PDF report, `< 35 ms/frame` E2E; optional `Gate D` pilot strictly post-preregistration file |
+
+**Pragmatic Sync Tiers (Rule 9):**
+- **Tier 1 (Instant Mandatory Sync):** After finishing ANY Phase/Branch milestone, adding/changing a JSON schema contract, changing a frozen split/license status, or recording a Gate benchmark → immediately update `CONTEXT.md`, `TECH_ARCHITECTURE.md`, `EXPERIMENTS_AND_METRICS.md`, `WORKFLOWS.md`, and `POSEBALANCE_MASTER_PHASE_PLAN.md` in the same session → run `python scripts/verify_docs.py --stage all`.
+- **Tier 2 (Fast Local Lab Iteration):** While iterating internal bugfixes or hyperparameters inside a single Phase's permitted files, pass unit tests cleanly and roll up the verified result to all 5 docs at Branch/Phase closure.
+
+**Realistic 7-Day Sprint Split vs. Post-Week-1 Scientific Thesis Closure:**
+- **Week 1 (7-Day MVP Target):** Complete `Phase 1 (Gate B)` + 3-Tab Web Platform Prototype (`FastAPI + WebSocket + Smart Mirror Chart.js + OpenCV PII + Rule FSMs + fpdf2 PDF`) + Colab/Kaggle T4 Training Scripts (`requirements-cloud.txt`) + 1 baseline ONNX export per tab for verified E2E demo.
+- **Week 2+ (Scientific Validation & Capstone Defense):** Execute multi-backbone Gate `A/C` 5-Fold/10-Fold CVs & all 4 Ablations (`T4` runs), confirm external `Zenodo 4413665`/`AASCE` licenses & Grand Challenge `128` response, recruit & test `20–30` volunteers with `Informed Consent`, and optionally run `Gate D`.
+
+---
+
+## 1. Workflow A — Real Laptop Probe & Dataset Audit (`Phase 1 Done → Phase 2 Next`)
+
+1. **Benchmark Real Office Laptop (`Phase 1 Gate B Locked`):**
+   - `[DONE in Phase 0]` Provisioned isolated Python `3.12.10` `.venv` via `uv` (`49` packages) and ran initial single-clip `MediaPipe` probe (`splits/gate_b_mediapipe_probe.json`).
+   - `[DONE in Phase 1]` Built `PersonTracker`, `MediaPipeTasksRunner`, `RTMPoseOnnxRunner` (`YOLOX-tiny` + `RTMPose-t/s` Apache-2.0 ONNX), and `QualityGate` (`22/22` pytest `[PASS]`); measured 4-slice head-to-head `REHAB24-6` benchmark (`splits/gate_b_comparison.json`, `max_side=640`, consecutive `65` frames drop `5` warmup): locked **`mediapipe_full_max640_p1`** for **Pass 1** (`20.716 ms` mean, `20.032 ms` median, `28.347 ms` max p95, `48.271 FPS`, `1.0` det, lowest RMS jitter `0.001796 -> 0.000705`, `lite_max640_p1` fallback `16.720 ms` / `59.809 FPS`) and **`mediapipe_full_max640_p2`** (`32.995 ms` mean / `30.307 FPS`) for **Pass 2** multi-person extraction, while `RTMPose-t/s + YOLOX-tiny` failed Pass 1 (`K=1`: `80.05–80.21 ms` mean; `K=5`: `77.32–94.97 ms` p95 spikes). Never report desktop CPU timings as deployment metrics.
+2. **Tab 1 (`Member A` — `Scoliosis1K-Pose`):**
+   - `[DONE]` Fetched official OpenGait partition `splits/Scoliosis1K_118.json` (`744` train = `74/74/596` exact `1:1:8`, `749` test = `419/126/204`, corresponding to paper's `745/748` description; `0` overlap, `447,900` frames verified `0` NaN/Inf; train class weights `[0.4161, 3.3514, 3.3514]`). Subject-disjointness remains `UNVERIFIED` (disclosed in report); strictly obey academic non-redistribution rules.
+3. **Tab 2 (`Member B` — `AASCE`):**
+   - `[DONE]` Verified `481` local train scans across `248` patient prefixes (`68` landmarks, `3` Cobb angles), flagged 0-based out-of-bounds landmark index `63` (`max_y_norm = 1.0245`), confirmed `Zenodo 10.5281/zenodo.4413665` matches `481/481` XML filenames, and froze patient-grouped `splits/aasce_group_splits.json` (`384` `5-Fold` / `97` holdout, `0` patient overlap). Pending Phase 3: verify official `AASCE` & `Zenodo 4413665` licenses, use `128` val if Grand Challenge approves, and collect small phone-captured shift subset.
+4. **Tab 3 (`Member C` — `REHAB24-6`):**
+   - `[DONE]` Verified local `REHAB24-6` (`Zenodo 10.5281/zenodo.13305826`, academic non-commercial license; `65` videos, `10` subjects, `1,072` reps across `Arm V-W`, `Arm Abduction`, `Squats`, `Leg Lunge`, `Leg Abduction`, `Elevated Push-ups`), proved `30fps` CSV frame indexing (`65/65`), confirmed `Camera18-30fps-transposed.mp4` `(1080×1920)` pixel alignment, detected `PM_002` `frame_diff = -1` (`min(T_vid, T_2d)` guard), identified `15` `mocap_erroneous = 1` segments (`11` Ex3, `4` Ex6) + `extra_person_in_cam17=3` (`63` reps), and froze `splits/rehab24_splits.json`. Pending Phase 4A: run the `Gate B` winner across all `130` `30fps` MP4 videos (`2d_joints.zip` kept strictly as Oracle-2D ablation).
+
+---
+
+## 2. Workflow B — Decision Gates (`Phase 1 [Gate B] → Phase 2 [Gate A] → Phase 3 [Gate C]`) & ONNX Parity
+
+1. **Execute strictly in chronological Phase order:** Lock **Gate B (`Phase 1` Pose Extractor)** first, then **Gate A (`Phase 2` Tab 1)**, then **Gate C (`Phase 3` Tab 2)**, then **Phase 4 (`Tab 3` LOSO / Cross-View)**, then **Phase 5 (`Web Platform & Optional Gate D`)** using frozen deterministic splits in `splits/`.
+2. **ONNX Numerical Parity Gate:** Assert PyTorch vs `ONNX Runtime` CPU `max_abs_diff <= 1e-4` on random seeded inputs (`opset >= 17`).
+3. **End-to-End CPU Budget Gate:** Verify selected `Gate B` extractor (`MediaPipe` or `RTMPose-t/s`) + `One-Euro Filter` + rule FSM + ONNX model ticks in **`< 35 ms/frame`** on real office laptop CPU.
+
+---
+
+## 3. Workflow C — Safety Guardrails, Units & Privacy Checks
+
+- **2D Unit Purity Test:** Assert strictly `normalized_ratio` / `degrees` in `StaticPostureOutput` and `GaitScreeningOutput` payloads (never `cm` or `mm`).
+- **Tab 2 Rule Guards (Non-DL #4):** Verify OpenCV Morphological border `Auto-PII Redaction` masks synthetic text headers (`< 5 ms`), `Film Scope Gatekeeper` flags cropped `CHEST` inputs (`< 12` lower-spine landmarks), Selective Prediction flags unreadable scans (`"Hãy chụp lại"`), and Cobb + `CSVL` computes `Lồi Trái` / `Lồi Phải` cleanly.
+- **Tab 3 Calibration & Guardrails:** Verify zero Transformer layers, zero axial rotation outputs (`axial_rotation_predicted == false`), 3-tier Cobb safety policy (`25°–40°` non-blocking red warning banner; `cobb_max_deg >= 40°` hard lockout via `cobb_lock_threshold_deg = 40.0`), `Yoga` deep twist warnings, deterministic Vietnamese `template fallback` PDF report + local `SpineProfile` Tab 1 ↔ Tab 2 reconciliation consistency, and downstream F1 evaluation across `1,072` reps.
+
+---
+
+## 4. Workflow D — Doc & Proposal Sync Gate
+
+Run after any structural edit, JSON contract update, or Phase transition:
+```powershell
+python scripts/verify_docs.py --stage all
+```
+*(Note: `verify_docs.py` enforces structural invariants, required/forbidden terms, banned `cm`/`mm` units, JSON syntax, and split file presence ONLY — it is NOT a semantic scientific or legal license audit; human/agent verification of dataset claims and licenses remains mandatory.)*
+
+### Workflow E — Single-Batch Kaggle GPU Execution (`Gate A` + `Gate C` + `Tab 3`)
+
+Execute sequentially in one Kaggle GPU T4 session after cloning the repository and attaching Kaggle Input datasets (`--data-root` overrides default `dataset/` paths cleanly for `/kaggle/input/...`):
+```bash
+pip install -r requirements-cloud.txt
+python scripts/train_tab1_cloud.py --epochs 30 --batch-size 32 --data-root /kaggle/input/scoliosis1k-pose/Scoliosis1K-pose-pkl
+python scripts/train_tab2_cloud.py --train --epochs 30 --batch-size 8 --data-root /kaggle/input/aasce
+python scripts/extract_rehab24_gate_b.py --workers 4 --resume --data-root /kaggle/input/rehab24-6
+python scripts/train_tab3_cloud.py --train --source both --epochs 12 --batch-size 512 --data-root /kaggle/input/rehab24-6
+```
+(Omit `--data-root` when `dataset/` is placed directly inside the working repository root.) Download the generated ONNX weights (`models/tab1_gait.onnx`, `models/tab2_xray_68lm.onnx`, `models/tab3_angle_calib.onnx`) and JSON benchmark manifests (`splits/gate_a_results.json`, `splits/gate_c_results.json`, `splits/tab3_calibration_results.json`) before advancing to `Phase 5`.
+
+---
+
+## 5. Adjusted 10-Week Schedule (Aligned to `Phase 0–5` & Gates `B → A → C → Optional D`)
+
+| Timeline | Phase Alignment | Track Ownership & Deliverables | Exit Gate |
+| :--- | :--- | :--- | :--- |
+| **Week 1 – Week 2** | **Phase 0 `[DONE]` → Phase 1 (`Gate B` `[DONE]`)** | **Member A:** Finished Branch 2A Rules + Static Photo (`src/tab1_gait/`, Branch 2B next)<br>**Member B:** Prep `AASCE` (`384/97`) & OpenCV PII design (starts coding in Phase 3)<br>**Member C:** Completed **`Gate B` head-to-head (`MediaPipe full_max640_p1` won over `RTMPose-t/s + YOLOX-tiny`)** + `QualityGate` + `PersonTracker` (`22/22` pytest `[PASS]`) | **Phase 1 Exit `[PASS]`:** `Gate B` locked (`20.716 ms` mean, `28.347 ms` p95, `48.271 FPS`), `QualityGate` & `RTMPoseOnnxRunner` tests pass. |
+| **Week 3 – Week 4** | **Phase 2 (`Gate A` Tab 1) → Phase 3 (`Gate C` Tab 2)** | **Member A:** Build Tab 1 Steps 1–3 FSM + Static Photo, run **Gate A** (`DRF` vs `CTR-GCN-lite` vs `ST-GCN-lite`) + `Ablation 1` on GPU Cloud → `tab1_gait.onnx`<br>**Member B:** Build OpenCV Morphological Top-Hat PII (`< 5 ms`), `Film Scope Gatekeeper`, Cobb/`CSVL`, run **Gate C** (`HRNet-W18` vs `RTMPose-s/m` vs `YOLO11n`) + `Ablation 2` → `tab2_xray_68lm.onnx` | **Phase 2 & 3 Exit:** ONNX parity `<= 1e-4`, `Gate A` & `Gate C` tables + `Risk–Coverage` synced in docs. |
+| **Week 5 – Week 6** | **Phase 4 (`Tab 3` `REHAB24-6`)** | **Member C:** Run `Gate B` winner across `130` `REHAB24-6` `30fps` MP4s (mask `15` erroneous), train causal residual calibrator (no Transformer, `LOSO` & `Cross-View`) vs Oracle-2D (`Ablation 3`) → `tab3_angle_calib.onnx`, build `6`-exercise FSM + `1,072`-rep `F1` eval + 3-tier Cobb safety (`<25°/25°–40°/>=40°`) | **Phase 4 Exit:** ONNX parity `<= 1e-4`, `Rep F1` improvement verified, 40° lockout test passing. |
+| **Week 7 – Week 8** | **Phase 5 (`Web Platform`, Volunteers & Optional `Gate D`)** | **Member C + Team:** FastAPI + WebSocket 3-Column UI, Two-Pass pipeline, `SpineProfile` + Tab 1 ↔ Tab 2 reconciliation, offline-rendered `480×480` `.webm` 3D Anatomy Loops (`<video autoplay loop muted playsinline>` replacing real-time WebGL), offline deterministic `fpdf2` Vietnamese PDF + async advisor fallback, `20–30` volunteer technical trial (`PAV` drift, jitter, CPU FPS, rep counts). Optional time-boxed `Gate D` depth pilot only after core green | **Phase 5 Exit:** `< 35 ms/frame` Pass 1 E2E web demo verified; volunteer tables + optional `Gate D` decision locked. |
+| **Week 9 – Week 10** | **Consolidation & Defense** | **All Members (A, B, C):** Consolidate metrics with `95% CI`, finalize clinical disclaimers & `Scoliosis1K` compliance, finish thesis report & defense slides | `python scripts/verify_docs.py --stage all` + full `pytest` `[PASS]` by **Week 10**. |

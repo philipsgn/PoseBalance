@@ -1,0 +1,364 @@
+{
+  "scoliosis1k": {
+    "official_split_file": "splits\\Scoliosis1K_118.json",
+    "train_count": 744,
+    "test_count": 749,
+    "train_test_id_overlap": 0,
+    "local_sequence_count": 1493,
+    "missing_from_local": 0,
+    "extra_not_in_split": 0,
+    "all_label_counts": {
+      "positive": 493,
+      "negative": 800,
+      "neutral": 200
+    },
+    "train_label_counts": {
+      "neutral": 74,
+      "negative": 596,
+      "positive": 74
+    },
+    "test_label_counts": {
+      "neutral": 126,
+      "positive": 419,
+      "negative": 204
+    },
+    "recommended_train_class_weights": {
+      "negative": 0.4161,
+      "neutral": 3.3514,
+      "positive": 3.3514
+    },
+    "pkl_shapes": {
+      "(300, 17, 3)": 1493
+    },
+    "pkl_dtypes": {
+      "float64": 1493
+    },
+    "nan_files": 0,
+    "inf_files": 0,
+    "total_frames_scanned": 447900,
+    "all_zero_frames": 0,
+    "low_mean_conf_lt03_frames": 1,
+    "coord_x_range": [
+      -14.4959,
+      780.5884
+    ],
+    "coord_y_range": [
+      -50.2027,
+      715.6592
+    ],
+    "conf_range": [
+      0.0143,
+      1.064
+    ],
+    "conf_gt_1_entries": 15485,
+    "sample20_raw_json_vs_pkl_mismatches": 0,
+    "subject_disjointness_status": "UNVERIFIED (each folder 00000..01492 stores 1 label/view; multi-sequence same-patient mapping is not published inside local metadata)"
+  },
+  "aasce": {
+    "train_images": 481,
+    "unique_patients_by_prefix": 248,
+    "multi_scan_patients_count": 121,
+    "max_scans_per_patient": 12,
+    "cobb_max_summary": {
+      "min": 5.75,
+      "median": 36.88,
+      "mean": 38.74,
+      "max": 156.39
+    },
+    "severity_buckets": {
+      "severe_ge40": 201,
+      "moderate_25_40": 155,
+      "mild_10_25": 107,
+      "normal_lt10": 18
+    },
+    "out_of_bounds_normalized_coords": [
+      {
+        "index": 394,
+        "filename": "sunhl-1th-25-Jul-2016-49 A AP.jpg",
+        "image_hw": [
+          2325,
+          964
+        ],
+        "bad_landmark_indices": [
+          63
+        ],
+        "max_x_norm": 0.71577,
+        "max_y_norm": 1.0245
+      }
+    ],
+    "zenodo_4413665": {
+      "access_right": "open",
+      "license": "None (UNVERIFIED custom/unspecified on Zenodo API)",
+      "xml_files_in_train_zip": 481,
+      "exact_filename_matches_out_of_481": 481,
+      "correction_train_csv_rows": 486,
+      "sample_xml_children_count": 1
+    },
+    "frozen_group_split_file": "splits/aasce_group_splits.json",
+    "frozen_split_counts": {
+      "train_pool": 384,
+      "holdout": 97,
+      "patient_overlap": 0
+    }
+  },
+  "rehab24_6": {
+    "joint_count": 26,
+    "joint_names": [
+      "0: Hips",
+      "1: Spine",
+      "2: Spine1",
+      "3: Neck",
+      "4: Head",
+      "5: Head_end",
+      "6: LeftShoulder",
+      "7: LeftArm",
+      "8: LeftForeArm",
+      "9: LeftHand",
+      "10: LeftHand_end",
+      "11: RightShoulder",
+      "12: RightArm",
+      "13: RightForeArm",
+      "14: RightHand",
+      "15: RightHand_end",
+      "16: LeftUpLeg",
+      "17: LeftLeg",
+      "18: LeftFoot",
+      "19: LeftToeBase",
+      "20: LeftToeBase_end",
+      "21: RightUpLeg",
+      "22: RightLeg",
+      "23: RightFoot",
+      "24: RightToeBase",
+      "25: RightToeBase_end"
+    ],
+    "total_recordings": 65,
+    "subjects_count": 10,
+    "repetitions_total": 1072,
+    "correctness_counts": {
+      "1": 568,
+      "0": 504
+    },
+    "mocap_erroneous_reps": 15,
+    "extra_person_in_cam17": {
+      "3": 63,
+      "1": 117,
+      "2": 206,
+      "0": 686
+    },
+    "extra_person_in_cam18": {
+      "0": 1030,
+      "3": 4,
+      "2": 4,
+      "1": 34
+    },
+    "lights_on_counts": {
+      "0": 308,
+      "1": 764
+    },
+    "frame_index_fps_check": {
+      "matched_120fps": 65,
+      "matched_30fps": 65,
+      "exceeds_30fps": 0,
+      "exceeds_120fps": 0
+    },
+    "exercise_breakdown": {
+      "1": {
+        "correct": 90,
+        "incorrect": 88,
+        "mocap_erroneous": 0,
+        "video_count": 13
+      },
+      "2": {
+        "correct": 94,
+        "incorrect": 114,
+        "mocap_erroneous": 0,
+        "video_count": 12
+      },
+      "3": {
+        "correct": 52,
+        "incorrect": 55,
+        "mocap_erroneous": 11,
+        "video_count": 10
+      },
+      "4": {
+        "correct": 120,
+        "incorrect": 90,
+        "mocap_erroneous": 0,
+        "video_count": 12
+      },
+      "5": {
+        "correct": 78,
+        "incorrect": 96,
+        "mocap_erroneous": 0,
+        "video_count": 9
+      },
+      "6": {
+        "correct": 134,
+        "incorrect": 61,
+        "mocap_erroneous": 4,
+        "video_count": 9
+      }
+    },
+    "cam17_orientation_counts": {
+      "front": 44,
+      "half-profile": 11,
+      "profile": 10
+    },
+    "sample_video_vs_2d_alignment": [
+      {
+        "recording": "Ex1/PM_000",
+        "joints_3d_30fps_shape": [
+          1304,
+          26,
+          4
+        ],
+        "joints_3d_120fps_shape": [
+          5215,
+          26,
+          4
+        ],
+        "cameras": {
+          "c17": {
+            "video_wh": [
+              1920,
+              1080
+            ],
+            "video_fps": 30.0,
+            "video_frames": 1304,
+            "joints_2d_30fps_frames": 1304,
+            "frame_diff": 0,
+            "joints_2d_x_range": [
+              332.8,
+              1147.0
+            ],
+            "joints_2d_y_range": [
+              -14.7,
+              1019.9
+            ]
+          },
+          "c18_transposed": {
+            "video_wh": [
+              1080,
+              1920
+            ],
+            "video_fps": 30.0,
+            "video_frames": 1304,
+            "joints_2d_30fps_frames": 1304,
+            "frame_diff": 0,
+            "joints_2d_x_range": [
+              202.5,
+              474.4
+            ],
+            "joints_2d_y_range": [
+              317.4,
+              1690.7
+            ]
+          }
+        }
+      },
+      {
+        "recording": "Ex1/PM_001",
+        "joints_3d_30fps_shape": [
+          3016,
+          26,
+          4
+        ],
+        "joints_3d_120fps_shape": [
+          12063,
+          26,
+          4
+        ],
+        "cameras": {
+          "c17": {
+            "video_wh": [
+              1920,
+              1080
+            ],
+            "video_fps": 30.0,
+            "video_frames": 3016,
+            "joints_2d_30fps_frames": 3016,
+            "frame_diff": 0,
+            "joints_2d_x_range": [
+              329.2,
+              1153.9
+            ],
+            "joints_2d_y_range": [
+              74.6,
+              1021.1
+            ]
+          },
+          "c18_transposed": {
+            "video_wh": [
+              1080,
+              1920
+            ],
+            "video_fps": 30.0,
+            "video_frames": 3016,
+            "joints_2d_30fps_frames": 3016,
+            "frame_diff": 0,
+            "joints_2d_x_range": [
+              205.1,
+              474.6
+            ],
+            "joints_2d_y_range": [
+              500.2,
+              1694.5
+            ]
+          }
+        }
+      },
+      {
+        "recording": "Ex1/PM_002",
+        "joints_3d_30fps_shape": [
+          1997,
+          26,
+          4
+        ],
+        "joints_3d_120fps_shape": [
+          7985,
+          26,
+          4
+        ],
+        "cameras": {
+          "c17": {
+            "video_wh": [
+              1920,
+              1080
+            ],
+            "video_fps": 30.0,
+            "video_frames": 1996,
+            "joints_2d_30fps_frames": 1997,
+            "frame_diff": -1,
+            "joints_2d_x_range": [
+              526.6,
+              1006.0
+            ],
+            "joints_2d_y_range": [
+              30.9,
+              1025.6
+            ]
+          },
+          "c18_transposed": {
+            "video_wh": [
+              1080,
+              1920
+            ],
+            "video_fps": 30.0,
+            "video_frames": 1996,
+            "joints_2d_30fps_frames": 1997,
+            "frame_diff": -1,
+            "joints_2d_x_range": [
+              -48.1,
+              899.7
+            ],
+            "joints_2d_y_range": [
+              448.2,
+              1693.5
+            ]
+          }
+        }
+      }
+    ],
+    "frozen_split_file": "splits/rehab24_splits.json"
+  }
+}

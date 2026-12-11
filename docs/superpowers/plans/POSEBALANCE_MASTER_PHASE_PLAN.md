@@ -1,0 +1,143 @@
+# PoseBalance — Canonical Master Phase Plan (`Phase 0 → Phase 5`)
+
+> **Governance Contract (`AGENTS.md` Rule 9):** This file is the **single canonical execution plan** for PoseBalance.
+> **Strict Rule:** Do **NOT** write feature, training, or UI code outside the active Phase/Branch. Before coding a Phase, verify its Entry Gate. After completing ANY code, script, split, or benchmark change, immediately update `docs/CONTEXT.md`, `docs/TECH_ARCHITECTURE.md`, `docs/EXPERIMENTS_AND_METRICS.md`, `docs/WORKFLOWS.md`, and this plan, then run `python scripts/verify_docs.py --stage all` + Phase tests.
+
+---
+
+## 0. Chronological Execution Map (`Phase` Order vs. `Gate` Naming)
+
+`Gate A / B / C / D` name the **subsystems**, NOT chronological build order:
+- **`Phase 0`** (`Gate 0` — `[DONE]`): Rules lock, `.venv` Python `3.12.10`, 3-Dataset Deep EDA, Frozen Splits, Baseline MediaPipe laptop CPU probe.
+- **`Phase 1`** (**`Gate B` — `[DONE]`**): Shared Real-Time Vision Core (`src/core_vision/`) — Empirical head-to-head winner **`MediaPipe full_max640_p1`** for Pass 1 (`20.716 ms` mean, `20.032 ms` median, `28.347 ms` p95, `48.271 FPS`, lowest RMS jitter `0.001796 -> 0.000705`; `lite_max640_p1` `16.720 ms` fallback; `full_max640_p2` `32.995 ms` Pass 2; vs `RTMPose-t/s + YOLOX-tiny` `K=1` `80 ms` / `K=5` p95 `77–95 ms`) + `PersonTracker` + Unified `QualityGate` (`22/22` tests `[PASS]`).
+- **`Phase 2`** (**`Gate A` — Code Complete / Kaggle GPU Pending**): Tab 1 (`src/tab1_gait/`) — Branch 2A (`Steps 1–3` Rules + Static Photo `[DONE]`) + Branch 2B (`gait_preprocessor.py`, `gait_inference.py`, `scripts/train_tab1_cloud.py`, `tests/test_tab1_onnx.py` `[CPU PASS]`; Kaggle T4 `models/tab1_gait.onnx` + `splits/gate_a_results.json` pending batch run).
+- **`Phase 3`** (**`Gate C` — Code Complete / Kaggle GPU Pending**): Tab 2 (`src/tab2_xray/`) — Branch 3A (`pii_redactor.py` `6.439 ms` real `AASCE`, `scope_gatekeeper.py`, `cobb_solver.py` `[PASS]`) + Branch 3B (`landmark_inference.py`, `scripts/train_tab2_cloud.py --smoke-test PASS`, `tests/test_tab2_onnx.py` `[PASS]`; Kaggle T4 `models/tab2_xray_68lm.onnx` + `splits/gate_c_results.json` pending batch run).
+- **`Phase 4`** (**`Tab 3 LOSO / Cross-View` — Code Complete / Kaggle GPU Pending**): Tab 3 (`src/tab3_coach/`) — Branch 4A (`angles_2d.py`, `scripts/extract_rehab24_gate_b.py --dry-run PASS`) + Branch 4B (`calibrator.py`, `scripts/train_tab3_cloud.py --smoke-test PASS`, zero Transformer, mask `15` erroneous) + Branch 4C (`exercise_fsm.py`, `safety_guardrails.py`, `set_analytics.py` `[PASS]`; Kaggle T4 `models/tab3_angle_calib.onnx` + `splits/tab3_calibration_results.json` pending batch run).
+- **`Phase 5`** (**System Gate & Optional `Gate D`**): `src/advisor/` (`SpineProfile`, Tab 1 ↔ Tab 2 reconciliation, deterministic `fpdf2` Vietnamese PDF, async fallback), `web/` (FastAPI + WebSocket 3-Column UI + 10 pre-rendered `480×480` `.webm` 3D Anatomy Loops replacing real-time WebGL), `20–30` volunteer technical validation, and Optional Week 7–8 `Gate D` depth pilot only after Phases `0–5` core passes cleanly.
+
+---
+
+## 1. Phase 0 — Governance, Environment, Deep EDA & Frozen Splits (`DONE` — Gate 0 Verified)
+
+- **Delivered & Verified Artifacts:**
+  - `AGENTS.md` (Guardrails `1–9` including Doc-First Rule 9) & synced 5 core docs in `docs/`; older plans archived under `docs/superpowers/plans/archive/`.
+  - `.venv/` (`Python 3.12.10`, `49` packages via `uv` matching `requirements.txt`, `mediapipe==1.3.0` Tasks API + `onnxruntime==1.32.0`); `4/4` unit tests passing in `tests/test_core_vision.py`.
+  - `splits/Scoliosis1K_118.json` (`744` train = `74/74/596` exact `1:1:8`; `749` test = `419/126/204`; `0` overlap; `447,900` frames scanned `0` NaN/Inf; train class weights `[0.4161, 3.3514, 3.3514]`; `subject-disjointness` remains `UNVERIFIED`).
+  - `splits/aasce_group_splits.json` (`481` scans across `248` patient prefixes → frozen `384` `5-Fold` / `97` holdout, `0` patient overlap; 0-based landmark index `63` `max_y_norm = 1.0245`; `Zenodo 4413665` matched `481/481` XML filenames while official/Zenodo licenses remain `UNVERIFIED`).
+  - `splits/rehab24_splits.json` (`65` recordings, `10` subjects, `6` exercises, `1,072` reps = `568/504`; `30fps` CSV indexing `65/65`, `Camera18-30fps-transposed` `1080×1920`, `PM_002` `frame_diff = -1`, `15` `mocap_erroneous = 1` = `11` Ex3 + `4` Ex6).
+  - `splits/gate_b_mediapipe_probe.json` (`MediaPipe Tasks 1.3.0` real 4-core CPU probe: `lite_w640` `14.99 ms` median / `66.72 FPS`; `full_w640` `18.82 ms` median / `25.30 ms` p95 / `53.13 FPS`, `100/100` det).
+  - `scripts/verify_docs.py` upgraded to Stages `1–5` enforcing `8` valid JSON contracts (`never cm` or `mm` units) and zero stale files.
+
+---
+
+## 2. Phase 1 — Shared Vision Core & **`Gate B`** Decision (`DONE` — Head-to-Head Winner `MediaPipe full_max640_p1`)
+
+- **Entry Gate:** Phase 0 `[PASS]`.
+- **Owner:** `Member C` (`src/core_vision/`).
+- **Delivered & Verified Artifacts:**
+  - `src/core_vision/mediapipe_tasks_runner.py` (`PoseExtractorProtocol`, `PoseFrameCOCO17`, `MediaPipeTasksRunner` `VIDEO`/`IMAGE` modes, default `num_poses=1` for Pass 1), `src/core_vision/person_tracker.py` (`PersonTracker`, `landmarks_to_bbox`), `src/core_vision/rtmpose_onnx_runner.py` (`RTMPoseOnnxRunner` supporting `YOLOX-tiny` letterbox + `top_down_affine` SimCC + `detect_every_k`), `src/core_vision/quality_gate.py` (`QualityGate`, `QualityGateResult` provisional thresholds), and `src/core_vision/__init__.py`.
+  - Audited Apache-2.0 OpenMMLab ONNX weights under `models/rtmpose/` (`det_yolox_tiny.onnx` `20.28 MB`, `pose_rtmpose_t.onnx` `13.35 MB`, `pose_rtmpose_s.onnx` `21.89 MB`, `models_manifest.json`).
+  - `scripts/benchmark_gate_b_rtmpose.py` → **`splits/gate_b_comparison.json`** (`rtmpose_status = MEASURED`, 4 `REHAB24-6` slices `clean_camera17` `PM_032`, `transposed_camera18` `PM_000` portrait `360×640`, `extra_person=3` `PM_024`, `lights_on=0` `PM_001`; `65` consecutive frames drop `5` warmup, `max_side=640`, peak RSS `678.54 MB`):
+    - **Pass 1 Winner (`mediapipe_full_max640_p1`, `num_poses=1`):** aggregate `20.716 ms` mean (`48.271 FPS`), `20.032 ms` median, `28.347 ms` max p95 (`< 45 ms`), `1.0` det (`240/240`), lowest RMS jitter `0.001796 -> 0.000705`, **`rubric_pass = true`**.
+    - **`mediapipe_lite_max640_p1` (`num_poses=1`):** `16.720 ms` mean (`59.809 FPS`), `15.178 ms` median, `23.709 ms` max p95 (`rubric_pass = true`; lightweight fallback).
+    - **Pass 2 Multi-Person Reference (`mediapipe_full_max640_p2`, `num_poses=2 + PersonTracker`):** `32.995 ms` mean / `32.728 ms` median / `42.679 ms` p95 (`30.307 FPS`, `rubric_pass = true`), reserved for post-capture / `extra_person=3` extraction.
+    - **`RTMPose-t/s + YOLOX-tiny` (`onnxruntime==1.32.0`):** `K=1` failed latency (`rtmpose_t_det_k1` `80.050 ms` mean [`12.492 FPS`]; `rtmpose_s_det_k1` `80.211 ms` mean [`12.467 FPS`]); `K=5` cut averages (`rtmpose_t_det_k5` `22.700 ms` mean [`44.053 FPS`]; `rtmpose_s_det_k5` `25.582 ms` mean [`39.090 FPS`]) **but failed `p95 < 45 ms`** (`94.970 ms` p95 `-t`, `77.321 ms` p95 `-s`) with ~3.6× higher raw jitter (`0.00646–0.00731`).
+  - Unit & integration verification: `tests/test_core_vision.py` + `tests/test_quality_gate.py` → **`PASS` (22/22 full suite passes including real OpenMMLab ONNX inference test)**.
+- **Exit Gate (`DONE`):** Head-to-head real 4-core CPU `< 35 ms` Pass 1 verified, all 6 core docs & Master Plan synced (`verify_docs.py --stage all [PASS]`).
+
+---
+
+## 3. Phase 2 — Tab 1 Posture & Gait Screening & **`Gate A`** (`CODE COMPLETE — KAGGLE GPU PENDING`)
+
+- **Entry Gate:** Phase 1 (`Gate B` locked: `MediaPipe full_max640_p1` Pass 1 / `full_max640_p2` Pass 2) `[PASS]`.
+- **Owner:** `Member A` (`src/tab1_gait/`) + `Member C` (Rule Steps 1–3 UI helpers).
+- **Branch 2A — Deterministic Rule Geometry (`Steps 1–3` & Static Photo — `[DONE]`):**
+  - Permitted files: `src/tab1_gait/posture_fsm.py`, `src/tab1_gait/static_photo.py`, `tests/test_tab1_rules.py`.
+  - **FSM Design:** `IDLE → STEP1_FRONTAL_HOLD (3.0s stable pose, ignore head roll) → STEP2_SIDE_90_HOLD (3.0s side profile -> Craniovertebral Angle) → STEP3_SIDE_BEND_90 (Shoulder–Hip–Knee angle avoiding rear self-occlusion) → READY_FOR_STEP4`.
+  - Reuse `compute_static_posture_metrics()` from `src/core_vision/geometry_utils.py`. Enforce `QualityGate(domain="webcam_pose")` before accepting measurements. Output `StaticPostureOutput` using ONLY `normalized_ratio` & `degrees` (**never `cm` or `mm`**).
+- **Branch 2B — Deep Learning `Gate A` + `Ablation 1` (`Step 4` Dynamic Gait):**
+  - Permitted files: `requirements-cloud.txt`, `src/tab1_gait/__init__.py`, `src/tab1_gait/gait_preprocessor.py`, `src/tab1_gait/gait_inference.py`, `scripts/train_tab1_cloud.py`, `tests/test_tab1_onnx.py`, `models/tab1_gait.onnx`, `splits/gate_a_results.json`.
+  - **Domain Alignment Note (from Phase 0 EDA):** `Scoliosis1K-Pose` coordinates span pixels `x in [-14.5, 780.6]`, `y in [-50.2, 715.7]`, `conf in [0.014, 1.064]`, whereas webcam `Gate B` outputs normalized `[0, 1]` coordinates with `conf in [0, 1]`. Both training (`train_tab1_cloud.py` with `requirements-cloud.txt` on Cloud T4) and ONNX runtime (`gait_preprocessor.py`) MUST pass identical **torso-centered, torso-length-normalized skeleton sequence tensors** + `[0, 1]` confidence clipping, plus Pass 2 `Skeleton Maps` & `PAV` descriptors cleanly.
+  - **Cloud T4 Protocol & Stop Condition:** Train/compare **`DRF`** (default target) vs **`CTR-GCN-lite`** vs **`ST-GCN-lite`** strictly on `splits/Scoliosis1K_118.json` (`744` train / `749` test corresponding to paper's `745/748` rounding, weights `[0.4161, 3.3514, 3.3514]`, seed `42`). Switch from `DRF` ONLY if alternative beats `DRF` by `>= +1.0%` `Macro-F1` (or ties within `0.5%` with `>= 25%` lower CPU ONNX latency). *Stop Condition (7-day sprint):* Export `DRF` baseline ONNX first for E2E demo; run full `CTR-GCN-lite` / `ST-GCN-lite` / `Ablation 1` sweeps in subsequent T4 sessions if Colab quota throttles.
+  - **`Ablation 1` + `Risk–Coverage`:** Measure clean `749`-seq test vs injected keypoint Gaussian jitter, random joint/frame dropout (`10%–30%`), and simulated `ViTPose -> Gate B` domain shift (with vs without noise-aware augmentation during training), plus Selective Prediction `Risk–Coverage` (`Macro-F1` vs abstention on low-entropy/low-quality clips).
+- **Exit Gate (`Gate A` Closed):**
+  - `models/tab1_gait.onnx` (`opset >= 17`) passes numerical parity `max_abs_diff <= 1e-4` vs PyTorch on random seeded tensors AND Pass 2 single-clip inference runs `< 3s` (`< 200 ms` target) on this 4-core laptop CPU.
+  - Unit purity tests (`never cm` or `mm`), schema validation (`GaitScreeningOutput`), `Gate A` + `Ablation 1` tables synced across all docs; `verify_docs.py` + `pytest` `[PASS]`.
+
+---
+
+## 4. Phase 3 — Tab 2 Spinal X-Ray Cobb & Convexity & **`Gate C`** (`CODE COMPLETE — KAGGLE GPU PENDING`)
+
+- **Entry Gate:** Phase 2 `[PASS]`.
+- **Owner:** `Member B` (`src/tab2_xray/`).
+- **Branch 3A — Rule Safeguards & Clinical Geometry (Zero 4th DL Model):**
+  - Permitted files: `src/tab2_xray/__init__.py`, `src/tab2_xray/pii_redactor.py`, `src/tab2_xray/scope_gatekeeper.py`, `src/tab2_xray/cobb_solver.py`, `tests/test_tab2_rules.py`.
+  - **`Auto-PII Redaction` (`< 5 ms`, Deterministic OpenCV):** Apply Morphological Top-Hat (`cv2.MORPH_TOPHAT`) + adaptive binarization + Connected Components aspect-ratio filtering strictly within outer border margins (`top 8%`, `bottom 6%`, `left 6%`, `right 6%`) to mask patient text/hospital annotations (`pii_redaction_applied`, `redacted_regions_count`), verified via synthetic-margin precision/recall unit test, plus manual brush refinement on UI.
+  - **`Film Scope Gatekeeper` (Strict 3-State Enum):** Emit `FULL_SPINE_OK` (`>= 12` valid vertebrae reaching `L1–L5`), `PARTIAL_REGIONAL_ONLY` (`6..11` consecutive vertebrae at `conf >= 0.70` with plausible spacing → renders local non-diagnostic reference tilt warning, NEVER passed to Tab 3), or `CHEST_INCOMPLETE` (`< 6` vertebrae or missing thoracic/lumbar chain → triggers `QualityGate` `"Hãy chụp lại phim toàn trục cột sống"`).
+  - **Algebraic Cobb + `CSVL` Solver:** Compute endplate vector slopes across the `17` predicted vertebral quads (`4` corners/vertebra = `68` points, `T1–L5` — no `S1`), derive exact unsigned `proximal_thoracic`, `main_thoracic`, `thoracolumbar_lumbar`, and `cobb_max` (never direct regression), construct `CSVL` plumb line anchored strictly on **`L5` bottom endplate / center midpoint [indices 64–67]**, and output anatomical **`Lồi Trái`** / **`Lồi Phải`** (`AP` `L`-marker radiological flip) + `convexity_arrow_vector`.
+- **Branch 3B — Deep Learning `Gate C` + `Ablation 2` (`68` Landmarks):**
+  - Permitted files: `src/tab2_xray/landmark_inference.py`, `scripts/train_tab2_cloud.py`, `tests/test_tab2_onnx.py`, `models/tab2_xray_68lm.onnx`, `splits/gate_c_results.json`.
+  - **Pre-Train Audit & Stop Condition:** License for `Zenodo 10.5281/zenodo.4413665` is `None / UNVERIFIED` on Zenodo API → **DO NOT mix Zenodo labels into training loss** unless license confirmation succeeds (audit sensitivity only locally); retain `sunhl-1th-25-Jul-2016-49 A AP.jpg` and clamp landmark `63` (`max_y_norm = 1.0245`) normalized targets cleanly to `[0, 1]` (reporting clamp-vs-unclamped check).
+  - **Cloud T4 Protocol:** Benchmark **`HRNet-W18`** (heatmap) vs **`RTMPose-s/m`** (`SimCC`) vs **`YOLO11n-Pose`** (baseline comparator ONLY) via `5-Fold` CV on `splits/aasce_group_splits.json` (`384` train pool) and evaluate on frozen **`97`-image internal holdout** (`0` patient overlap, explicitly distinct from `128`-val benchmarks; evaluate `128` separately if Grand Challenge unlocks). Run `Ablation 2` (`Phone-Captured Aug` + `CLAHE`) + `Risk–Coverage`. *7-day sprint baseline:* train `HRNet-W18` or `RTMPose-s` fold-0 ONNX first for E2E demo, then finish 5-Fold + comparators on T4.
+- **Exit Gate (`Gate C` Closed):**
+  - `models/tab2_xray_68lm.onnx` passes parity `<= 1e-4`; PII redactor runs `< 5 ms` on synthetic border-text radiographs; `CHEST` gatekeeper & `Lồi Trái/Phải` unit tests pass.
+  - Full `Gate C` + `Ablation 2` metrics synced across all docs; `verify_docs.py` + `pytest` `[PASS]`.
+
+---
+
+## 5. Phase 4 — Tab 3 Calibration & Exercise Coach on `REHAB24-6` (`CODE COMPLETE — KAGGLE GPU PENDING`)
+
+- **Entry Gate:** Phase 1 (`Gate B`) + Phase 3 (`Tab 2` contract) `[PASS]`.
+- **Owner:** `Member C` (`src/tab3_coach/`).
+- **Branch 4A — Domain-Matched Extraction on `REHAB24-6`:**
+  - Permitted files: `scripts/extract_rehab24_gate_b.py`, `src/tab3_coach/angles_2d.py`, `tests/test_rehab24_loader.py`.
+  - **Verify Data Alignments First:**
+    1. Confirm exact `exercise_id 1..6` name mapping (`Arm V-W`, `Arm Abduction`, `Squats`, `Leg Lunge`, `Leg Abduction`, `Elevated Push-ups`) directly from Zenodo `13305826` API + sample skeleton kinematics.
+    2. Visual spot-check `2d_joints.zip` projected onto sample `Camera17-30fps.mp4` and `Camera18-30fps-transposed.mp4` `(1080×1920)` frames, truncate `PM_002` to `min(T_vid, T_2d, T_3d)` with `last_frame <= T - 1`, and use `person_tracker.py` on `extra_person=3` (`63` reps) so `Gate B` tracks the exercising subject.
+    3. Map **2D-observable angles ONLY** cleanly between `REHAB24-6` 26-joint `3d_joints.zip` (`Hips, Spine, Spine1, Neck, Left/RightShoulder, Arm, ForeArm, UpLeg, Leg, Foot`) and `COCO-17` — **explicitly excluding axial rotation**.
+  - **Extract Dataset Cache:** Run `Gate B` winner across all `130` `30fps` MP4s (`65` videos × `2` views) caching filtered `COCO-17` arrays under `dataset/REHAB24-6/cache_gate_b/` (uncommitted local cache); retain `2d_joints.zip` strictly for **Oracle-2D** ablation; mask all **`15` full `mocap_erroneous = 1` repetitions** (`11` in `Ex3`, `4` in `Ex6`, `[first_frame..last_frame]`) with `loss_weight = 0` from 3D calibration loss & MoCap metrics.
+- **Branch 4B — Causal 2D→3D Calibrator & `Ablation 3` (Strictly NO Transformer):**
+  - Permitted files: `src/tab3_coach/__init__.py`, `scripts/train_tab3_cloud.py`, `src/tab3_coach/calibrator.py`, `tests/test_tab3_onnx.py`, `models/tab3_angle_calib.onnx`, `splits/tab3_calibration_results.json`.
+  - Architecture: Compact **causal sliding-window (`W = 15..30` frames = `0.5s–1.0s` lookback only, zero future lookahead)** residual model (`Residual MLP` vs `1D-CNN / TCN` vs `small GRU`; **explicitly NO Transformer**) predicting $\Delta\theta_t$ onto analytical 2D angles (`calibrated_3d_angle_deg` outputs calibrated **2D-observable angles** aligned to `3D MoCap` reference projections, never axial rotation).
+  - Evaluation (`splits/rehab24_splits.json`): **`10`-subject `LOSO`** + **`Cross-View` (`c17 <-> c18`)** reporting `MAE` & `RMSE` (degrees) with `95% CI` (subject/video cluster bootstrap), comparing raw/One-Euro 2D vs Causal Calibrator (`Gate B` MP4) vs **Oracle-2D (`2d_joints.zip`)**.
+- **Branch 4C — 6-Exercise FSM, Smart Mirror Set Analytics, `1,072`/`1,057`-Rep `F1` & Safety:**
+  - Permitted files: `src/tab3_coach/exercise_fsm.py`, `src/tab3_coach/safety_guardrails.py`, `src/tab3_coach/set_analytics.py`, `tests/test_tab3_safety.py`, `tests/test_set_analytics.py`.
+  - **Exercise FSM (`6` Exercises):** Implement biomechanical phase & symmetry checks across all `6` `REHAB24-6` exercises (`Arm V-W`, `Arm Abduction`, `Squats`, `Leg Lunge` flagship + `Leg Abduction`, `Elevated Push-ups`) + per-joint red/green flags (`active_error_joints`).
+  - **Smart Mirror `WorkoutSetTracker` (`src/tab3_coach/set_analytics.py` — Pure NumPy `< 0.5 ms/frame`):**
+    - `update_frame(...)`: downsample Left/Right joint angles to `10–15 Hz` (`[{"t", "l_deg", "r_deg"}]`) and run `check_finish_gesture(...)` requiring asymmetric `1` hand above head (`wrist_y < nose_y - 0.12 * torso_len`) + opposite hand down (`other_wrist_y > mid_shoulder_y + 0.35 * torso_len`) for `>= 2.0s` -> `gesture_progress [0..1]`, `trigger_finish = true`.
+    - `generate_set_summary()`: compute `total_reps`, `peak_left_deg`, `peak_right_deg`, `asymmetry_pct`, `avg_sec_per_rep`, `per_rep_duration_s`, `fatigue_pct`, and emit `SetSummaryPayload`.
+  - **Downstream Rep-Correctness Evaluation (`RQ3`):** Evaluate binary rep correctness **`F1`** across **both all `1,072` repetitions (`568/504`) and `1,057` clean-MoCap repetitions** comparing uncalibrated 2D angles vs ONNX-calibrated angles + Selective Prediction `Risk–Coverage`.
+  - **Cobb Safety Policy (Unscreened Fallback + 3 Screened Tiers):**
+    - `cobb_max_deg = None` (Tab 2 not run): `safety_tier = "UNSCREENED_NORMAL"`, `exercise_locked = false` + persistent specialist screening reminder & `Yoga` warning.
+    - `< 25.0°`: `NORMAL`; `25.0°–40.0°`: `WARNING_BANNER` (non-blocking red warning banner); `>= 40.0°`: `LOCKED` (`exercise_locked = true`, `cobb_lock_threshold_deg = 40.0`).
+- **Exit Gate (Tab 3 Closed):**
+  - `models/tab3_angle_calib.onnx` passes parity `<= 1e-4`, CPU latency `< 2 ms` on laptop, `axial_rotation_predicted == false`, zero Transformer layers verified, `25°–40°` warning + `>= 40°` lockout unit tests pass.
+  - Full `Ablation 3` + `1,072`-rep `F1` tables synced across all docs; `verify_docs.py` + `pytest` `[PASS]`.
+
+---
+
+## 6. Phase 5 — Unified Web Platform, Volunteer Validation & Optional `Gate D` (`PENDING`)
+
+- **Entry Gate:** Phases `0–4` all `[PASS]` with `tab1_gait.onnx`, `tab2_xray_68lm.onnx`, and `tab3_angle_calib.onnx` passing `<= 1e-4` parity & CPU budgets.
+- **Execution Order Inside Phase 5:**
+  1. **Branch 5A (`src/advisor/`):**
+     - Implement local JSON `SpineProfile` storage (`SpineProfilePayload`), Tab 1 ↔ Tab 2 technical reconciliation card (`COMPARABLE / CONSISTENT / DIVERGENT`, explaining projection/posture vs radiographic Cobb domain differences without claiming clinical validity), `fpdf2` deterministic Vietnamese PDF generator (with bundled DejaVu/Noto Unicode TTF font so Vietnamese diacritics render cleanly), and bounded non-blocking `asyncio.Queue` advisor defaulting to deterministic Vietnamese `template fallback`.
+  2. **Branch 5B (`web/` FastAPI + WebSocket 3-Column UI + Smart Mirror Overlay + `Chart.js` + `.webm` 3D Anatomy Loops):**
+     - Build FastAPI + WebSocket server (`web/app.py`, `web/routes_ws.py`, `web/templates/`, pinned static JS asset `web/static/vendor/chart.umd.min.js`, pre-rendered `web/static/assets/anatomy_loops/<id>.webm`, local `exports/` folder for `fpdf2` PDFs) executing Two-Pass loops (`Pass 1` median & mean `< 35 ms/frame`, `p95 < 45 ms`; `Pass 2` `1–3s`).
+     - Replace real-time WebGL/`Three.js` with **10 offline pre-rendered `480×480` `3–4s` `.webm` 3D Anatomy Motion Loops** (`<video autoplay loop muted playsinline>` generated from `REHAB24-6` `3d_joints.zip` for Tab 3's 6 exercises and 3D skeleton keyframes for Tab 1's 4 steps — zero GPU/RAM overhead on 4-core CPU). Render the **3-Column layout** across Tab 1 & Tab 3: Left panel (`3D Anatomy Reference` `.webm` + `0°`/`90°` camera angle cue), Center panel (`Live Webcam Biomechanics`: `COCO-17` skeleton, calibrated angle pill-badges `°`, red/green form segments, arrows, `Rep X/Y · đúng A · sai B`, and `2.0s` asymmetric hand-hold arc), and Right panel (`Multi-Checkpoint Form Cards` `① ② ③` with `PASS/FAIL/PENDING` = `XANH/ĐỎ/XÁM`). Also render `Chart.js` Post-Set Summary Modal (`Reps`, `Peak Left/Right °`, `Asymmetry %`, `Tempo sec/rep`, `Lift speed` bars, `Fatigue %`, Left-vs-Right dual-line waveform, plus `Async AI Advisor` feedback).
+     - Enforce all mandatory UI disclaimers (`NFR-03`) & Tab 2 phone-recapture simulation labels (`"Hỗ trợ sàng lọc, bác sĩ xác nhận kết quả cuối cùng"`).
+  3. **Branch 5C (Real Laptop E2E RAM/Latency Probe & `20–30` Volunteer Study):**
+     - Run `scripts/benchmark_e2e_web.py` measuring full WebSocket + `Gate B` + Filter + ONNX + FSM CPU latency AND total process RSS memory on this `7.71 GB` 4-core laptop (`Pass 1` median & mean `< 35 ms/frame`).
+     - Coordinate with supervisor (`Nguyễn Trọng Tài`) on ethics/consent (`Informed Consent`, face blurring, zero X-rays) — human recruitment occurs post-Week-1 — and measure `CPU FPS`, `jitter reduction %`, `PAV` drift, `rep consistency %`.
+  4. **Branch 5D (Optional Time-Boxed Post-Week-1 `Gate D` Pilot — Excluded from 7-Day Sprint):**
+     - Deferred strictly until core `Phases 1–5C` pass. Requires a **written preregistration file BEFORE any volunteer data collection** specifying hypothesis, target (`ICC >= 0.75`), statistical analyses (`ICC`, `Bland–Altman` agreement vs inclinometer, `Spearman` dose-response across `3` trunk-rotation levels on `3` team members), and kill-switch rule. Any monocular depth candidate (`Depth Anything V2` variant, license `Apache-2.0` vs custom, `INT8` size, and CPU latency remain **`UNVERIFIED`** until audited locally) pairs with back-plane fitting and calibration pads (`n ~ 10–15`, noting low statistical power). Drops cleanly if failed without impacting thesis deliverables.
+
+---
+
+## 7. Multi-Agent Collaboration Protocol (`Antigravity` vs. `Codex`)
+
+- **Shared Contract:** Both agents MUST read `AGENTS.md` + active Phase section in this file BEFORE editing any code and obey `Sync-After-Every-Change`.
+- **Clean Ownership per Task:**
+  - `Antigravity` handles Phase design lock, baseline scaffolding, EDA/audit harnesses, and doc verification (`verify_docs.py --stage all`).
+  - `Codex` (when dispatched) handles targeted finetuning, bug-fix iterations, and adversarial test expansion within the SAME active Phase's permitted file list.
+- **Zero Drift Handoff Rule:** Neither agent starts `Phase N+1` until `Phase N`'s Exit Gate, `docs/WORKFLOWS.md` Ledger update, and `verify_docs.py --stage all` pass cleanly.

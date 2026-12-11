@@ -1,0 +1,23 @@
+{
+  "det_yolox_tiny.onnx": {
+    "source_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/yolox_tiny_8xb8-300e_humanart-6f3252f9.zip",
+    "archive_entry": "20230928/yolox_onnx/yolox_tiny_8xb8-300e_humanart-6f3252f9/end2end.onnx",
+    "bytes": 20283006,
+    "sha256": "ceb11c07298f95c50d7c5abeb906d03340c85f23aa79e3e66966e7fb6c307250",
+    "license": "Apache-2.0 (OpenMMLab MMPose / rtmlib)"
+  },
+  "pose_rtmpose_s.onnx": {
+    "source_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-s_simcc-body7_pt-body7_420e-256x192-acd4a1ef_20230504.zip",
+    "archive_entry": "20230831/rtmpose_onnx/rtmpose-s_simcc-body7_pt-body7_420e-256x192-acd4a1ef_20230504/end2end.onnx",
+    "bytes": 21890172,
+    "sha256": "9aeb635b83f86aea45cf45d85798f7eba1a162de8e0d721c44e54fe5eebaf47d",
+    "license": "Apache-2.0 (OpenMMLab MMPose / rtmlib)"
+  },
+  "pose_rtmpose_t.onnx": {
+    "source_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-t_simcc-body7_pt-body7_420e-256x192-026a1439_20230504.zip",
+    "archive_entry": "20230831/rtmpose_onnx/rtmpose-t_simcc-body7_pt-body7_420e-256x192-026a1439_20230504/end2end.onnx",
+    "bytes": 13350364,
+    "sha256": "a6c2f6a3896a4d51131d14d7a80a3d08b50f559af5a58a45d5b098aef510a70f",
+    "license": "Apache-2.0 (OpenMMLab MMPose / rtmlib)"
+  }
+}

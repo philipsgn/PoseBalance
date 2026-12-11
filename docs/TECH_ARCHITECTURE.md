@@ -1,0 +1,294 @@
+# Technical Architecture & Interface Contracts — PoseBalance
+
+## 1. CPU-Friendly Topology & Decision Gates (`< 35 ms/frame`)
+
+Heavy training executes on **GPU Cloud (Colab / Kaggle T4)**. Deployment exports models via **`ONNX Runtime`** paired with the **`Gate B`** real-time webcam extractor (`MediaPipe` vs `RTMPose-t/s` benchmarked end-to-end including detector/tracker on a **real office laptop CPU**) targeting **`< 35 ms/frame`** (`>= 28–30 FPS`).
+
+```mermaid
+flowchart LR
+    CAM["Webcam Stream / Clip / Static Photo"] --> CORE["Pass 1 Live & Pass 2 Post-Capture: Gate B (MediaPipe or RTMPose) -> COCO-17 + One-Euro Filter"]
+    CORE --> QG["Unified QualityGate (Selective Prediction: Abstain -> Hãy chụp lại)"]
+    QG --> T1["Tab 1: Steps 1-3 Rules + Gate A ONNX Gait Model (DRF / CTR-GCN-lite / ST-GCN-lite)"]
+    XRAY["Uploaded Digital / Recapture X-Ray"] --> PII["Rule OpenCV Top-Hat Auto-PII (<5ms) + CLAHE + QualityGate"]
+    PII --> T2["Tab 2: Gate C ONNX 68-Landmark Model (HRNet-W18 / RTMPose-s/m) + Film Scope Gatekeeper + Cobb/CSVL"]
+    QG --> T3["Tab 3: Causal Residual Calibrator (Gate B MP4 2D -> 3D MoCap, No Transformer) + 6-Exercise FSM + .webm Loops"]
+    T2 -. "3-Tier Cobb Gate (<25 / 25-40 Warn / >=40 Lock)" .-> T3
+    T1 --> PROF["Local SpineProfile + Tab 1-2 Reconciliation + Async Queue"]
+    T2 --> PROF
+    T3 --> PROF
+    PROF --> ADV["Deterministic Vietnamese fpdf2 PDF + Template Fallback Advisor"]
+```
+
+---
+
+## 2. Canonical Repository Layout
+
+```text
+PoseBalance/
+├── AGENTS.md                       # [BUILT] Guardrails 1-9 (including Doc-First Rule 9)
+├── .venv/                          # [BUILT] Python 3.12.10 env (mediapipe==1.3.0, onnxruntime==1.32.0, opencv, fastapi, fpdf2)
+├── docs/                           # [BUILT] Strictly 5 core docs + superpowers/plans/POSEBALANCE_MASTER_PHASE_PLAN.md
+│   ├── CONTEXT.md
+│   ├── PRD.md
+│   ├── TECH_ARCHITECTURE.md
+│   ├── EXPERIMENTS_AND_METRICS.md
+│   └── WORKFLOWS.md
+├── scripts/                        # [BUILT] Audit, verification, CPU benchmark, and Cloud T4 training scripts
+│   ├── verify_docs.py              # [BUILT] Anti-drift docs/splits verifier (Stages 1-5)
+│   ├── benchmark_cpu_env.py        # [BUILT] Host environment probe
+│   ├── eda_audit_all.py            # [BUILT] Phase 0 3-dataset audit + frozen manifests
+│   ├── benchmark_gate_b.py         # [BUILT] Phase 0 single-clip MediaPipe latency probe
+│   ├── benchmark_gate_b_rtmpose.py # [BUILT Phase 1] 4-slice Pass 1/Pass 2 Gate B comparison harness
+│   ├── train_tab1_cloud.py         # [BUILT Phase 2] Gate A + Ablation 1 Colab/Kaggle T4 trainer & ONNX exporter
+│   ├── train_tab2_cloud.py         # [BUILT Phase 3] Gate C + Ablation 2 Colab/Kaggle T4 trainer (--smoke-test PASS)
+│   ├── extract_rehab24_gate_b.py   # [BUILT Phase 4] REHAB24-6 130-video Gate B extractor (--dry-run PASS)
+│   └── train_tab3_cloud.py         # [BUILT Phase 4] LOSO/Cross-View causal residual trainer (--smoke-test PASS)
+├── splits/                         # [BUILT] Frozen JSON splits & verified Phase 0-1 reports
+│   ├── Scoliosis1K_118.json        # [BUILT] Official OpenGait 744/749 split
+│   ├── aasce_group_splits.json     # [BUILT] Patient-grouped 384/97 + 5-Fold split (0 patient leak)
+│   ├── rehab24_splits.json         # [BUILT] 10-subject LOSO + Cross-View manifest (15 erroneous flagged)
+│   ├── eda_summary.json            # [BUILT] Full disk audit output
+│   ├── gate_b_mediapipe_probe.json # [BUILT Phase 0] First 4-core office laptop CPU probe
+│   └── gate_b_comparison.json      # [BUILT Phase 1] 4-slice Gate B lock (MediaPipe full_max640_p1)
+├── models/
+│   ├── mediapipe/                  # [BUILT] pose_landmarker_lite.task & pose_landmarker_full.task
+│   ├── rtmpose/                    # [BUILT] Apache-2.0 det_yolox_tiny.onnx, pose_rtmpose_t.onnx, pose_rtmpose_s.onnx + models_manifest.json
+│   ├── tab1_gait.onnx              # [PENDING Kaggle Batch] Exported by train_tab1_cloud.py (Gate A)
+│   ├── tab2_xray_68lm.onnx         # [PENDING Kaggle Batch] Exported by train_tab2_cloud.py (Gate C)
+│   └── tab3_angle_calib.onnx       # [PENDING Kaggle Batch] Exported by train_tab3_cloud.py (Causal W=21, D=24)
+├── src/
+│   ├── core_vision/                # [BUILT Phase 1] mediapipe_coco17.py, one_euro.py, geometry_utils.py, mediapipe_tasks_runner.py, rtmpose_onnx_runner.py, person_tracker.py, quality_gate.py
+│   ├── tab1_gait/                  # [BUILT Phase 2] posture_fsm.py, static_photo.py, gait_preprocessor.py, gait_inference.py
+│   ├── tab2_xray/                  # [BUILT Phase 3] pii_redactor.py, scope_gatekeeper.py, cobb_solver.py, landmark_inference.py
+│   ├── tab3_coach/                 # [BUILT Phase 4] angles_2d.py, exercise_fsm.py, safety_guardrails.py, set_analytics.py, calibrator.py
+│   └── advisor/                    # [PLANNED Phase 5] SpineProfile, reconciliation card, fpdf2 PDF, async Vietnamese template fallback
+├── web/                            # [PLANNED Phase 5] FastAPI + WebSocket 3-Column UI + pre-rendered 480x480 .webm loops (`static/assets/anatomy_loops/`)
+└── tests/                          # [BUILT Phases 1-4] test_core_vision.py, test_quality_gate.py, test_tab1_{rules,onnx}.py, test_tab2_{rules,onnx}.py, test_rehab24_loader.py, test_tab3_{safety,onnx}.py, test_set_analytics.py
+```
+
+---
+
+## 3. Subsystem Design & Locked Architecture Decisions
+
+### 3.1. Shared Real-Time Vision Core (`src/core_vision/`) — **Gate B (`Phase 1` — `LOCKED`)**
+- **Candidates & Empirical Head-to-Head Lock:** `MediaPipe` (`mediapipe==1.3.0` via `MediaPipeTasksRunner` wrapping `mp.tasks.vision.PoseLandmarker` in `VIDEO`/`IMAGE` modes on XNNPACK CPU → `COCO-17` with `left_ear=3` & `right_ear=4`) vs `RTMPose-t/s` (`RTMPoseOnnxRunner` running official OpenMMLab Apache-2.0 `det_yolox_tiny.onnx` + `pose_rtmpose_t.onnx` / `pose_rtmpose_s.onnx` on `onnxruntime==1.32.0` CPU with letterbox `416×416` + `top_down_affine` `192×256` SimCC). Under `splits/gate_b_comparison.json` across 4 `REHAB24-6` clips (`max_side=640`, `65` consecutive frames drop `5` warmup, peak RSS `678.54 MB`):
+  - **Pass 1 Winner:** **`MediaPipeTasksRunner(model_variant="full", num_poses=1)`** (`20.716 ms` mean [`48.271 FPS`], `20.032 ms` median, `28.347 ms` max p95, `1.0` det, lowest RMS jitter `0.001796 -> 0.000705`, `rubric_pass = true`), with `model_variant="lite", num_poses=1` (`16.720 ms` / `59.809 FPS`) as high-headroom fallback and `model_variant="full", num_poses=2 + PersonTracker` (`32.995 ms` mean / `42.679 ms` p95 [`30.307 FPS`]) for Pass 2 `extra_person=3` isolation.
+  - **`RTMPose-t/s + YOLOX-tiny` Result:** `K=1` detection failed (`80.050–80.211 ms` mean [`~12.5 FPS`]); `K=5` stride cut mean (`22.700 ms` `-t` / `25.582 ms` `-s`) **but failed `p95 < 45 ms`** (`94.970 ms` p95 `-t` / `77.321 ms` p95 `-s`) due to `YOLOX-tiny` frame spikes and higher raw jitter (`0.00646–0.00731`). Both apply **`Confidence-Weighted One-Euro Filter`**.
+- **Primary-Person Tracking (`person_tracker.py`) & `QualityGate` (Provisional Thresholds):** Maintains target subject identity across `extra_person=3` frames via largest central bounding box + IoU association across consecutive frames (`landmarks_to_bbox` for visible landmarks + padding). Pass 1 targets **median `< 35 ms/frame` AND mean `< 35 ms/frame` (`p95 < 45 ms/frame`)**; Pass 2 runs post-capture (`1–3s`) with `QualityGate` (provisional Laplacian blur, `luma [55, 225]`, core joint visibility `>= 0.85`, margin clipping `[0.03, 0.97]` returning `"Hãy chụp lại"`).
+- **Remaining Cross-Phase Checks:** Verify `PAV` alignment across `20–30` volunteers in Phase 5, full WebSocket E2E RAM/latency, and downstream `Macro-F1` sensitivity once Phase 2 `Gate A` trains.
+
+### 3.2. Tab 1 — Static Rules & Dynamic Gait (`src/tab1_gait/`) — **Gate A (`Phase 2`)**
+- **Static Rules (`Steps 1–3` + Static Photo):** Torso-normalized `SHD_norm`, `PHD_norm`, `Trunk Tilt` (`degrees`), `Craniovertebral Angle` (`Ear–Shoulder` using verified `COCO-17` `left_ear`/`right_ear`), and `90° Side Forward Bend` (`Shoulder–Hip–Knee`) avoiding rear-view self-occlusion (`never cm` or `mm`). Both webcam Steps 1–3 and static photo uploads run `QualityGate` before output.
+- **Dynamic Gait (`Gate A` Candidates):** Step 4 accepts live short webcam walking or an uploaded `5–10s` walking clip (`0°/180°` views). Training (`train_tab1_cloud.py`) and ONNX runtime (`gait_preprocessor.py`) share identical **torso-centered, torso-length-normalized keypoint preprocessing** (eliminating raw pixel scale `[-50, 781]` vs `[0, 1]` webcam mismatch) + `[0, 1]` confidence clipping. Compares default **`DRF`** (`Skeleton Maps` + `PAV`) vs **`CTR-GCN-lite`** vs **`ST-GCN-lite`** on `splits/Scoliosis1K_118.json` (`744` train / `749` test corresponding to paper's `745/748` spec, weights `[0.4161, 3.3514, 3.3514]`, seed `42`). Robustness ablations target keypoint noise/dropout and `ViTPose -> Gate B` domain shift (`Ablation 1`).
+
+### 3.3. Tab 2 — Spinal X-Ray Cobb & Convexity (`src/tab2_xray/`) — **Gate C (`Phase 3`)**
+- **Backbone Candidates (`Gate C`):** **`HRNet-W18`** (heatmap) vs **`RTMPose-s/m`** (`SimCC`), evaluated under `5-Fold` CV on `384` train pool and tested on the frozen patient-grouped holdout `splits/aasce_group_splits.json` (`97` untouched images from `481` local scans, `0` patient overlap — explicitly non-comparable to `128`-val benchmarks; if Grand Challenge unlocks `128` val + `98` unlabeled test, evaluate `128` separately without leakage). Audits landmark `63` (`max_y_norm = 1.0245`) by retaining the image and clamping normalized `[0, 1]` targets (with clamp-vs-unclamped check); prohibits mixing `Zenodo 10.5281/zenodo.4413665` into training loss while its license remains `UNVERIFIED`. **`YOLO11n-Pose`** serves strictly as baseline comparator, NEVER primary.
+- **Strictly Rule-Based Safeguards (No 4th DL Model):**
+  - *`Auto-PII Redaction`:* Deterministic OpenCV Morphological Top-Hat + Connected Components text-region detector on outer margin border strips (`top 8%`, `bottom 6%`, `left 6%`, `right 6%`, `< 5 ms`, zero DL OCR) blurring names, DOBs, IDs, plus synthetic-margin precision/recall unit verification and manual brush refinement on UI.
+  - *`CLAHE` + `Phone-Captured` Simulation + Clinical Cobb Formula:* Primary workflow accepts direct digital X-ray uploads (domain-matched to `AASCE`); secondary phone-captured uploads apply `CLAHE` + `QualityGate` abstention (`"Hãy chụp lại"`) paired with `Phone-Captured` augmentation (`±15°` tilt, glare, sensor noise). Algebraic Cobb computes endplate vector angles across top/bottom vertebra pairs partitioned into `PT`, `MT`, `TL/L` (never direct Cobb regression), plus `CSVL` plumb line anchored strictly on **`L5` bottom endplate / center midpoint [indices 64–67]** (since `68` `T1–L5` landmarks contain no `S1`) to determine **`Lồi Trái`** / **`Lồi Phải`** (`AP` `L`-marker convention) + `convexity_arrow_vector`.
+  - *`Film Scope Gatekeeper` (Strict 3-State Enum):* Emits `FULL_SPINE_OK` (`>= 12` valid vertebrae with `L1–L5` coverage), `PARTIAL_REGIONAL_ONLY` (`6..11` consecutive vertebrae at `conf >= 0.70` with plausible spacing → renders local non-diagnostic tilt warning, NEVER passed to Tab 3), or `CHEST_INCOMPLETE` (`< 6` vertebrae or missing thoracic/lumbar chain → triggers `QualityGate` `"Hãy chụp lại phim toàn trục cột sống"`).
+
+### 3.4. Tab 3 — Causal 2D-to-3D Calibration & `REHAB24-6` Coach (`src/tab3_coach/`)
+- **Domain-Matched Training Data (`REHAB24-6`):** Extracts 2D `COCO-17` inputs directly from the `130` `30fps` MP4 videos (`Camera17-30fps.mp4` `1920×1080` and `Camera18-30fps-transposed.mp4` upright `1080×1920` [`0°` extra rotation, `0` frame boundary mismatches across `65/65` recordings, `373,066` total frames]) using **`MediaPipeTasksRunner(model_variant="full", num_poses=2)` + `PersonTracker`** when `extra_person==3` (`63` reps) — keeping `2d_joints.zip` strictly as **Oracle-2D** (`11.1910° MAE / 19.2378° RMSE` raw baseline across `126,808` clean frames) — aligned against `30fps` **`3D MoCap`**, masking all **`15` full repetitions marked `mocap_erroneous = 1`** (`11` in Ex3, `4` in Ex6 in `PM_113`/`PM_121`) via `loss_weight = 0` from calibration loss while reporting downstream rep-correctness `F1` across **`1,057` clean-MoCap reps**.
+- **Causal Architecture Constraint:** Compact causal sliding-window (`W = 21`, `D = 24` `[9 angles/180, 9 vis confidences, 6 exercise one-hot]`, zero future lookahead) residual network (**`Residual MLP`** / `Causal TCN` / small unidirectional `GRU` — explicitly **NO Transformer**) predicting residual $\Delta\theta_t$ over the `9` strictly **2D-observable joint angles** (`left/right elbow, shoulder, hip, knee` + `trunk_tilt_deg`, zero axial rotation).
+- **`Kinematic State-Machine`, `Smart Mirror 3-Column UX` (`WorkoutSetTracker`), `3D Anatomy .webm Loops` & `Safety Guardrails`:** Supports all `6` verified `REHAB24-6` exercises (`1: Arm Abduction`, `2: Arm V-W`, `3: Elevated Push-ups [90° profile]`, `4: Leg Abduction`, `5: Leg Lunge`, `6: Squats`). Instead of real-time WebGL (`Three.js` removed to protect CPU/RAM), Tab 1 (`4` steps) and Tab 3 (`6` exercises) render a **3-Column layout**: Left panel plays offline pre-rendered `480×480` `3–4s` `.webm` 3D Anatomy Motion Loops (`<video autoplay loop muted playsinline>` mapped via `web/static/assets/anatomy_loops/<id>.webm` from `REHAB24-6` `3d_joints.zip` and Tab 1 skeleton keyframes + `0°`/`90°` camera cues); Center panel renders live COCO-17 skeleton, angle pill-badges (`°`), corrective arrows, and `Rep X/Y · đúng A · sai B`; Right panel renders numbered `① ② ③` checkpoint cards (`XANH/ĐỎ/XÁM`). Runs `< 0.5 ms` `set_analytics.py` (`WorkoutSetTracker`: `10–15 Hz` Left/Right waveform, asymmetric `1`-hand-up/`1`-hand-down `2.0s` gesture, `Chart.js` Post-Set Summary); enforces unscreened fallback (`cobb_max_deg = null` -> `UNSCREENED_NORMAL` with persistent reminder) plus 3 screened Cobb tiers (`< 25°` `NORMAL`, `25°–40°` red warning banner `WARNING_BANNER`, `>= 40°` hard lockout `LOCKED` via **`cobb_lock_threshold_deg = 40.0`**), and warns against deep `Yoga` spinal twists / asymmetric routines.
+
+### 3.5. Asynchronous Vietnamese AI Advisor, `SpineProfile` & Offline PDF (`src/advisor/`)
+- Bounded background queue (`queue.Queue` / `asyncio.Queue`) off the vision thread; persists local `SpineProfile` records linking Tab 1 ↔ Tab 2 reconciliation (software-correctness check only), exports deterministic Vietnamese PDF reports via `fpdf2`, and defaults to deterministic Vietnamese **`template fallback`** grounded in Tab 1–3 JSON metrics and disclaimers.
+
+### 3.6. Optional Non-Blocking Post-Week-1 Pilot (`Gate D` — Excluded from 7-Day Sprint)
+- Strictly excluded from 7-day MVP sprint and non-blocking to core 3-Tab ONNX deliverables (`Phase 5 — Branch 5D`): optional pretrained monocular depth candidate (`Depth Anything V2` specs, `Apache-2.0` vs variant license, `INT8` size, and CPU latency remain **`UNVERIFIED`** until locally audited) paired with back-plane fitting and calibration pads (`n ~ 10–15`). Requires a **written preregistration file BEFORE any volunteer data collection** specifying hypothesis, threshold (`ICC >= 0.75`), statistical analyses (`ICC`, `Bland–Altman` vs inclinometer, and `Spearman` dose-response across `3` trunk-rotation levels on `3` team members), and stop/kill-switch (acknowledging low sample statistical power; drops cleanly back to core PoseBalance if failed).
+
+---
+
+## 4. Typed JSON Interface Contracts
+
+### `PoseFrameCOCO17` (`src/core_vision/`)
+```json
+{
+  "schema": "PoseFrameCOCO17",
+  "extractor_backend": "gate_b_selected",
+  "frame_index": 142,
+  "timestamp_ms": 4733.2,
+  "latency_ms": 22.8,
+  "keypoints": [
+    {
+      "id": 5,
+      "name": "left_shoulder",
+      "x_norm": 0.421,
+      "y_norm": 0.312,
+      "confidence": 0.96
+    }
+  ],
+  "filter_mode": "one_euro_confidence_weighted"
+}
+```
+
+### `StaticPostureOutput` (`src/tab1_gait/` Steps 1–3 & Static Photo)
+```json
+{
+  "schema": "StaticPostureOutput",
+  "input_mode": "static_photo_rear",
+  "shd_norm": {
+    "value": 0.048,
+    "unit": "normalized_ratio"
+  },
+  "phd_norm": {
+    "value": 0.031,
+    "unit": "normalized_ratio"
+  },
+  "trunk_tilt": {
+    "value": 3.4,
+    "unit": "degrees"
+  },
+  "craniovertebral_angle_deg": 48.5,
+  "side_forward_bend_angle_deg": 86.2,
+  "disclaimer": "Non-diagnostic geometric estimate; does not replace physician diagnosis."
+}
+```
+
+### `GaitScreeningOutput` (`src/tab1_gait/` Step 4 Gate A ONNX)
+```json
+{
+  "schema": "GaitScreeningOutput",
+  "model": "tab1_gait.onnx",
+  "backbone_candidate": "DRF",
+  "sequence_frames": 120,
+  "mean_shd_norm": 0.044,
+  "mean_phd_norm": 0.029,
+  "mean_trunk_tilt_deg": 2.9,
+  "unit_policy": "normalized_ratio_and_degrees_only",
+  "predicted_class": "Neutral",
+  "probabilities": {
+    "Negative": 0.24,
+    "Neutral": 0.58,
+    "Positive": 0.18
+  },
+  "disclaimer": "Non-invasive screening indicator only; clinical exam required for diagnosis."
+}
+```
+
+### `XRayCobbOutput` (`src/tab2_xray/` Gate C ONNX + Rule Guards)
+```json
+{
+  "schema": "XRayCobbOutput",
+  "model": "tab2_xray_68lm.onnx",
+  "pii_redaction_applied": true,
+  "redacted_regions_count": 3,
+  "film_scope_status": "FULL_SPINE_OK",
+  "detected_vertebrae_count": 17,
+  "landmarks_68_present": true,
+  "cobb_angles_deg": {
+    "proximal_thoracic": 8.1,
+    "main_thoracic": 18.7,
+    "thoracolumbar_lumbar": 11.4,
+    "cobb_max": 18.7
+  },
+  "convexity_direction": "Lồi Phải",
+  "csvl_apex_offset_norm": -0.142,
+  "convexity_arrow_vector": {
+    "start_xy": [0.51, 0.44],
+    "end_xy": [0.62, 0.44]
+  },
+  "technical_simulation_notice": "Technical Cobb estimate only; phone-captured inputs not clinically validated."
+}
+```
+
+### `ExerciseCoachOutput` (`src/tab3_coach/` Causal Residual + `REHAB24-6` FSM)
+```json
+{
+  "schema": "ExerciseCoachOutput",
+  "dataset_grounding": "REHAB24-6",
+  "exercise": "Arm V-W",
+  "cobb_warning_threshold_deg": 25.0,
+  "cobb_lock_threshold_deg": 40.0,
+  "safety_tier": "NORMAL",
+  "exercise_locked": false,
+  "observable_2d_angle_deg": 141.2,
+  "calibrated_3d_angle_deg": 147.6,
+  "axial_rotation_predicted": false,
+  "fsm_state": "HOLD_PEAK",
+  "valid_rep_count": 6,
+  "active_error_joints": [],
+  "safety_guardrail_flags": [],
+  "latency_ms": 24.8
+}
+```
+
+### `AdvisorPayload` (`src/advisor/` Background Worker)
+```json
+{
+  "schema": "AdvisorPayload",
+  "execution_mode": "asynchronous_background",
+  "fallback_policy": "deterministic_vietnamese_template",
+  "source_tab": "tab2_xray",
+  "cobb_max_deg": 18.7,
+  "convexity_direction": "Lồi Phải",
+  "used_template_fallback": false,
+  "advisor_summary_vi": "Góc Cobb ước lượng kỹ thuật là 18.7 độ (Lồi Phải). Kết quả chỉ mang tính tham khảo kỹ thuật, bạn cần mang phim gốc đến bác sĩ chuyên khoa Chấn thương Chỉnh hình để xác nhận.",
+  "disclaimer_vi": "Công cụ sàng lọc và hỗ trợ vận động, không thay thế bác sĩ."
+}
+```
+
+### `QualityGateResult` (`src/core_vision/quality_gate.py` — Selective Prediction)
+```json
+{
+  "schema": "QualityGateResult",
+  "domain": "webcam_pose",
+  "accepted": false,
+  "quality_score": 0.41,
+  "blur_laplacian_var": 38.2,
+  "mean_luma": 44.5,
+  "visible_core_joints_ratio": 0.72,
+  "rejection_reasons": ["LOW_LIGHTING", "PARTIAL_BODY_CLIPPED"],
+  "user_prompt_vi": "Hãy chụp lại: thiếu sáng và hông/chân bị cắt khỏi khung hình.",
+  "can_proceed_with_fallback": false
+}
+```
+
+### `SpineProfilePayload` (`src/advisor/` Local Profile & Reconciliation)
+```json
+{
+  "schema": "SpineProfilePayload",
+  "profile_id": "local_session_001",
+  "tab1_screening": {
+    "gait_class": "Neutral",
+    "shd_norm": 0.048,
+    "phd_norm": 0.031
+  },
+  "tab2_xray": {
+    "cobb_max_deg": 18.7,
+    "convexity_direction": "Lồi Phải",
+    "safety_tier": "NORMAL"
+  },
+  "tab1_tab2_reconciliation": {
+    "comparable": true,
+    "agreement_state": "CONSISTENT",
+    "software_note_vi": "Hai kết quả cùng ở mức theo dõi nhẹ; thẻ đối chiếu chỉ kiểm tra đồng nhất giao diện và không khẳng định giá trị lâm sàng."
+  },
+  "pdf_report_path": "exports/spine_profile_local_session_001.pdf",
+  "disclaimer_vi": "Hỗ trợ sàng lọc, bác sĩ xác nhận kết quả cuối cùng."
+}
+```
+
+### `SetSummaryPayload` (`src/tab3_coach/set_analytics.py` — Smart Mirror Summary)
+```json
+{
+  "schema": "SetSummaryPayload",
+  "exercise": "Arm V-W",
+  "total_reps": 8,
+  "set_duration_s": 24.0,
+  "avg_sec_per_rep": 3.0,
+  "peak_left_deg": 164.0,
+  "peak_right_deg": 168.0,
+  "asymmetry_pct": 2.38,
+  "fatigue_pct": 17.0,
+  "per_rep_duration_s": [2.7, 2.8, 2.9, 3.0, 3.0, 3.1, 3.2, 3.3],
+  "waveform_sample_hz": 12.0,
+  "waveform_history": [
+    {"t": 0.0, "l_deg": 18.2, "r_deg": 19.0}
+  ],
+  "common_form_errors": [],
+  "gesture_trigger": "ASYMMETRIC_ONE_HAND_OVERHEAD_2S"
+}
+```

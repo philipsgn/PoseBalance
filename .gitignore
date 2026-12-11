@@ -1,0 +1,20 @@
+# Python / Virtualenv / Caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Raw Datasets (Scoliosis1K non-redistribution & multi-GB archives)
+dataset/
+
+# Signed Academic Release Agreements / PII Forms
+Scoliosis1k_release_agreement*
+Scoliosis1K_Release_Agreement*
+
+# Large Pretrained Third-Party ONNX Weights & Training Scratch Caches
+models/rtmpose/*.onnx
+models/gate_c_candidates/
+models/gate_c_yolo_tmp/
+splits/rehab24_gate_b_cache/
+exports/

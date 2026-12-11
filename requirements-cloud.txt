@@ -1,0 +1,12 @@
+torch
+onnx
+onnxscript
+onnxruntime
+scikit-learn
+numpy
+scipy
+tqdm
+timm
+ultralytics
+mediapipe
+opencv-python-headless
