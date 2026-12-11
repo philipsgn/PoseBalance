@@ -106,3 +106,45 @@ def test_gate_a_uses_requested_test_majority_acceptance_floor():
     info={**baseline,'macro_f1_summary':{'mean':.2243},'per_seed':[
         {'seed':seed,'recall_negative':.2,'recall_neutral':.2,'recall_positive':.2} for seed in [42,43,44]]}
     assert not passes_quality_floor(info)
+
+
+def test_frozen_sequence_validation_matches_local_labels(monkeypatch):
+    import json
+    from scripts import train_tab1_cloud as training
+    official=json.loads(training.SPLIT_PATH.read_text(encoding="utf-8"))
+    lookup=training.index_scoliosis1k_pkls()
+    if not lookup: pytest.skip("Local labels absent")
+    ids=official["TRAIN_SET"]; test_ids=official["TEST_SET"]
+    labels=np.array([training.CLASSES.index(lookup[s][1]) for s in ids])
+    tri,vai=training.verify_sequence_manifest(labels,ids,test_ids)
+    assert (len(tri),len(vai),len(test_ids))==(595,149,749)
+    assert np.bincount(labels[tri],minlength=3).tolist()==[477,59,59]
+    assert np.bincount(labels[vai],minlength=3).tolist()==[119,15,15]
+    assert set(tri).isdisjoint(vai) and set(tri)|set(vai)==set(range(744))
+    assert set(ids).isdisjoint(test_ids)
+    for a,b in zip((tri,vai),training.sequence_validation_indices(labels,ids)):
+        np.testing.assert_array_equal(a,b)
+    with pytest.raises(ValueError,match="membership mismatch"):
+        training.verify_sequence_manifest(labels,list(reversed(ids)),test_ids)
+
+
+def test_sequence_training_runs_without_subject_mapping(tmp_path,monkeypatch):
+    import json
+    torch=pytest.importorskip("torch")
+    from scripts import train_tab1_cloud as training
+    torch.set_num_threads(4)
+    split={"TRAIN_SET":[f"fit{i}" for i in range(30)],"TEST_SET":[f"test{i}" for i in range(9)]}
+    path=tmp_path/"split.json";path.write_text(json.dumps(split),encoding="utf-8")
+    monkeypatch.setattr(training,"SPLIT_PATH",path)
+    rows=lambda n:[(sample(),i%3) for i in range(n)]
+    monkeypatch.setattr(training,"load_samples",lambda **kw:{"TRAIN_SET":rows(30),"TEST_SET":rows(9)})
+    model,report=training.train_and_evaluate(epochs=1,batch_size=8,device="cpu")
+    assert report["evaluation_unit"]=="sequence"
+    assert report["participant_independence"]=="NOT_ESTABLISHED"
+    assert (report["fit_sequences"],report["validation_sequences"])==(24,6)
+    assert len(report["per_seed"])==3
+    assert all(len(arm["per_seed"])==3 for arm in report["ablation_1"].values())
+    selected=max(report["validation_per_seed"],key=lambda row:row["macro_f1"])
+    assert report["selected_seed"]==selected["seed"]
+    with pytest.raises(ValueError,match="genuine mapping"):
+        training.train_and_evaluate(epochs=1,device="cpu",validation_unit="subject")

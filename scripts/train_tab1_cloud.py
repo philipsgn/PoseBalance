@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import gc
 import inspect
+import hashlib
 import json
 import pickle
 import random
@@ -28,6 +29,7 @@ if str(REPO_ROOT) not in sys.path:
 from src.tab1_gait.gait_preprocessor import apply_ablation1_perturbation, preprocess_gait_sequence
 
 SPLIT_PATH = REPO_ROOT / "splits" / "Scoliosis1K_118.json"
+SEQUENCE_SPLIT_PATH = REPO_ROOT / "splits" / "Scoliosis1K_sequence_validation.json"
 PKL_ROOT = REPO_ROOT / "dataset" / "Scoliosis1k" / "extracted" / "Scoliosis1K-pose-pkl"
 CLASSES = ("negative", "neutral", "positive")
 CLASS_WEIGHTS = (0.4161, 3.3514, 3.3514)
@@ -182,6 +184,33 @@ def internal_validation_indices(labels, sequence_ids, subject_map, seed=2026):
     return best[1],best[2]
 
 
+def sequence_validation_indices(labels, sequence_ids, seed=2026):
+    """Frozen class-stratified sequence split, not a participant-disjoint claim."""
+    labels=np.asarray(labels,dtype=np.int64)
+    if len(labels)!=len(sequence_ids) or len(set(sequence_ids))!=len(sequence_ids):
+        raise ValueError("Unique sequence IDs and aligned labels required")
+    rng=np.random.default_rng(seed);train=[];val=[]
+    for cls in range(3):
+        ix=np.flatnonzero(labels==cls)
+        if len(ix)<2:raise ValueError("Each class needs fitting and validation examples")
+        shuffled=rng.permutation(ix);n=max(1,min(len(ix)-1,round(.2*len(ix))))
+        val.extend(shuffled[:n]);train.extend(shuffled[n:])
+    return np.array(sorted(train)),np.array(sorted(val))
+
+
+def verify_sequence_manifest(labels, sequence_ids, test_ids):
+    """Reject drift in the committed sequence-level protocol before GPU training."""
+    manifest=json.loads(SEQUENCE_SPLIT_PATH.read_text(encoding="utf-8"))
+    tri,vai=sequence_validation_indices(labels,sequence_ids)
+    expected={"FIT_SET":[sequence_ids[i] for i in tri],
+              "VALIDATION_SET":[sequence_ids[i] for i in vai],"TEST_SET":test_ids}
+    if manifest["seed"]!=2026 or manifest["source_sha256"]!=hashlib.sha256(SPLIT_PATH.read_bytes()).hexdigest():
+        raise ValueError("Frozen validation manifest source/seed mismatch")
+    if any(manifest[key]!=value for key,value in expected.items()):
+        raise ValueError("Frozen validation membership mismatch")
+    return tri,vai
+
+
 def release_cuda():
     import torch
     gc.collect()
@@ -250,7 +279,7 @@ def _ci95(values: list[float]) -> dict[str, float]:
 
 
 def train_and_evaluate(backbone="DRF", seeds=(42,43,44), epochs=30, batch_size=32,
-                       noise_aware_train=True, device=None, data_root=PKL_ROOT, subject_map=None):
+                       noise_aware_train=True, device=None, data_root=PKL_ROOT, subject_map=None, validation_unit="sequence"):
     import torch
     if epochs < 1 or not seeds: raise ValueError("positive epochs and seeds required")
     data = load_samples(root=data_root)
@@ -258,12 +287,17 @@ def train_and_evaluate(backbone="DRF", seeds=(42,43,44), epochs=30, batch_size=3
     subject_map = subject_map or {}
     ids = [str(s) for s in split["TRAIN_SET"]]
     test_ids = [str(s) for s in split["TEST_SET"]]
-    if any(s not in subject_map for s in ids+test_ids):
-        raise ValueError("Missing verified subject mapping; --subject-map is required for all sequences")
-    if {subject_map[s] for s in ids} & {subject_map[s] for s in test_ids}:
-        raise ValueError("Official train/test subject overlap detected; cannot claim leakage-free evaluation")
     labels = np.array([y for _,y in data["TRAIN_SET"]])
-    tri,vai = internal_validation_indices(labels,ids,subject_map)
+    if set(ids)&set(test_ids):raise ValueError("Official train/test sequence overlap")
+    if validation_unit=="subject":
+        if any(s not in subject_map for s in ids+test_ids):
+            raise ValueError("Subject mode requires genuine mapping for all sequences")
+        if {subject_map[s] for s in ids}&{subject_map[s] for s in test_ids}:
+            raise ValueError("Official train/test subject overlap detected")
+        tri,vai=internal_validation_indices(labels,ids,subject_map)
+    elif validation_unit=="sequence":
+        tri,vai=sequence_validation_indices(labels,ids)
+    else:raise ValueError("Unknown validation unit")
     train_rows = [data["TRAIN_SET"][i] for i in tri]
     vx,vp,vy = _tensorize([data["TRAIN_SET"][i] for i in vai])
     dev = device or ("cuda" if torch.cuda.is_available() else "cpu")
@@ -315,7 +349,9 @@ def train_and_evaluate(backbone="DRF", seeds=(42,43,44), epochs=30, batch_size=3
     test_y = np.array([y for _,y in data["TEST_SET"]])
     baselines = majority_reference_baselines(labels,test_y)
     return best_model, {"backbone":backbone,"architecture":"compact research variant; published reproduction UNVERIFIED",
-        "noise_aware_train":noise_aware_train,"selected_seed":selected_seed,"validation_per_seed":validation,
+        "noise_aware_train":noise_aware_train,"selected_seed":selected_seed,
+        "evaluation_unit":validation_unit,"participant_independence":"VERIFIED_BY_MAPPING" if validation_unit=="subject" else "NOT_ESTABLISHED",
+        "validation_split_seed":2026,"fit_sequences":len(tri),"validation_sequences":len(vai),"validation_per_seed":validation,
         "validation_macro_f1_summary":_ci95([v["macro_f1"] for v in validation]),
         "validation_train_ids":[ids[i] for i in tri],"validation_ids":[ids[i] for i in vai],
         "class_weights":weights.tolist(),**baselines,
@@ -406,13 +442,16 @@ def smoke_summary(data_root=PKL_ROOT):
     return {"train_sequences":len(data["TRAIN_SET"]),"test_sequences":len(data["TEST_SET"]),
             "skeleton_shape":list(x.shape),
             **majority_reference_baselines([y for _,y in data["TRAIN_SET"]],[y for _,y in data["TEST_SET"]]),
-            "subject_disjoint_validation":"UNVERIFIED: requires --subject-map",
+            "evaluation_unit":"sequence", "participant_independence":"NOT_ESTABLISHED; accepted dataset limitation",
+            "fit_sequences":len(sequence_validation_indices([y for _,y in data["TRAIN_SET"]],list(range(len(data["TRAIN_SET"]))))[0]),
+            "validation_sequences":len(sequence_validation_indices([y for _,y in data["TRAIN_SET"]],list(range(len(data["TRAIN_SET"]))))[1]),
             "gpu_training":"UNVERIFIED"}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Train and evaluate Tab 1 Gate A candidates on Colab/Kaggle T4.")
     ap.add_argument("--smoke-test", action="store_true")
+    ap.add_argument("--validation-unit",choices=("sequence","subject"),default="sequence")
     ap.add_argument("--subject-map", type=Path, help="Verified JSON sequence_id -> subject_id for all 1493 sequences")
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--batch-size", type=int, default=32)
@@ -425,14 +464,19 @@ def main() -> None:
         print(json.dumps(smoke_summary(args.data_root),indent=2)); return
     if len(args.seeds)!=3 or len(set(args.seeds))!=3:
         ap.error("Gate A and Ablation 1 require exactly three distinct seeds")
-    if args.subject_map is None:
-        ap.error("--subject-map required; subject-disjoint validation cannot be inferred from sequence IDs")
-    subject_map = json.loads(args.subject_map.read_text(encoding="utf-8"))
+    if args.validation_unit=="subject" and args.subject_map is None:
+        ap.error("--subject-map required for optional subject validation")
+    subject_map = json.loads(args.subject_map.read_text(encoding="utf-8")) if args.subject_map else None
+    if args.validation_unit=="sequence":
+        official=json.loads(SPLIT_PATH.read_text(encoding="utf-8"))
+        lookup=index_scoliosis1k_pkls(args.data_root)
+        verify_sequence_manifest([CLASSES.index(lookup[s][1]) for s in official["TRAIN_SET"]],
+                                 official["TRAIN_SET"],official["TEST_SET"])
     summaries: dict[str, dict[str, Any]] = {}
     models: dict[str, tuple[Any, float]] = {}
     for idx, name in enumerate(args.backbones):
         model, summary = train_and_evaluate(
-            name, seeds=tuple(args.seeds), epochs=args.epochs, batch_size=args.batch_size, noise_aware_train=True, data_root=args.data_root, subject_map=subject_map
+            name, seeds=tuple(args.seeds), epochs=args.epochs, batch_size=args.batch_size, noise_aware_train=True, data_root=args.data_root, subject_map=subject_map, validation_unit=args.validation_unit
         )
         tmp_onnx = REPO_ROOT / "models" / f".tmp_{name}.onnx"
         diff, clip_ms = export_onnx(model, tmp_onnx)
@@ -445,7 +489,7 @@ def main() -> None:
 
     winner_name = select_gate_a_winner(summaries)
     clean_model, clean_winner_ablation = train_and_evaluate(
-        winner_name, seeds=tuple(args.seeds), epochs=args.epochs, batch_size=args.batch_size, noise_aware_train=False, data_root=args.data_root, subject_map=subject_map
+        winner_name, seeds=tuple(args.seeds), epochs=args.epochs, batch_size=args.batch_size, noise_aware_train=False, data_root=args.data_root, subject_map=subject_map, validation_unit=args.validation_unit
     )
     del clean_model
     release_cuda()
@@ -454,7 +498,12 @@ def main() -> None:
     report = {
         "status": "PASS" if passes_quality_floor(summaries[winner_name]) else "FAIL",
         "training_device": "cuda" if __import__("torch").cuda.is_available() else "cpu",
+        "evaluation_unit":args.validation_unit,
+        "participant_independence":"NOT_ESTABLISHED" if args.validation_unit=="sequence" else "VERIFIED_BY_MAPPING",
+        "interpretation":"sequence-level research benchmark; not clinical validation or evidence of generalization to new participants",
         "split": str(SPLIT_PATH),
+        "split_sha256":hashlib.sha256(SPLIT_PATH.read_bytes()).hexdigest(),
+        "sequence_validation_manifest":str(SEQUENCE_SPLIT_PATH) if args.validation_unit=="sequence" else None,
         "candidates": summaries,
         "ablation_1_clean_trained_baseline": clean_winner_ablation["ablation_1"],
         "selected_candidate": winner_name,
