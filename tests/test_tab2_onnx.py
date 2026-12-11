@@ -188,3 +188,23 @@ def test_yolo_cleanup_rejects_outside_models_directory(tmp_path):
     from scripts.train_tab2_cloud import train_yolo11n_pose_baseline
     with pytest.raises(ValueError,match='child of repository models'):
         train_yolo11n_pose_baseline({},work_dir=tmp_path)
+
+
+def test_training_memory_probe_cpu_path_never_claims_gpu(tmp_path):
+    torch=pytest.importorskip('torch')
+    from scripts.train_tab2_cloud import load_aasce,training_memory_probe
+    torch.set_num_threads(4)
+    report=training_memory_probe(load_aasce(),batch_size=1,device='cpu',candidates=('rtmpose_s',),output_path=tmp_path/'probe.json')
+    assert report['status']=='VERIFIED_CPU_PROBE_ONLY' and report['optimizer_steps']==2
+    row=report['candidates']['rtmpose_s']
+    assert len(row['losses'])==2 and row['successful_optimizer_steps']==row['attempts']==2
+    assert row['peak_allocated_bytes'] is None and not row['amp']
+    assert json.loads((tmp_path/'probe.json').read_text())['status']=='VERIFIED_CPU_PROBE_ONLY'
+
+
+def test_training_memory_probe_requires_real_cuda(monkeypatch):
+    torch=pytest.importorskip('torch')
+    from scripts.train_tab2_cloud import training_memory_probe
+    monkeypatch.setattr(torch.cuda,'is_available',lambda:False)
+    with pytest.raises(RuntimeError,match='GPU memory cannot be verified on CPU'):
+        training_memory_probe({},device='cuda')

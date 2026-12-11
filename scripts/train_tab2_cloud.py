@@ -438,6 +438,77 @@ def preflight_models(data, output_dir):
     return results
 
 
+def training_memory_probe(data, *, batch_size=8, device="cuda", candidates=("hrnet_w18","rtmpose_s","rtmpose_m"), output_path=None):
+    """Two optimizer steps expose Adam state/activation memory before the full sweep."""
+    import contextlib
+    import torch
+    if batch_size<1: raise ValueError("batch_size must be positive")
+    if device not in ("cuda","cpu"):raise ValueError("probe device must be cuda or cpu")
+    use_cuda=device=="cuda"
+    if use_cuda and not torch.cuda.is_available():
+        raise RuntimeError("CUDA unavailable: GPU memory cannot be verified on CPU")
+    x,y,_,_=_make_arrays(data,data['train_pool'][:batch_size],phone_aug=True,clahe=True)
+    if len(x)!=batch_size:raise ValueError("Not enough training images for requested probe batch")
+    report={'status':'RUNNING','device':device,'batch_size':batch_size,'optimizer':'AdamW','optimizer_steps':2,
+            'scope':'short training-memory probe, not full CV or accuracy acceptance','candidates':{}}
+    def persist():
+        if output_path:
+            target=Path(output_path);target.parent.mkdir(parents=True,exist_ok=True)
+            target.write_text(json.dumps(report,indent=2),encoding='utf-8')
+    for kind in candidates:
+        model=opt=scaler=xb=yb=loss=None
+        try:
+            gc.collect()
+            if use_cuda:
+                torch.cuda.empty_cache();torch.cuda.reset_peak_memory_stats(device)
+            torch.manual_seed(42)
+            model=build_model(kind,pretrained=False).to(device).train()
+            opt=torch.optim.AdamW(model.parameters(),lr=3e-4,weight_decay=1e-4)
+            if use_cuda:
+                scaler=torch.amp.GradScaler('cuda') if hasattr(torch.amp,'GradScaler') else torch.cuda.amp.GradScaler()
+            xb=torch.from_numpy(x).to(device);yb=torch.from_numpy(y).to(device)
+            losses=[];attempts=0;completed=0
+            while completed<2 and attempts<10:
+                attempts+=1
+                opt.zero_grad(set_to_none=True)
+                ctx=torch.amp.autocast('cuda') if use_cuda else contextlib.nullcontext()
+                with ctx:loss=_compute_landmark_loss(model,xb,yb)
+                if not torch.isfinite(loss):raise RuntimeError(f'Nonfinite loss: {kind}')
+                if scaler:
+                    scaler.scale(loss).backward();scaler.unscale_(opt)
+                else:loss.backward()
+                finite_gradients=all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
+                if scaler:
+                    previous_scale=scaler.get_scale()
+                    scaler.step(opt);scaler.update()
+                    # AMP can skip overflowing warmup steps while adapting its scale.
+                    if scaler.get_scale()<previous_scale:continue
+                else:
+                    if not finite_gradients:raise RuntimeError(f'Nonfinite gradients: {kind}')
+                    opt.step()
+                completed+=1;losses.append(float(loss.detach()))
+            if completed!=2:raise RuntimeError('AMP did not complete two finite optimizer steps within ten attempts')
+            if not opt.state:raise RuntimeError('Optimizer state not allocated')
+            if use_cuda:torch.cuda.synchronize(device)
+            report['candidates'][kind]={'status':'VERIFIED_GPU_TWO_STEP_PROBE' if use_cuda else 'VERIFIED_CPU_PROBE_ONLY',
+                'architecture':model.architecture,'losses':losses,'amp':use_cuda,'successful_optimizer_steps':completed,'attempts':attempts,
+                'peak_allocated_bytes':torch.cuda.max_memory_allocated(device) if use_cuda else None,
+                'peak_reserved_bytes':torch.cuda.max_memory_reserved(device) if use_cuda else None,
+                'total_device_bytes':torch.cuda.get_device_properties(device).total_memory if use_cuda else None,
+                'device_name':torch.cuda.get_device_name(device) if use_cuda else 'CPU'}
+        except Exception as exc:
+            report['status']='FAIL';report['candidates'][kind]={'status':'FAIL','error':f'{type(exc).__name__}: {exc}'}
+            persist();raise
+        finally:
+            del model,opt,scaler,xb,yb,loss
+            gc.collect()
+            if use_cuda:torch.cuda.empty_cache()
+            persist()
+    report['status']='VERIFIED_GPU_TWO_STEP_PROBE' if use_cuda else 'VERIFIED_CPU_PROBE_ONLY'
+    persist()
+    return report
+
+
 def recover_export(checkpoint,output_path):
     """Recover a compatible trained checkpoint without rerunning expensive CV."""
     import torch
@@ -453,6 +524,7 @@ def recover_export(checkpoint,output_path):
 
 def main() -> None:
     parser=argparse.ArgumentParser()
+    parser.add_argument('--gpu-preflight',action='store_true')
     parser.add_argument('--export-checkpoint',type=Path)
     parser.add_argument('--preflight',action='store_true')
     parser.add_argument('--smoke-test',action='store_true')
@@ -471,6 +543,8 @@ def main() -> None:
     data=load_aasce(root=args.data_root)
     if args.smoke_test:
         print(json.dumps(smoke_test(data),indent=2)); return
+    if args.gpu_preflight:
+        print(json.dumps(training_memory_probe(data,batch_size=args.batch_size,output_path=args.output.with_name('gate_c_gpu_preflight.json')),indent=2));return
     if args.preflight:
         print(json.dumps(preflight_models(data,REPO_ROOT/'.pytest_cache'/'tab2_preflight'),indent=2)); return
     if not args.train: parser.error('use --smoke-test, --preflight or --train')
