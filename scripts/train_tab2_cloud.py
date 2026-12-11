@@ -4,7 +4,7 @@ All benchmark results remain UNVERIFIED until executed on the frozen protocol.
 Zenodo curated labels are intentionally excluded from every training/evaluation path.
 """
 from __future__ import annotations
-import argparse, csv, inspect, json, random, statistics, time, sys
+import argparse, csv, gc, inspect, json, random, statistics, time, sys
 from pathlib import Path
 from typing import Any
 import cv2
@@ -101,7 +101,9 @@ def build_model(candidate: str="rtmpose_s"):
                 width=32 if candidate=="rtmpose_s" else 48
                 self.backbone=nn.Sequential(ConvBlock(3,width,2),ConvBlock(width,width*2,2),ConvBlock(width*2,width*3,2),ConvBlock(width*3,width*4,2),nn.AdaptiveAvgPool2d((16,8)))
                 bins=256
-                self.head=nn.Linear(width*4*16*8,68*(bins*2))
+                self.final_layer=nn.Conv2d(width*4,68,kernel_size=1)
+                self.mlp_x=nn.Linear(16*8,bins)
+                self.mlp_y=nn.Linear(16*8,bins)
         def forward(self,x):
             if self.kind=="hrnet_w18":
                 if self.backbone is None: z=self.fallback(x)
@@ -109,8 +111,8 @@ def build_model(candidate: str="rtmpose_s"):
                     feats=self.backbone(x); size=feats[0].shape[-2:]
                     z=sum(nn.functional.interpolate(pr(f),size=size,mode="bilinear",align_corners=False) for pr,f in zip(self.proj,feats))/len(feats)
                 return self.heat(z)
-            z=self.backbone(x).flatten(1); z=self.head(z).reshape(-1,68,2,256)
-            return z[:,:,0,:],z[:,:,1,:]
+            z=self.final_layer(self.backbone(x)).flatten(2)
+            return self.mlp_x(z),self.mlp_y(z)
     return Net()
 
 
@@ -149,6 +151,7 @@ def _model_predict(model, tensor):
         conf=torch.sigmoid(heat.flatten(2).amax(-1))
         return coords,conf
     sx,sy=result
+    sx=sx.float(); sy=sy.float()
     px=torch.softmax(sx,dim=-1); py=torch.softmax(sy,dim=-1)
     x=(px*torch.arange(sx.shape[-1],device=sx.device)).sum(-1)/max(sx.shape[-1]-1,1)
     y=(py*torch.arange(sy.shape[-1],device=sy.device)).sum(-1)/max(sy.shape[-1]-1,1)
@@ -184,6 +187,7 @@ def _compute_landmark_loss(model, xb, yb):
         kl=torch.nn.functional.kl_div(torch.log(probs.clamp_min(1e-8)),target_hm,reduction='batchmean')
         return torch.nn.functional.smooth_l1_loss(coords,yb,beta=0.02)+0.1*kl
     sx,sy=result
+    sx=sx.float(); sy=sy.float()
     px=torch.softmax(sx,dim=-1); py=torch.softmax(sy,dim=-1)
     x=(px*torch.arange(sx.shape[-1],device=sx.device)).sum(-1)/max(sx.shape[-1]-1,1)
     y=(py*torch.arange(sy.shape[-1],device=sy.device)).sum(-1)/max(sy.shape[-1]-1,1)
@@ -198,11 +202,13 @@ def _compute_landmark_loss(model, xb, yb):
 
 
 def _fit_fold(candidate, data, train_names, val_names, seed, epochs, batch_size, phone_aug=False, clahe=True):
-    import torch
+    import contextlib, torch
     from torch.utils.data import TensorDataset,DataLoader
     random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
     if torch.cuda.is_available(): torch.cuda.manual_seed_all(seed)
     device='cuda' if torch.cuda.is_available() else 'cpu'
+    use_amp=(device=='cuda')
+    scaler=(torch.amp.GradScaler('cuda',enabled=True) if hasattr(getattr(torch,'amp',None),'GradScaler') else torch.cuda.amp.GradScaler()) if use_amp else None
     tx,ty,_,_=_make_arrays(data,train_names,phone_aug=phone_aug,clahe=clahe,seed=seed)
     vx,vy,va,vs=_make_arrays(data,val_names,clahe=clahe)
     model=build_model(candidate).to(device)
@@ -214,15 +220,24 @@ def _fit_fold(candidate, data, train_names, val_names, seed, epochs, batch_size,
         model.train()
         for xb,yb in loader:
             xb=xb.to(device); yb=yb.to(device); opt.zero_grad(set_to_none=True)
-            loss=_compute_landmark_loss(model,xb,yb)
-            loss.backward(); opt.step()
+            ctx=torch.amp.autocast('cuda',enabled=True) if use_amp else contextlib.nullcontext()
+            with ctx:
+                loss=_compute_landmark_loss(model,xb,yb)
+            if scaler is not None:
+                scaler.scale(loss).backward(); scaler.step(opt); scaler.update()
+            else:
+                loss.backward(); opt.step()
         sched.step()
     model.eval(); preds=[]; confs=[]
     with torch.no_grad():
         for i in range(0,len(vx),batch_size):
             pp,cc=_model_predict(model,torch.from_numpy(vx[i:i+batch_size]).to(device)); preds.append(pp.cpu().numpy()); confs.append(cc.cpu().numpy())
     metrics=compute_metrics(np.concatenate(preds),vy,va,np.concatenate(confs),image_sizes=vs)
-    return model,metrics,device
+    state_dict={k:v.detach().cpu().clone() for k,v in model.state_dict().items()}
+    del model,opt,sched,ds,loader,scaler
+    gc.collect()
+    if torch.cuda.is_available(): torch.cuda.empty_cache()
+    return state_dict,metrics,device
 
 
 def _export_onnx(model, path: Path, device: str) -> dict[str,float]:
@@ -232,7 +247,7 @@ def _export_onnx(model, path: Path, device: str) -> dict[str,float]:
         def forward(self,x):
             out=self.net(x)
             return out if isinstance(out,tuple) else (out,)
-    model.eval(); wrapper=Export(model).to(device)
+    model.eval(); wrapper=Export(model).to(device); wrapper.eval()
     sample=torch.randn(1,3,512,256,device=device)
     path.parent.mkdir(parents=True,exist_ok=True)
     export_kw={'dynamo':False} if 'dynamo' in inspect.signature(torch.onnx.export).parameters else {}
@@ -240,6 +255,7 @@ def _export_onnx(model, path: Path, device: str) -> dict[str,float]:
     import onnxruntime as ort
     sess=ort.InferenceSession(str(path),providers=['CPUExecutionProvider'])
     inp=np.random.default_rng(42).normal(size=(1,3,512,256)).astype(np.float32)
+    model.eval(); wrapper.eval()
     with torch.no_grad(): expected=wrapper(torch.from_numpy(inp).to(device))
     actual=sess.run(None,{sess.get_inputs()[0].name:inp})
     ex=expected if isinstance(expected,tuple) else (expected,)
@@ -259,10 +275,10 @@ def train_candidate(candidate: str, data: dict[str,Any], *, epochs: int=30, batc
     for seed in seeds:
         for fold in data['folds']:
             train_names=fold['train_filenames']; val_names=fold['val_filenames']
-            model,metrics,device=_fit_fold(candidate,data,train_names,val_names,seed,epochs,batch_size,phone_aug=True)
+            state_dict,metrics,device=_fit_fold(candidate,data,train_names,val_names,seed,epochs,batch_size,phone_aug=True)
             row={'seed':seed,'fold':fold['fold'],'metrics':metrics}; rows.append(row)
             score=metrics['NME']
-            if best is None or score<best[0]: best=(score,model,device,seed,fold['fold'])
+            if best is None or score<best[0]: best=(score,state_dict,device,seed,fold['fold'])
     metric_names=('NME','PT_Cobb_MAE','Main_Cobb_MAE','TL_Cobb_MAE','SMAPE','Convexity_Accuracy')
     cv_summary={}
     for key in metric_names:
@@ -271,7 +287,7 @@ def train_candidate(candidate: str, data: dict[str,Any], *, epochs: int=30, batc
     cv_nme=[r['metrics']['NME'] for r in rows]
     best_path=Path(output_dir)/f'{candidate}_best.pt'; best_path.parent.mkdir(parents=True,exist_ok=True)
     import torch
-    torch.save({'state_dict':best[1].cpu().state_dict(),'candidate':candidate,'seed':best[3],'fold':best[4]},best_path)
+    torch.save({'state_dict':best[1],'candidate':candidate,'seed':best[3],'fold':best[4]},best_path)
     # Evaluate the untouched 97-image holdout only after model selection on train-pool folds.
     hold_model=build_model(candidate)
     hold_model.load_state_dict(torch.load(best_path,map_location='cpu',weights_only=True)['state_dict']); hold_model.eval()
@@ -291,6 +307,9 @@ def train_candidate(candidate: str, data: dict[str,Any], *, epochs: int=30, batc
                 q,r=_model_predict(hold_model,torch.from_numpy(arr[j:j+batch_size])); pred.append(q.numpy()); conf.append(r.numpy())
         return compute_metrics(np.concatenate(pred),py,pa,np.concatenate(conf),image_sizes=ps)
     ablation={'clean_holdout':hold_metrics,'synthetic_phone_raw':score_images(px),'synthetic_phone_plus_clahe':score_images(cx),'notice':'Technical simulation only; NOT clinical validation.'}
+    del hold_model
+    gc.collect()
+    if torch.cuda.is_available(): torch.cuda.empty_cache()
     return {'candidate':candidate,'status':'MEASURED','fold_runs':rows,'cv_nme_mean':float(np.mean(cv_nme)),'cv_nme_ci95_half':float(1.96*np.std(cv_nme,ddof=1)/np.sqrt(len(cv_nme))) if len(cv_nme)>1 else 0.0,'cv_metrics_95ci':cv_summary,'holdout':hold_metrics,'ablation2':ablation,'checkpoint':str(best_path)}
 
 
@@ -349,11 +368,17 @@ def main() -> None:
         print(f'[Gate C] Training {candidate}...',flush=True)
         try: results['candidates'][candidate]=train_candidate(candidate,data,epochs=args.epochs,batch_size=args.batch_size,seeds=seeds)
         except Exception as exc: results['candidates'][candidate]={'status':'UNVERIFIED','error':f'{type(exc).__name__}: {exc}'}
+        finally:
+            gc.collect()
+            if 'torch' in sys.modules and sys.modules['torch'].cuda.is_available(): sys.modules['torch'].cuda.empty_cache()
     try:
         print('[Gate C] Training yolo11n_pose baseline...',flush=True)
         results['candidates']['yolo11n_pose']=train_yolo11n_pose_baseline(data,epochs=args.epochs,seed=seeds[0])
     except Exception as exc:
         results['candidates']['yolo11n_pose']={'status':'UNVERIFIED','error':f'{type(exc).__name__}: {exc}'}
+    finally:
+        gc.collect()
+        if 'torch' in sys.modules and sys.modules['torch'].cuda.is_available(): sys.modules['torch'].cuda.empty_cache()
     measured=[(k,v) for k,v in results['candidates'].items() if v.get('status')=='MEASURED' and 'cv_nme_mean' in v]
     export_ok=False
     if measured:
