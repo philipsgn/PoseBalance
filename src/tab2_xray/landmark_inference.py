@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 from src.core_vision.quality_gate import QualityGate
-from .cobb_solver import compute_cobb_output
+from .cobb_solver import compute_cobb_output, regional_tilt_deg
 from .pii_redactor import redact_border_pii
 from .scope_gatekeeper import FilmScopeStatus, evaluate_film_scope
 
@@ -136,6 +136,7 @@ def _empty_contract(pii: dict[str, Any], status: str, warning: str | None, promp
     return {"schema":"XRayCobbOutput","model":"tab2_xray_68lm.onnx",
         "pii_redaction_applied":bool(pii.get("pii_redaction_applied",False)),"redacted_regions_count":int(pii.get("redacted_regions_count",0)),
         "film_scope_status":status,"detected_vertebrae_count":0,"landmarks_68_present":False,
+        "regional_tilt_deg":None,"forward_to_tab3":False,
         "cobb_angles_deg":{"proximal_thoracic":None,"main_thoracic":None,"thoracolumbar_lumbar":None,"cobb_max":None},
         "convexity_direction":None,"csvl_apex_offset_norm":None,"convexity_arrow_vector":None,
         "technical_simulation_notice":"Technical Cobb estimate only; phone-captured inputs not clinically validated.",
@@ -160,11 +161,18 @@ def analyze_xray(image: np.ndarray, apply_clahe: bool = True, apply_pii_redactio
     scope=evaluate_film_scope(xy,conf)
     status=scope["film_scope_status"]
     status_value=getattr(status,"value",status)
-    if status is FilmScopeStatus.CHEST_INCOMPLETE or status_value==FilmScopeStatus.CHEST_INCOMPLETE.value:
+    if status is FilmScopeStatus.CHEST_INCOMPLETE:
         result=_empty_contract(pii,status_value,"CHEST_INCOMPLETE",scope.get("user_prompt_vi") or "Hãy chụp lại phim toàn trục cột sống",quality_gate=gate_dict)
+    elif status is FilmScopeStatus.PARTIAL_REGIONAL_ONLY:
+        result=_empty_contract(pii,status_value,scope["warning"],"Hãy chụp lại phim toàn trục cột sống",quality_gate=gate_dict)
+        valid=np.array(scope["valid_vertebra_indices"])
+        segment=max(np.split(valid,np.flatnonzero(np.diff(valid)!=1)+1),key=len)
+        result.update(regional_tilt_deg=regional_tilt_deg(xy,segment),warning_code=status_value)
     else:
-        result=compute_cobb_output(xy,work.shape[1],work.shape[0],status)
-        result.update({"model":"tab2_xray_68lm.onnx","pii_redaction_applied":bool(pii.get("pii_redaction_applied",False)),"redacted_regions_count":int(pii.get("redacted_regions_count",0)),"landmarks_68_present":True,"technical_simulation_notice":"Technical Cobb estimate only; phone-captured inputs not clinically validated.","warnings":[scope["warning"]] if scope.get("warning") else [],"quality_gate":gate_dict})
-    if status_value==FilmScopeStatus.PARTIAL_REGIONAL_ONLY.value:
-        result["warning_code"]="PARTIAL_REGIONAL_ONLY"
+        result=compute_cobb_output(xy,work.shape[1],work.shape[0],status,
+                                   vertebra_indices=scope["valid_vertebra_indices"])
+        result.update({"model":"tab2_xray_68lm.onnx","pii_redaction_applied":bool(pii.get("pii_redaction_applied",False)),"redacted_regions_count":int(pii.get("redacted_regions_count",0)),"technical_simulation_notice":"Technical Cobb estimate only; phone-captured inputs not clinically validated.","warnings":[],"quality_gate":gate_dict,"regional_tilt_deg":None})
+    result.update(detected_vertebrae_count=scope["detected_vertebrae_count"],
+                  landmarks_68_present=scope["detected_vertebrae_count"]==17,
+                  forward_to_tab3=scope["forward_to_tab3"])
     return result

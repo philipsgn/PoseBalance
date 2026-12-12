@@ -4,7 +4,7 @@ All benchmark results remain UNVERIFIED until executed on the frozen protocol.
 Zenodo curated labels are intentionally excluded from every training/evaluation path.
 """
 from __future__ import annotations
-import argparse, csv, gc, inspect, json, random, statistics, time, sys, traceback
+import argparse, csv, gc, hashlib, inspect, json, random, statistics, time, sys, traceback
 from pathlib import Path
 from typing import Any
 import cv2
@@ -17,6 +17,8 @@ ROOT=REPO_ROOT/"dataset"/"AASCE"
 SPLIT_PATH=REPO_ROOT/"splits"/"aasce_group_splits.json"
 IMAGE_SIZE=(256,512)
 SEEDS=(42,123,777)
+CANDIDATES=("hrnet_w18","rtmpose_s","rtmpose_m")
+RTMPOSE_VERSION="1.3.2"
 
 
 def load_aasce(root: Path=ROOT, split_path: Path=SPLIT_PATH) -> dict[str,Any]:
@@ -109,41 +111,74 @@ def risk_coverage(conf: np.ndarray, errors: np.ndarray) -> list[dict[str,float]]
     return out
 
 
-def build_model(candidate: str="rtmpose_s", *, pretrained=True):
+def _build_official_rtmpose(candidate, pretrained):
+    import mmpose
     import torch
-    from torch import nn
-    if candidate not in ("hrnet_w18","rtmpose_s","rtmpose_m"):
-        raise ValueError(f"Unknown candidate: {candidate}")
-    class ConvBlock(nn.Module):
-        def __init__(self,cin,cout,stride=1):
-            super().__init__(); self.net=nn.Sequential(nn.Conv2d(cin,cout,3,stride,1,bias=False),nn.BatchNorm2d(cout),nn.SiLU(),nn.Conv2d(cout,cout,3,1,1,bias=False),nn.BatchNorm2d(cout),nn.SiLU())
-        def forward(self,x): return self.net(x)
-    class Net(nn.Module):
+    from mmengine.config import Config
+    from mmpose.registry import MODELS
+    from mmpose.utils import register_all_modules
+
+    if mmpose.__version__ != RTMPOSE_VERSION:
+        raise RuntimeError(f"Gate C requires MMPose {RTMPOSE_VERSION}")
+    register_all_modules()
+    variant = candidate[-1]
+    filename = f"rtmpose-{variant}_8xb256-420e_coco-256x192.py"
+    folder = "configs/body_2d_keypoint/rtmpose/coco"
+    config_path = Path(mmpose.__file__).parent / ".mim" / folder / filename
+    cfg = Config.fromfile(config_path)
+    pretrained_url = cfg.model.backbone.init_cfg.checkpoint if pretrained else None
+    if not pretrained:
+        cfg.model.backbone.init_cfg = None
+    cfg.model.head.out_channels = 68
+    network = MODELS.build(cfg.model)
+    network.init_weights()
+    width, height = cfg.codec.input_size
+
+    class OfficialRTMPose(torch.nn.Module):
         def __init__(self):
-            super().__init__(); self.kind=candidate
-            if candidate=="hrnet_w18":
-                import timm
-                self.backbone=timm.create_model("hrnet_w18",pretrained=pretrained,features_only=True)
-                channels=self.backbone.feature_info.channels()
-                self.proj=nn.ModuleList([nn.Conv2d(c,96,1) for c in channels])
-                self.architecture="timm HRNet-W18 features + heatmap fusion head"
-                self.heat=nn.Conv2d(96,68,1)
-            else:
-                self.architecture="custom SimCC CNN comparator; NOT official RTMPose"
-                width=32 if candidate=="rtmpose_s" else 48
-                self.backbone=nn.Sequential(ConvBlock(3,width,2),ConvBlock(width,width*2,2),ConvBlock(width*2,width*3,2),ConvBlock(width*3,width*4,2),nn.AdaptiveAvgPool2d((16,8)))
-                bins=256
-                self.final_layer=nn.Conv2d(width*4,68,kernel_size=1)
-                self.mlp_x=nn.Linear(16*8,bins)
-                self.mlp_y=nn.Linear(16*8,bins)
-        def forward(self,x):
-            if self.kind=="hrnet_w18":
-                feats=self.backbone(x); size=feats[0].shape[-2:]
-                z=sum(nn.functional.interpolate(pr(f),size=size,mode="bilinear",align_corners=False) for pr,f in zip(self.proj,feats))/len(feats)
-                return self.heat(z)
-            z=self.final_layer(self.backbone(x)).flatten(2)
-            return self.mlp_x(z),self.mlp_y(z)
-    return Net()
+            super().__init__()
+            self.estimator = network
+            self.kind = candidate
+            self.architecture = f"OpenMMLab RTMPose-{variant} CSPNeXt + RTMCCHead (68 landmarks)"
+            self.input_size = (width, height)
+            self.config_source = f"https://github.com/open-mmlab/mmpose/blob/v{RTMPOSE_VERSION}/{folder}/{filename}"
+            self.config_sha256 = hashlib.sha256(config_path.read_bytes()).hexdigest()
+            self.pretrained_source = pretrained_url
+
+        def forward(self, x):
+            # Use the upstream head raster within the shared Tab 2 interface.
+            x = torch.nn.functional.interpolate(x, size=(height, width), mode="bilinear", align_corners=False)
+            return self.estimator.head(self.estimator.extract_feat(x))
+
+    return OfficialRTMPose()
+
+
+def build_model(candidate: str="rtmpose_s", *, pretrained=True):
+    from torch import nn
+    if candidate not in CANDIDATES:
+        raise ValueError(f"Unknown candidate: {candidate}")
+    if candidate != "hrnet_w18":
+        return _build_official_rtmpose(candidate, pretrained)
+
+    class HRNet(nn.Module):
+        def __init__(self):
+            super().__init__()
+            import timm
+            self.kind = candidate
+            self.backbone = timm.create_model("hrnet_w18", pretrained=pretrained, features_only=True)
+            self.proj = nn.ModuleList([nn.Conv2d(c, 96, 1) for c in self.backbone.feature_info.channels()])
+            self.architecture = "timm HRNet-W18 features + heatmap fusion head"
+            self.pretrained_source = "timm hrnet_w18 default weights" if pretrained else None
+            self.heat = nn.Conv2d(96, 68, 1)
+
+        def forward(self, x):
+            feats = self.backbone(x)
+            size = feats[0].shape[-2:]
+            fused = sum(nn.functional.interpolate(proj(feat), size=size, mode="bilinear", align_corners=False)
+                        for proj, feat in zip(self.proj, feats)) / len(feats)
+            return self.heat(fused)
+
+    return HRNet()
 
 
 def phone_capture(image: np.ndarray, rng: np.random.Generator, *, landmarks=None):
@@ -191,12 +226,14 @@ def _model_predict(model, tensor):
         coords=torch.stack((x,y),dim=-1)
         conf=torch.sigmoid(heat.flatten(2).amax(-1))
         return coords,conf
-    sx,sy=result
-    sx=sx.float(); sy=sy.float()
-    px=torch.softmax(sx,dim=-1); py=torch.softmax(sy,dim=-1)
-    x=(px*torch.arange(sx.shape[-1],device=sx.device)).sum(-1)/max(sx.shape[-1]-1,1)
-    y=(py*torch.arange(sy.shape[-1],device=sy.device)).sum(-1)/max(sy.shape[-1]-1,1)
-    return torch.stack((x,y),-1),torch.sqrt(px.amax(-1)*py.amax(-1))
+    sx, sy = (logits.float() for logits in result)
+    raw_score = torch.minimum(sx.amax(-1), sy.amax(-1))
+    x = sx.argmax(-1).float() / sx.shape[-1]
+    y = sy.argmax(-1).float() / sy.shape[-1]
+    xy = torch.stack((x, y), dim=-1)
+    # SimCCLabel marks a nonpositive peak missing. Keep the public range [0, 1].
+    xy = torch.where(raw_score[..., None] > 0, xy, torch.zeros_like(xy))
+    return xy, raw_score.clamp(0, 1)
 
 
 def _make_arrays(data, filenames, phone_aug=False, clahe=False, seed=42):
@@ -233,19 +270,18 @@ def _compute_landmark_loss(model, xb, yb):
         target_hm=target_hm/(target_hm.sum((2,3),keepdim=True)+1e-8)
         kl=torch.nn.functional.kl_div(torch.log(probs.clamp_min(1e-8)),target_hm,reduction='batchmean')
         return torch.nn.functional.smooth_l1_loss(coords,yb,beta=0.02)+0.1*kl
-    sx,sy=result
-    sx=sx.float(); sy=sy.float()
-    px=torch.softmax(sx,dim=-1); py=torch.softmax(sy,dim=-1)
-    x=(px*torch.arange(sx.shape[-1],device=sx.device)).sum(-1)/max(sx.shape[-1]-1,1)
-    y=(py*torch.arange(sy.shape[-1],device=sy.device)).sum(-1)/max(sy.shape[-1]-1,1)
-    coords=torch.stack((x,y),-1)
-    bx=torch.arange(sx.shape[-1],device=sx.device,dtype=sx.dtype).view(1,1,-1)
-    by=torch.arange(sy.shape[-1],device=sy.device,dtype=sy.dtype).view(1,1,-1)
-    gx=torch.exp(-((bx-yb[...,0:1]*max(sx.shape[-1]-1,1))**2)/(2.0*(2.5**2)))
-    gy=torch.exp(-((by-yb[...,1:2]*max(sy.shape[-1]-1,1))**2)/(2.0*(2.5**2)))
-    gx=gx/(gx.sum(-1,keepdim=True)+1e-8); gy=gy/(gy.sum(-1,keepdim=True)+1e-8)
-    kl=torch.nn.functional.kl_div(torch.log_softmax(sx,-1),gx,reduction='batchmean')+torch.nn.functional.kl_div(torch.log_softmax(sy,-1),gy,reduction='batchmean')
-    return torch.nn.functional.smooth_l1_loss(coords,yb,beta=0.02)+0.05*kl
+    head = model.estimator.head
+    codec = head.decoder
+    dims = np.asarray(model.input_size, dtype=np.float32)
+    # A normalized coordinate of 1 reaches one bin beyond the SimCC axis.
+    target = np.clip(yb.detach().cpu().numpy() * dims, 0, dims - 1 / codec.simcc_split_ratio)
+    encoded = [codec.encode(points[None]) for points in target]
+    labels = [
+        xb.new_tensor(np.concatenate([sample[key] for sample in encoded]), dtype=torch.float32)
+        for key in ("keypoint_x_labels", "keypoint_y_labels", "keypoint_weights")
+    ]
+    sx, sy = (logits.float() for logits in result)
+    return head.loss_module((sx, sy), tuple(labels[:2]), labels[2])
 
 
 def _fit_fold(candidate, data, train_names, val_names, seed, epochs, batch_size, phone_aug=False, clahe=True):
@@ -283,11 +319,14 @@ def _fit_fold(candidate, data, train_names, val_names, seed, epochs, batch_size,
             for i in range(0,len(vx),batch_size):
                 pp,cc=_model_predict(model,torch.from_numpy(vx[i:i+batch_size]).to(device)); preds.append(pp.cpu().numpy()); confs.append(cc.cpu().numpy())
         metrics=compute_metrics(np.concatenate(preds),vy,va,np.concatenate(confs),image_sizes=vs)
-    state_dict={k:v.detach().cpu().clone() for k,v in model.state_dict().items()}
+    state_dict = {} if val_names else {k:v.detach().cpu().clone() for k,v in model.state_dict().items()}
+    provenance = {'architecture': model.architecture, 'pretrained_source': model.pretrained_source}
+    if candidate != "hrnet_w18":
+        provenance.update(config_source=model.config_source, config_sha256=model.config_sha256)
     del model,opt,sched,ds,loader,scaler
     gc.collect()
     if torch.cuda.is_available(): torch.cuda.empty_cache()
-    return state_dict,metrics,device
+    return state_dict,metrics,provenance
 
 
 def _export_onnx(model, path: Path, device: str) -> dict[str,float]:
@@ -301,6 +340,7 @@ def _export_onnx(model, path: Path, device: str) -> dict[str,float]:
     path.parent.mkdir(parents=True,exist_ok=True)
     export_kw={'dynamo':False} if 'dynamo' in inspect.signature(torch.onnx.export).parameters else {}
     torch.onnx.export(wrapper,sample,str(path),opset_version=17,input_names=['image'],output_names=['landmarks_norm','confidences'],dynamic_axes=None,**export_kw)
+    model.eval(); wrapper.eval()
     import onnxruntime as ort
     options=ort.SessionOptions(); options.intra_op_num_threads=4; options.inter_op_num_threads=1
     sess=ort.InferenceSession(str(path),sess_options=options,providers=['CPUExecutionProvider'])
@@ -320,31 +360,39 @@ def _export_onnx(model, path: Path, device: str) -> dict[str,float]:
 
 def train_candidate(candidate: str, data: dict[str,Any], *, epochs: int=30, batch_size: int=8, seeds=SEEDS, output_dir=REPO_ROOT/'models'/'gate_c_candidates') -> dict[str,Any]:
     """Run five patient-grouped folds for each seed; keep frozen holdout untouched."""
-    rows=[]; best=None
+    rows=[]
     holdout=data['holdout']
     for seed in seeds:
         for fold in data['folds']:
             train_names=fold['train_filenames']; val_names=fold['val_filenames']
-            state_dict,metrics,device=_fit_fold(candidate,data,train_names,val_names,seed,epochs,batch_size,phone_aug=True)
+            _,metrics,_=_fit_fold(candidate,data,train_names,val_names,seed,epochs,batch_size,phone_aug=True)
             row={'seed':seed,'fold':fold['fold'],'metrics':metrics}; rows.append(row)
-            score=np.mean([metrics[k] for k in ('Main_Cobb_MAE','PT_Cobb_MAE','TL_Cobb_MAE')])
-            if best is None or score<best[0]: best=(score,state_dict,device,seed,fold['fold'])
     metric_names=('NME','PT_Cobb_MAE','Main_Cobb_MAE','TL_Cobb_MAE','SMAPE','Convexity_Accuracy')
-    cv_summary={}
-    for key in metric_names:
-        vals=[float(r['metrics'][key]) for r in rows]
-        cv_summary[key]={'mean':float(np.mean(vals)),'ci95_half':float(1.96*np.std(vals,ddof=1)/np.sqrt(len(vals))) if len(vals)>1 else 0.0}
+    seed_means = {
+        seed: {key: statistics.mean(row['metrics'][key] for row in rows if row['seed'] == seed)
+               for key in metric_names}
+        for seed in seeds
+    }
+    cv_summary = {
+        key: {
+            'mean': statistics.mean(metrics[key] for metrics in seed_means.values()),
+            'seed_sd': statistics.stdev(metrics[key] for metrics in seed_means.values()) if len(seeds) > 1 else None,
+        }
+        for key in metric_names
+    }
     cv_nme=[r['metrics']['NME'] for r in rows]
     best_path=Path(output_dir)/f'{candidate}_best.pt'; best_path.parent.mkdir(parents=True,exist_ok=True)
     import torch
     # Select seed using CV only, then refit on all 384 train-pool images.
     selected_seed=min(seeds,key=lambda seed:np.mean([np.mean([r['metrics'][k] for k in ('Main_Cobb_MAE','PT_Cobb_MAE','TL_Cobb_MAE')]) for r in rows if r['seed']==seed]))
-    final_state,_,_= _fit_fold(candidate,data,data['train_pool'],[],selected_seed,epochs,batch_size,phone_aug=True)
-    torch.save({'state_dict':final_state,'candidate':candidate,'seed':selected_seed,'refit_images':len(data['train_pool'])},best_path)
-    del final_state,best
+    final_state,_,provenance = _fit_fold(candidate,data,data['train_pool'],[],selected_seed,epochs,batch_size,phone_aug=True)
+    torch.save({'state_dict':final_state,'candidate':candidate,'seed':selected_seed,
+                'refit_images':len(data['train_pool']), **provenance},best_path)
+    del final_state
     # Evaluate the untouched 97-image holdout only after model selection on train-pool folds.
     hold_model=build_model(candidate,pretrained=False)
-    hold_model.load_state_dict(torch.load(best_path,map_location='cpu',weights_only=True)['state_dict']); hold_model.eval()
+    hold_model.load_state_dict(torch.load(best_path,map_location='cpu',weights_only=True)['state_dict'], strict=True)
+    hold_model.eval()
     hx,hy,ha,hs=_make_arrays(data,holdout,clahe=True)
     with torch.no_grad():
         pp=[]; cc=[]
@@ -364,7 +412,14 @@ def train_candidate(candidate: str, data: dict[str,Any], *, epochs: int=30, batc
     del hold_model
     gc.collect()
     if torch.cuda.is_available(): torch.cuda.empty_cache()
-    return {'candidate':candidate,'architecture':('timm HRNet-W18' if candidate=='hrnet_w18' else 'custom SimCC CNN; official RTMPose UNVERIFIED'),'status':'MEASURED','fold_runs':rows,'cv_cobb_mae_mean':float(np.mean([np.mean([r['metrics'][k] for k in ('Main_Cobb_MAE','PT_Cobb_MAE','TL_Cobb_MAE')]) for r in rows])),'selected_seed':selected_seed,'refit_images':len(data['train_pool']),'cv_nme_mean':float(np.mean(cv_nme)),'cv_nme_ci95_half':float(1.96*np.std(cv_nme,ddof=1)/np.sqrt(len(cv_nme))) if len(cv_nme)>1 else 0.0,'cv_metrics_95ci':cv_summary,'holdout':hold_metrics,'ablation2':ablation,'checkpoint':str(best_path)}
+    return {
+        'candidate': candidate, **provenance, 'status': 'MEASURED', 'fold_runs': rows,
+        'cv_cobb_mae_mean': float(np.mean([np.mean([r['metrics'][k] for k in ('Main_Cobb_MAE','PT_Cobb_MAE','TL_Cobb_MAE')]) for r in rows])),
+        'selected_seed': selected_seed, 'refit_images': len(data['train_pool']),
+        'cv_nme_mean': float(np.mean(cv_nme)), 'cv_metrics_by_seed': seed_means,
+        'cv_metrics_mean_and_seed_sd': cv_summary,
+        'holdout': hold_metrics, 'ablation2': ablation, 'checkpoint': str(best_path),
+    }
 
 
 def train_yolo11n_pose_baseline(data: dict[str,Any], *, epochs: int=30, seed: int=42, work_dir: Path=REPO_ROOT/'models'/'gate_c_yolo_tmp') -> dict[str,Any]:
@@ -419,10 +474,11 @@ def select_gate_c_winner(candidates):
 def preflight_models(data, output_dir):
     """Real architecture/loss/export checks before any full CV training."""
     import torch
+    torch.set_num_threads(4)
     output_dir=Path(output_dir); output_dir.mkdir(parents=True,exist_ok=True)
     results={}
     x,y,_,_=_make_arrays(data,data['train_pool'][:2],phone_aug=True,clahe=True)
-    for candidate in ('hrnet_w18','rtmpose_s','rtmpose_m'):
+    for candidate in CANDIDATES:
         torch.manual_seed(42)
         model=build_model(candidate,pretrained=False)
         loss=_compute_landmark_loss(model,torch.from_numpy(x),torch.from_numpy(y))
@@ -433,6 +489,8 @@ def preflight_models(data, output_dir):
         probe=_export_onnx(model,output_dir/f'{candidate}_probe.onnx','cpu')
         results[candidate]={'architecture':model.architecture,'parameters':sum(p.numel() for p in model.parameters()),
                             'finite_loss':float(loss.detach()),'export_probe':probe,'status':'VERIFIED_LOCAL_PREFLIGHT'}
+        if candidate != 'hrnet_w18':
+            results[candidate].update(config_source=model.config_source, config_sha256=model.config_sha256)
         print(json.dumps({candidate:results[candidate]}),flush=True)
         del model; gc.collect()
     return results
@@ -546,11 +604,22 @@ def main() -> None:
     if args.gpu_preflight:
         print(json.dumps(training_memory_probe(data,batch_size=args.batch_size,output_path=args.output.with_name('gate_c_gpu_preflight.json')),indent=2));return
     if args.preflight:
-        print(json.dumps(preflight_models(data,REPO_ROOT/'.pytest_cache'/'tab2_preflight'),indent=2)); return
+        output_dir = args.output.parent if args.output != parser.get_default("output") else REPO_ROOT / ".pytest_cache"
+        report = preflight_models(data, output_dir / "tab2_preflight")
+        print(json.dumps(report, indent=2))
+        if args.output != parser.get_default("output"):
+            args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        return
     if not args.train: parser.error('use --smoke-test, --preflight or --train')
     seeds=(args.seed,) if args.seed is not None else SEEDS
-    results={'protocol':'5-fold CV on 384 patient-grouped train_pool; frozen 97-image holdout','metrics_status':'UNVERIFIED until Cloud T4 execution','zenodo_training_labels':'EXCLUDED','candidates':{}}
-    for candidate in ('hrnet_w18','rtmpose_s','rtmpose_m'):
+    results = {
+        'protocol': '5-fold CV on 384 patient-grouped train_pool; frozen 97-image holdout',
+        'split_sha256': hashlib.sha256(SPLIT_PATH.read_bytes()).hexdigest(),
+        'epochs': args.epochs, 'batch_size': args.batch_size, 'seeds': list(seeds),
+        'zenodo_training_labels': 'EXCLUDED', 'candidates': {},
+        'gate_c_winner': None, 'laptop_latency_status': 'UNVERIFIED',
+    }
+    for candidate in CANDIDATES:
         print(f'[Gate C] Training {candidate}...',flush=True)
         try: results['candidates'][candidate]=train_candidate(candidate,data,epochs=args.epochs,batch_size=args.batch_size,seeds=seeds)
         except Exception as exc:
@@ -563,29 +632,50 @@ def main() -> None:
             args.output.write_text(json.dumps(results,indent=2),encoding='utf-8')
     try:
         print('[Gate C] Training yolo11n_pose baseline...',flush=True)
-        results['candidates']['yolo11n_pose']=train_yolo11n_pose_baseline(data,epochs=args.epochs,seed=seeds[0])
+        baseline_runs = [train_yolo11n_pose_baseline(data, epochs=args.epochs, seed=seed) for seed in seeds]
+        results['candidates']['yolo11n_pose'] = {
+            'status': 'MEASURED', 'scope': 'Fold 0 fit and validation, 97-image holdout reference',
+            'runs': baseline_runs,
+        }
     except Exception as exc:
         results['candidates']['yolo11n_pose']={'status':'FAIL','error':f'{type(exc).__name__}: {exc}'}
     finally:
         gc.collect()
         if 'torch' in sys.modules and sys.modules['torch'].cuda.is_available(): sys.modules['torch'].cuda.empty_cache()
-    results['architecture_protocol_complete']=False
-    results['architecture_notice']='rtmpose_s/m are custom SimCC CNNs, not official RTMPose; full Gate C architecture comparison UNVERIFIED'
-    measured=[(k,v) for k,v in results['candidates'].items() if v.get('status')=='MEASURED' and 'cv_nme_mean' in v]
-    export_ok=False
+    measured = {name: row for name, row in results['candidates'].items()
+                if name in CANDIDATES and row.get('status') == 'MEASURED'}
+    baseline = results['candidates']['yolo11n_pose']
+    results['architecture_protocol_complete'] = (
+        tuple(seeds) == SEEDS and set(measured) == set(CANDIDATES)
+        and all(len(row['fold_runs']) == 15 and row['refit_images'] == 384 for row in measured.values())
+        and baseline['status'] == 'MEASURED'
+    )
+    results['architecture_notice'] = 'Official MMPose RTMPose-s/m adapted to 68 points. Laptop acceptance pending.'
+    results['candidate_exports'] = {}
     if measured:
+        import shutil
         import torch
-        winner=select_gate_c_winner(dict(measured))
-        results['selected_candidate']=winner
-        results['gate_c_winner']=winner if results['architecture_protocol_complete'] else None
-        try:
-            payload=torch.load(results['candidates'][winner]['checkpoint'],map_location='cpu',weights_only=True)
-            model=build_model(winner,pretrained=False); model.load_state_dict(payload['state_dict'])
-            # Export uses the model's output representation; inference wrapper decodes heatmap/SimCC.
-            exp=_export_onnx(model,REPO_ROOT/'models'/'tab2_xray_68lm.onnx','cpu')
-            results['export']=exp; export_ok=True
-        except Exception as exc: results['export']={'status':'UNVERIFIED','error':f'{type(exc).__name__}: {exc}'}
-    results['status']='PARTIAL_EXPORTED' if export_ok else 'FAIL'
+        selected = select_gate_c_winner(measured)
+        results['selected_candidate'] = selected
+        for name, row in measured.items():
+            path = Path(row['checkpoint']).with_name(f'{name}.onnx')
+            model = payload = None
+            try:
+                payload = torch.load(row['checkpoint'], map_location='cpu', weights_only=True)
+                model = build_model(name, pretrained=False)
+                model.load_state_dict(payload['state_dict'], strict=True)
+                export = _export_onnx(model, path, 'cpu')
+                results['candidate_exports'][name] = {'status': 'EXPORTED', 'path': str(path), **export}
+                if name == selected:
+                    shutil.copyfile(path, REPO_ROOT/'models'/'tab2_xray_68lm.onnx')
+                    results['export'] = export
+            except Exception as exc:
+                results['candidate_exports'][name] = {'status': 'FAIL', 'error': f'{type(exc).__name__}: {exc}'}
+            finally:
+                del model, payload
+                gc.collect()
+    export_ok = 'export' in results
+    results['status'] = 'PARTIAL_EXPORTED' if export_ok else 'FAIL'
     args.output.parent.mkdir(parents=True,exist_ok=True); args.output.write_text(json.dumps(results,indent=2),encoding='utf-8')
     print(json.dumps(results,indent=2))
     if not export_ok: raise SystemExit(1)

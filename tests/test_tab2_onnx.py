@@ -1,6 +1,5 @@
 ﻿from __future__ import annotations
 import json
-from pathlib import Path
 import cv2
 import numpy as np
 import pytest
@@ -48,8 +47,8 @@ def test_mock_outputs_and_exact_schema(mode):
     xy=_full_points(); conf=np.full((1,68),.95,np.float32)
     if mode=="direct": outputs=[xy[None],conf]
     elif mode=="heatmap":
-        hm=np.zeros((1,68,32,16),np.float32)
-        for i,(x,y) in enumerate(xy): hm[0,i,int(y*31),int(x*15)]=10
+        hm=np.zeros((1,68,128,64),np.float32)
+        for i,(x,y) in enumerate(xy): hm[0,i,int(y*127),int(x*63)]=10
         outputs=[hm]
     else:
         sx=np.zeros((1,68,256),np.float32); sy=np.zeros((1,68,256),np.float32)
@@ -82,6 +81,60 @@ def test_quality_rejection_and_chest_incomplete_paths():
     assert chest["film_scope_status"]=="CHEST_INCOMPLETE"
     assert "CHEST_INCOMPLETE" in chest["warnings"]
     assert "Hãy chụp lại" in chest["user_prompt_vi"]
+    assert chest["detected_vertebrae_count"] == 5
+    assert chest["forward_to_tab3"] is False
+
+
+def test_partial_film_only_uses_contiguous_region_and_cannot_forward():
+    xy = _full_points().copy()
+    conf = np.zeros(68, dtype=np.float32)
+    conf[8:32] = .95  # Six consecutive vertebrae.
+    conf[52:60] = .95  # Two isolated vertebrae elsewhere.
+    image = np.indices((512,256)).sum(axis=0).astype(np.uint8)
+    def analyze(points):
+        model = XRayLandmarkOnnx(session=_Session([points[None], conf[None]]))
+        return analyze_xray(image, model=model, apply_pii_redaction=False)
+    result = analyze(xy)
+    xy[32, 0] = np.nan  # An unused, low-confidence corner may be non-finite.
+    altered = analyze(xy)
+    assert result["film_scope_status"] == "PARTIAL_REGIONAL_ONLY"
+    assert result["detected_vertebrae_count"] == 8
+    assert result["regional_tilt_deg"] == altered["regional_tilt_deg"]
+    assert np.isfinite(result["regional_tilt_deg"])
+    assert all(value is None for value in result["cobb_angles_deg"].values())
+    assert result["convexity_direction"] is None
+    assert result["landmarks_68_present"] is False
+    assert result["forward_to_tab3"] is False
+
+
+def test_degenerate_predictions_never_emit_cobb_or_forward():
+    image = np.indices((512,256)).sum(axis=0).astype(np.uint8)
+    model = XRayLandmarkOnnx(infer_callable=lambda _: (np.full((68,2), .5), np.full(68, .95)))
+    result = analyze_xray(image, model=model, apply_pii_redaction=False)
+    assert result["film_scope_status"] == "CHEST_INCOMPLETE"
+    assert result["detected_vertebrae_count"] == 0
+    assert all(value is None for value in result["cobb_angles_deg"].values())
+    assert result["forward_to_tab3"] is False
+
+
+def test_full_scope_solver_excludes_low_confidence_geometry():
+    xy = _full_points()
+    conf = np.full(68, .95, dtype=np.float32)
+    conf[:20] = .1
+    image = np.indices((512,256)).sum(axis=0).astype(np.uint8)
+
+    def analyze(points):
+        model = XRayLandmarkOnnx(infer_callable=lambda _: (points, conf))
+        return analyze_xray(image, model=model, apply_pii_redaction=False)
+
+    baseline = analyze(xy)
+    xy[:4] = .5
+    xy[4] = np.nan
+    altered = analyze(xy)
+    assert altered["film_scope_status"] == "FULL_SPINE_OK"
+    assert altered["detected_vertebrae_count"] == 12
+    assert altered["forward_to_tab3"] is True
+    assert altered["cobb_angles_deg"] == baseline["cobb_angles_deg"]
 
 
 def test_pipeline_latency_smoke():
@@ -93,7 +146,7 @@ def test_pipeline_latency_smoke():
     assert elapsed < 5000
 
 
-def test_conditional_torch_onnx_parity():
+def test_conditional_torch_onnx_parity(tmp_path):
     torch=pytest.importorskip("torch")
     pytest.importorskip("onnx")
     ort=pytest.importorskip("onnxruntime")
@@ -103,14 +156,12 @@ def test_conditional_torch_onnx_parity():
         def forward(self,x): return self.conv(x)
     torch.manual_seed(9); model=Tiny().eval()
     x=torch.randn(1,3,512,256)
-    dest=Path(".pytest_cache/tab2_parity_tmp.onnx")
-    dest.parent.mkdir(parents=True,exist_ok=True)
+    dest=tmp_path / "tab2_parity.onnx"
     torch.onnx.export(model,x,str(dest),opset_version=17,input_names=["image"],output_names=["heatmaps"])
     session=ort.InferenceSession(str(dest),providers=["CPUExecutionProvider"])
     actual=session.run(None,{"image":x.numpy()})[0]
     with torch.no_grad(): expected=model(x).numpy()
     assert float(np.max(np.abs(expected-actual)))<=1e-4
-    dest.unlink(missing_ok=True)
 
 
 def test_phone_affine_targets_align_with_pixels():
@@ -154,10 +205,25 @@ def test_actual_candidate_loss_export_and_runtime_decode(candidate,tmp_path):
     torch=pytest.importorskip("torch")
     pytest.importorskip("timm");pytest.importorskip("onnx")
     ort=pytest.importorskip("onnxruntime")
+    if candidate != "hrnet_w18":
+        pytest.importorskip("mmpose")
     from scripts.train_tab2_cloud import build_model,_compute_landmark_loss,_model_predict,_export_onnx
     torch.set_num_threads(4);torch.manual_seed(42)
     model=build_model(candidate,pretrained=False)
     x=torch.randn(2,3,512,256)
+    if candidate != "hrnet_w18":
+        assert type(model.estimator.backbone).__name__ == "CSPNeXt"
+        assert type(model.estimator.head).__name__ == "RTMCCHead"
+        model.eval()
+        with torch.no_grad():
+            sx, sy = model(x)
+            assert sx.shape == (2, 68, 384) and sy.shape == (2, 68, 512)
+            raw_xy, raw_score = model.estimator.head.decoder.decode(sx.numpy(), sy.numpy())
+            target = np.where(raw_score[..., None] > 0, raw_xy / [192, 256], 0)
+            decoded, score = _model_predict(model, x)
+            np.testing.assert_allclose(decoded.numpy(), target, atol=1e-7, rtol=0)
+            np.testing.assert_allclose(score.numpy(), raw_score.clip(0, 1), atol=1e-7, rtol=0)
+        model.train()
     loss=_compute_landmark_loss(model,x,torch.from_numpy(np.repeat(_full_points()[None],2,axis=0)))
     assert torch.isfinite(loss);loss.backward()
     assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
@@ -192,6 +258,7 @@ def test_yolo_cleanup_rejects_outside_models_directory(tmp_path):
 
 def test_training_memory_probe_cpu_path_never_claims_gpu(tmp_path):
     torch=pytest.importorskip('torch')
+    pytest.importorskip('mmpose')
     from scripts.train_tab2_cloud import load_aasce,training_memory_probe
     torch.set_num_threads(4)
     report=training_memory_probe(load_aasce(),batch_size=1,device='cpu',candidates=('rtmpose_s',),output_path=tmp_path/'probe.json')

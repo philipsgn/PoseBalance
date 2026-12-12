@@ -28,7 +28,9 @@ def test_border_text_precision_recall_center_and_latency():
 
 def _scope(count, start=0):
     xy=np.zeros((68,2),float)
-    for i in range(17): xy[i*4:(i+1)*4,1]=i*10
+    for i in range(17):
+        y=i*10
+        xy[i*4:(i+1)*4]=[[8,y],[12,y],[8,y+4],[12,y+4]]
     conf=np.zeros(68); conf[start*4:(start+count)*4]=.9
     return evaluate_film_scope(xy,conf)
 
