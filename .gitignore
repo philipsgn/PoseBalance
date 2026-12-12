@@ -36,3 +36,7 @@ exports/
 /splits/gate_c_results.json
 /splits/gate_c_gpu_preflight.json
 /splits/tab3_calibration_results.json
+
+# Local agent instructions and internal project documentation
+/AGENTS.md
+/docs/
