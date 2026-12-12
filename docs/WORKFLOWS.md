@@ -1,5 +1,46 @@
 # Agent Workflows & Adjusted 10-Week Execution Playbook — PoseBalance
 
+### Phase 3 local acceptance evidence (2026-12-12)
+
+Local audit, Tab 2 rules and ONNX regressions passed 25/25 in the PyTorch/ONNX environment. The base environment passed 19 with six dependency-related skips.
+
+NB3 `phanphat/11-12-nb3` still reported RUNNING at the final status check. Current-run artifact metrics and deployment acceptance remain UNVERIFIED.
+
+The archived HRNet recovery export was profiled in ONNX Runtime 1.32.0 CPU, batch 1, four ORT threads and four OpenCV threads. Twelve AASCE development images outside the frozen holdout yielded 24 timed runs after three warmups. Diagnostic timings in ms/image (median / p95): border redaction 7.53 / 14.81, image quality 46.79 / 71.43, CLAHE and resize 15.48 / 19.27, ONNX 411.26 / 509.88, decode 0.11 / 0.17, film scope and Cobb 3.41 / 7.38, total 483.97 / 648.54. Inference was forced for profiling even on two quality-rejected calls. Disk and web were outside the timed scope. The recovered model exceeds the 35 ms budget in ONNX alone. This is a diagnostic reference for the older checkpoint. The synthetic border-redaction test and the whole-image laptop profile use different inputs.
+
+Current Ablation 2 compares clean, simulated recapture and the same simulated recapture plus CLAHE using a single checkpoint trained with phone augmentation. The paired recapture comparison estimates the inference-time CLAHE effect in this technical simulation. The benefit of training with augmentation remains UNVERIFIED until a matched clean-training arm runs with the same split, architecture, seeds and evaluation inputs.
+
+#### NB3 output acceptance sequence
+
+1. Download the completed notebook output into `results/<run-date>/<notebook>/`, using a new run directory for each rerun. The local `results/README.md` indexes the available exports, checkpoints and reports. Keep the Kaggle log, diagnostics ZIP, JSON, ONNX and available checkpoints. Run `python scripts/audit_tab2_local.py --archive <nb3-folder> --output <new-audit-json>`. The audit hashes package members and direct files, checks matching copies, and summarizes declared status, parity, metrics, candidates and seed/fold coverage. The historical NB3 report was inspected as INCOMPLETE with 15 HRNet fold runs and a logged export parity failure. The recovered ONNX is benchmarked separately.
+2. For a valid current-run export, run the same tool with `--model <tab2_xray_68lm.onnx> --output <new-laptop-json>`. Compare its per-stage timings against the recovered-HRNet reference. Audit output is evidence for review. Phase acceptance requires the documented comparator, metric and runtime checks.
+3. If the run fails, use the candidate errors and checkpoint list to choose the smallest rerun. If the run exports partially, record available results and complete only missing comparators. Compare augmentation training arms later under matching evaluation inputs.
+
+## Verified run status (2026-12-12)
+
+**Phase 2 / Gate A: PASS for the frozen sequence benchmark and laptop Pass 2 scoring.** Kaggle NB2 `phanphat/11-12-nb2` at `4000ddc` selected ST-GCN-lite on internal validation. Test Macro-F1 was 0.4759 ± 0.0774 sample SD across three seeds on the 595 fit / 149 validation / 749 test split, above the 0.239155 acceptance floor, with positive recall for every class in every seed. Trained ONNX parity max absolute error was 3.815e-6. Local ORT 1.32.0 on the four-logical-core laptop measured 1.45 ms median, 3.42 ms p95 and 22.81 ms max per clip from stored keypoints to screening result (30 validation clips, 10 per class, 90 timed calls, 10 warmups, 4 ORT threads). Capture, extraction and web timing are Phase 5 measurements. Participant independence remains UNVERIFIED.
+
+**Phase 3 / Gate C: open.** Kaggle reported `RUNNING` for `phanphat/11-12-nb3` on 2026-12-12. Current-run metrics are UNVERIFIED. The current script labels custom SimCC candidates and sets `architecture_protocol_complete=false`. A successful export may therefore be `PARTIAL_EXPORTED`. Inspect current-run diagnostics before deciding what to retrain.
+
+**Phase 4 / Tab 3: GPU evidence collected, Cross-View unresolved.** NB1 `phanphat/notebook4dca1eb60d` has 130 validly structured cache files across 65 recordings and two views, with 372,769 valid of 372,980 decoded frames and zero empty views or nonfinite values. NB4 `phanphat/11-12-nb4` at `667ff40` exported Residual MLP (logged parity 3.815e-5, finite local ORT output). On Gate B inputs, LOSO MAE improved 18.14° → 9.30°, while Cross-View MAE was 18.14° → 18.19° and all-rep Macro-F1 fell 0.4973 → 0.4635. Cross-View gains and laptop calibrator latency are pending.
+
+### Phase 3 local acceptance task (2026-12-12)
+
+Entry: Phase 2 PASS and NB3 training in progress. Permitted changes: `scripts/audit_tab2_local.py`, its focused tests, and the five governance documents. Read archived run files and development images, write reports only to a separate local path, and preserve NB3 outputs. Exit: exercise recovered HRNet, missing/failed/partial artifact cases, record four-thread laptop stage timings, clarify Ablation 2, and pass Tab 2 tests plus `verify_docs.py --stage all`. Gate C acceptance remains based on the specified comparator and deployment criteria.
+
+## Active phase checklist (2026-12-12)
+
+| Owner | State | Next action | Completion evidence |
+| :--- | :--- | :--- | :--- |
+| Member A | Phase 2 closed | Keep the verified NB2 export as the reference artifact. Review fixed runtime abstention settings during Phase 5. | Gate A quality PASS, parity 3.815e-6, Pass 2 laptop max 22.81 ms/clip, 22 Phase 2 tests passed. |
+| Member B | Phase 3 active, NB3 running | When NB3 completes, archive log, checkpoints, ONNX and JSON. Audit training failures, architecture provenance, Cobb/landmark metrics, Ablation 2 and the 4-thread laptop path. | Approved comparator sweep with patient-grouped 384/97 protocol, parity <=1e-4, applicable latency requirements and redaction/gatekeeper tests. |
+| Member B | Gate C comparator work pending | Audit existing NB3 output first. If it is partial, complete the official RTMPose-s/m comparator head and run only missing or affected candidates. Select on 384-pool CV, then evaluate on the frozen 97 holdout. | Provenance and comparable CV reports for the specified candidates, plus trained export and holdout evidence. |
+| Member C | NB1 cache verified, NB4 diagnostic result available | After Phase 3 closes, verify calibrator laptop latency and safety. Rerun the locked NB4 protocol with fold outputs for c17→c18/c18→c17, subject, exercise and rep. Use paired subject bootstrap for uncertainty. | Direction and exercise diagnosis, 15-rep MoCap mask audit, all/clean rep F1, parity <=1e-4, laptop calibrator <2 ms/step and safety tests. |
+| Member C | NB4 fine-tuning conditional | Make one targeted attempt after diagnosing the failure. Select using inner subject-held-out validation within the outer training split. Compare the result to raw on the same outer folds. Bring supported camera scope for team review if Cross-View MAE or rep F1 worsens again. | Paired Cross-View results and a recorded decision about supported camera settings. |
+| Team | Phase 5 pending | Start platform integration after all phase exit gates close. | Measured end-to-end laptop <35 ms/frame and the planned technical volunteer checks. |
+
+The dated retry and preflight sections below are historical. Use the active checklist for the next action.
+
 ## Notebook02 Version5 actual failure and repair (2026-12-11)
 Local log download (1).txt SHA25665fc5ad6ff3ac06ee82f59ac33a3efbe2059c5913d83dfca018e2fb796b27bbe identifies commit667ff40/PyTorch2.11.0+cu130/CUDA enabled. Training and export completed; CLI deliberately exited2 because Gate A quality failed, not a missing mapping/CUDA OOM/export-parity exception. Logged test Macro-F1 mean +/- sample SD: DRF0.3096+/-0.0712, CTR-GCN-lite0.2644+/-0.0527, ST-GCN-lite0.2204+/-0.0617. Validation selected CTR (mean0.3780); seed42 Neutral recall0 and seed44 Positive recall0 veto acceptance (winner=null). Final logged ONNX parity4.76837158203125e-7;1.094ms/clip is a Kaggle CPU probe, not office-laptop acceptance. Clean-training CTR ablation clean-test0.6179+/-0.0417 is diagnostic evidence, not a newly selected winner.
 Verified preprocessing defect: raw joint dropout zeroed torso anchors before root/torso normalization, introducing image-origin-dependent geometry. Real local clip00000 translated by[1000,-500] under identical10% joint dropout yielded max tensor error13.840954780578613; repaired error1.9818544387817383e-6. Version torso_v2_missing_joint_interpolation interpolates confidence-zero xy within the full Pass2 clip, retains confidence zeros and handles unrecoverable torso/all-missing input conservatively. Interpolation uses full-clip context and is not claimed causal; Tab3 causal pipeline is unchanged. New GPU F1/robustness improvement UNVERIFIED; do not select the clean arm based on observed test results. Keep595/149/749,3seeds and validation-only selection.
@@ -28,7 +69,7 @@ User accepts the released metadata as-is; no author email or external approval i
 - [ ] Run the short probe on T4 and record peak VRAM; local CPU checks do not close this item.
 - [ ] Complete official Gate C architecture/CPU acceptance, then enter Notebook04 training under the locked phase order.
 
-## Training unblock checklist — owned actions and decisions (2026-12-11)
+## Historical training recovery checklist (2026-12-11)
 This is the resolution plan, not a declaration that missing evidence is verified. Execute sequential maintenance: Phase 2 protocol decision, Phase 3 fixes/acceptance, Phase 4 training. Tab1 protocol is now enabled; no external metadata response is awaited.
 
 | Priority / status | Item and owner | Next concrete action | Evidence that closes it | Contingency / decision point |
@@ -60,9 +101,9 @@ All team tracks (**Member A**, **Member B**, **Member C**) and AI coding agents 
 | :--- | :--- | :--- | :--- |
 | **Phase 0** | Governance, `.venv` `3.12.10`, 3-Dataset Deep EDA & Frozen Splits | **`DONE` (EDA & Split Lock Verified — Zero Feature Code)** | `splits/Scoliosis1K_118.json` (`744/749`), `splits/aasce_group_splits.json` (`384/97`, `0` leak), `splits/rehab24_splits.json` (`10` LOSO, `30fps` sync), `splits/eda_summary.json` |
 | **Phase 1** | Shared Vision Core (`src/core_vision/`) — **Gate B** | **`DONE` (`Gate B Locked`: `MediaPipe full_max640_p1` vs measured `RTMPose-t/s`)** | `splits/gate_b_comparison.json` (`full_p1`: `20.716 ms` mean, `28.347 ms` p95, `48.271 FPS`; vs `RTMPose-t/s` `K=1` `80 ms` / `K=5` p95 `77–95 ms`) + `person_tracker` + `QualityGate` + `RTMPoseOnnxRunner` (`22/22` pytest `[PASS]`) |
-| **Phase 2** | Tab 1 Posture & Gait (`src/tab1_gait/`) — **Gate A** | **`CODE COMPLETE — Cloud GPU Pending`** (`Branch 2A + 2B` CPU Tests `PASS`) | Steps 1–3 FSM + Static Photo (`test_tab1_rules.py` `[PASS]`) + `gait_preprocessor.py` + `gait_inference.py` + `scripts/train_tab1_cloud.py` (`Gate A` / `Ablation 1` / ONNX export pending Kaggle T4 batch) |
-| **Phase 3** | Tab 2 X-Ray Cobb (`src/tab2_xray/`) — **Gate C** | **`CODE COMPLETE — Cloud GPU Pending`** (`Branch 3A + 3B` CPU Tests `PASS`) | OpenCV Top-Hat PII (`6.439 ms` real `AASCE`), 3-state Gatekeeper, Cobb/`L5-CSVL` (`0.01°` match), `landmark_inference.py`, `scripts/train_tab2_cloud.py --smoke-test PASS` (`384/97`, `Gate C` / `Ablation 2` pending Kaggle T4 batch) |
-| **Phase 4** | Tab 3 Calibrator & Coach (`src/tab3_coach/`) — **LOSO / Cross-View** | **`CODE COMPLETE — Cloud GPU Pending`** (`Branch 4A + 4B + 4C` CPU Tests `PASS`) | `angles_2d.py` (`9` 2D angles), `extract_rehab24_gate_b.py` (`--dry-run PASS`), `exercise_fsm.py` (`Ex1..6`), `safety_guardrails.py` (`40°` lock + Yoga), `set_analytics.py` (`< 0.5 ms`), `calibrator.py` (`W=21`, no Transformer, `< 2 ms`), `train_tab3_cloud.py --smoke-test PASS` (`Oracle-2D 11.1910° MAE`; Kaggle GPU batch pending) |
+| **Phase 2** | Tab 1 / Gate A | **PASS** | NB2 ST-GCN-lite, sequence quality PASS, laptop scoring and 22 Phase 2 tests PASS. |
+| **Phase 3** | Tab 2 / Gate C | **ACTIVE, NB3 RUNNING** | Current run results and official architecture/latency acceptance pending. |
+| **Phase 4** | Tab 3 / LOSO and Cross-View | **MEASURED, ACCEPTANCE PENDING** | NB1 cache verified. NB4 LOSO improved. Cross-View diagnosis and laptop acceptance follow Phase 3. |
 | **Phase 5** | Web Platform (`web/` + `src/advisor/`), `20–30` Volunteers & Optional **Gate D** | **`PENDING` (`Gate D` excluded from 7-day sprint)** | FastAPI + WebSocket 3-Column UI, `SpineProfile`, `480×480` `.webm` 3D Anatomy Loops (`10` clips), PDF report, `< 35 ms/frame` E2E; optional `Gate D` pilot strictly post-preregistration file |
 
 **Pragmatic Sync Tiers (Rule 9):**
@@ -75,7 +116,7 @@ All team tracks (**Member A**, **Member B**, **Member C**) and AI coding agents 
 
 ---
 
-## 1. Workflow A — Real Laptop Probe & Dataset Audit (`Phase 1 Done → Phase 2 Next`)
+## 1. Workflow A — Real Laptop Probe & Dataset Audit (Phase 1 evidence and Phase 2 acceptance)
 
 1. **Benchmark Real Office Laptop (`Phase 1 Gate B Locked`):**
    - `[DONE in Phase 0]` Provisioned isolated Python `3.12.10` `.venv` via `uv` (`49` packages) and ran initial single-clip `MediaPipe` probe (`splits/gate_b_mediapipe_probe.json`).
@@ -114,6 +155,8 @@ python scripts/verify_docs.py --stage all
 *(Note: `verify_docs.py` enforces structural invariants, required/forbidden terms, banned `cm`/`mm` units, JSON syntax, and split file presence ONLY — it is NOT a semantic scientific or legal license audit; human/agent verification of dataset claims and licenses remains mandatory.)*
 
 ### Workflow E — Kaggle Execution & Quota-Safe Ordering (`Gate A` + `Gate C` + `Tab 3`)
+
+The commands below document reproducibility. Follow the active checklist for the run order. Reuse the archived NB1 cache and NB2 export. Review NB3 outputs before starting another run.
 
 Ready-to-import thin-wrapper notebooks live in `notebooks/` (`01_rehab24_extract_gate_b_cpu.ipynb`, `02_tab1_gait_gate_a_gpu.ipynb`, `03_tab2_xray_gate_c_gpu.ipynb`, `04_tab3_calibrator_gpu.ipynb`) invoking the tested scripts below directly via `subprocess.run(..., check=True)` with `/kaggle/input` auto-discovery.
 
@@ -218,7 +261,7 @@ Action closure plan (2026-12-11): WORKFLOWS and Master Phase Plan now contain a 
 GPU-probe refinement: count two successful AdamW updates, allowing at most ten AMP scale-adaptation attempts; record attempts/skips instead of treating normal GradScaler warmup overflow as an immediate model failure. CPU path must complete exactly two finite updates; actual VRAM is never inferred from the CPU test.
 
 
-Trained-artifact recovery closed (2026-12-11): located actual HRNet checkpoint in Notebook03 phanphat/notebook65a5cd1486 output. Downloaded checkpoint 45454701 bytes, SHA256 5351c78693e356609facf94c26b7ef76dd0eaa3662c771825fd122a8ac4bcdb6. Strict compatible state load and current decoder-embedded export PASS: random-input max_abs_diff 1.1920928955078125e-06; three real train-image parity errors [1.3113021850585938e-05,1.2874603271484375e-05,2.467632293701172e-05], all <=1e-4. Recovery report/model live in .pytest_cache/notebook03_trained_recovery/, not committed or copied over final production artifact. This closes technical trained-checkpoint export recovery; old augmentation/metrics are still not corrected final training evidence. The recovered-model CPU diagnostic was 404.48444 ms/image at four ORT threads, which FAILS the 35 ms budget for this configuration; resolution/approved-backbone/quantization profiling is now an explicit action with CV accuracy checks, not a claim of acceptance. Do not repeat an expensive full HRNet sweep as a substitute for that latency decision. The top of WORKFLOWS and Master Phase Plan contains the current executable checklist and fallback approval path.
+Trained-artifact recovery closed (2026-12-11): located actual HRNet checkpoint in Notebook03 phanphat/notebook65a5cd1486 output. Downloaded checkpoint 45454701 bytes, SHA256 5351c78693e356609facf94c26b7ef76dd0eaa3662c771825fd122a8ac4bcdb6. Strict compatible state load and current decoder-embedded export PASS: random-input max_abs_diff 1.1920928955078125e-06; three real train-image parity errors [1.3113021850585938e-05,1.2874603271484375e-05,2.467632293701172e-05], all <=1e-4. Recovery report/model live in results/historical/nb3-hrnet-recovery/, not committed or copied over final production artifact. This closes technical trained-checkpoint export recovery; old augmentation/metrics are still not corrected final training evidence. The recovered-model CPU diagnostic was 404.48444 ms/image at four ORT threads, which FAILS the 35 ms budget for this configuration; resolution/approved-backbone/quantization profiling is now an explicit action with CV accuracy checks, not a claim of acceptance. Do not repeat an expensive full HRNet sweep as a substitute for that latency decision. The top of WORKFLOWS and Master Phase Plan contains the current executable checklist and fallback approval path.
 
 Notebook03 now defaults to RUN_FULL_TRAINING=False: Save & Run All collects CPU/export and actual two-step GPU memory evidence, then packages tab2_preflight_outputs.zip without launching full CV. The notebook labels this PREFLIGHT_ONLY; after the report and architecture/latency checklist are reviewed, explicitly set the flag True to run full training. This operational switch prevents spending the whole T4 session to discover a startup/memory issue. Syntax and no-training guard verified locally; T4 execution itself remains the next measured action.
 

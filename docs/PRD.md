@@ -1,5 +1,9 @@
 # Product Requirements Document (PRD) — PoseBalance
 
+## Benchmark status (2026-12-12)
+
+Tab 1 dynamic gait scoring has sequence-level benchmark and stored-pose laptop evidence. Tab 2 is pending Gate C. Tab 3 calibration improved on the subject-held-out LOSO benchmark, with Cross-View acceptance still open. The camera-guided workflows are screening and coaching features. Deployment timing and volunteer technical validation remain Phase 5 deliverables. See [Experiments and Metrics](EXPERIMENTS_AND_METRICS.md).
+
 ## 1. Product Vision & Target Users
 
 **PoseBalance** is a unified, CPU-friendly Web Platform (`ONNX Runtime` + laptop-verified pose extractor from `Gate B` with Two-Pass vision & Selective Prediction quality gating) built around **Spinal Health & Movement Biomechanics in Young Adults**. It connects non-invasive webcam/photo posture & gait screening (Tab 1), privacy-aware X-ray Cobb & convexity analysis (Tab 2), and cross-view 2D-to-3D-calibrated rehabilitation exercise coaching grounded in **`REHAB24-6`** with offline-rendered `480×480` `.webm` 3D Anatomy Motion Loops & a 3-column Smart Mirror UI (Tab 1 & Tab 3), unified via a local `SpineProfile`, Tab 1 ↔ Tab 2 reconciliation card, deterministic Vietnamese PDF report, and asynchronous AI advisor.

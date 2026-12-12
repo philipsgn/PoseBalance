@@ -18,3 +18,21 @@ models/gate_c_candidates/
 models/gate_c_yolo_tmp/
 splits/rehab24_gate_b_cache/
 exports/
+
+# Local notebook outputs, checkpoints and acceptance reports
+/results/
+
+# Submission documents kept locally for the supervisor
+/PoseBalance_Capstone_Proposal_EN.*
+/PoseBalance_De_Cuong_Khoa_Luan_VI.*
+/SP27AI28_PoseBalance_Capstone_Proposal.*
+/SP27AI28_Automated Fact-Checking and Workslop Detection in LLM-Generated Workplace Documents using Reference-Grounded Evidence Verification_TaiNT51.docx.pdf
+
+# Generated deployment exports and run metrics
+/models/tab1_gait.onnx
+/models/tab2_xray_68lm.onnx
+/models/tab3_angle_calib.onnx
+/splits/gate_a_results.json
+/splits/gate_c_results.json
+/splits/gate_c_gpu_preflight.json
+/splits/tab3_calibration_results.json
