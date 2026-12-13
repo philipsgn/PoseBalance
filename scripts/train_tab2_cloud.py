@@ -4,7 +4,7 @@ All benchmark results remain UNVERIFIED until executed on the frozen protocol.
 Zenodo curated labels are intentionally excluded from every training/evaluation path.
 """
 from __future__ import annotations
-import argparse, csv, gc, hashlib, inspect, json, random, statistics, time, sys, traceback
+import argparse, csv, gc, hashlib, inspect, json, os, random, statistics, time, sys, traceback
 from pathlib import Path
 from typing import Any
 import cv2
@@ -680,5 +680,9 @@ def main() -> None:
     print(json.dumps(results,indent=2))
     if not export_ok: raise SystemExit(1)
 
-if __name__=="__main__": main()
+if __name__=="__main__":
+    # A CLI worker can inherit the notebook's inline backend from Kaggle.
+    # Select a backend available inside the isolated training environment.
+    os.environ["MPLBACKEND"] = "Agg"
+    main()
 
