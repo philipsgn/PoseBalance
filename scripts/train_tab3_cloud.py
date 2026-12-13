@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import gc
 import csv
 import json
@@ -198,15 +199,17 @@ def train_one(kind, x, y, w, epochs, batch_size, seed):
     return model
 
 
-def _load_source_bundle(source_kind, root=DATA, cache_dir=Path("splits/rehab24_gate_b_cache")):
+def _load_source_bundle(source_kind, root=DATA, cache_dir=Path("splits/rehab24_gate_b_cache"), *, with_training_windows=True):
     rows = load_rehab24(root)
     by_rec = {}
     for r in rows:
         by_rec.setdefault((r["exercise_id"], r["video_id"]), []).append(r)
     cache_dir = Path(cache_dir)
     bundle = {}
-    with zipfile.ZipFile(Path(root) / "3d_joints.zip") as z3, zipfile.ZipFile(Path(root) / "2d_joints.zip") as z2:
-        names2, names3 = set(z2.namelist()), set(z3.namelist())
+    oracle_zip = zipfile.ZipFile(Path(root) / "2d_joints.zip") if source_kind == "oracle_2d" else nullcontext()
+    with oracle_zip as z2, zipfile.ZipFile(Path(root) / "3d_joints.zip") as z3:
+        names2 = set(z2.namelist()) if z2 is not None else set()
+        names3 = set(z3.namelist())
         for (ex_id, vid), reps in by_rec.items():
             n3 = f"Ex{ex_id}/{vid}-30fps.npy"
             if n3 not in names3:
@@ -248,7 +251,9 @@ def _load_source_bundle(source_kind, root=DATA, cache_dir=Path("splits/rehab24_g
                 if n == 0 or not np.isfinite(a2_arr).all() or not np.isfinite(a3[:n]).all():
                     raise ValueError(f"Empty/nonfinite recording {vid}-{cam}")
                 valid = np.any(conf > 0,axis=1)
-                win, tgt, _ = build_causal_examples([(a2_arr, conf, a3[:n], 1.0, ex_id)])
+                win = tgt = None
+                if with_training_windows:
+                    win, tgt, _ = build_causal_examples([(a2_arr, conf, a3[:n], 1.0, ex_id)])
                 lw = np.zeros(n, np.float32)
                 rep_slices = []
                 for r in reps:
@@ -272,7 +277,7 @@ def _load_source_bundle(source_kind, root=DATA, cache_dir=Path("splits/rehab24_g
     return bundle
 
 
-def _predict_recording(model, win, raw, batch_size=512):
+def _predict_residual(model, win, batch_size=512):
     import torch
     model.eval()
     device = next(model.parameters()).device
@@ -281,11 +286,15 @@ def _predict_recording(model, win, raw, batch_size=512):
         for i in range(0, len(win), batch_size):
             xb = torch.from_numpy(win[i : i + batch_size]).to(device)
             deltas.append(model(xb).cpu().numpy())
-    delta = np.concatenate(deltas, axis=0) if deltas else np.empty((0, 9), np.float32)
+    return np.concatenate(deltas, axis=0) if deltas else np.empty((0, 9), np.float32)
+
+
+def _predict_recording(model, win, raw, batch_size=512):
+    delta = _predict_residual(model, win, batch_size)
     return np.clip(raw + delta, 0.0, 180.0).astype(np.float32)
 
 
-def _score_bundle_slices(items):
+def _score_bundle_slices(items, *, rep_evidence=None):
     from sklearn.metrics import f1_score
     raw_err,cal_err = [],[]
     labels = {"all":([],[],[]),"clean":([],[],[])}
@@ -294,14 +303,36 @@ def _score_bundle_slices(items):
         for rep in rec["reps"]:
             lo,hi = rep["lo"],rep["hi"]
             valid = rec.get("valid",np.ones(len(cal),dtype=bool))[lo:hi]
+            evidence = None
+            if rep_evidence is not None:
+                evidence = {"person_id": rec["person_id"], "video_id": rec["video_id"],
+                            "camera": rec["camera"], "exercise_id": rep["exercise_id"],
+                            "lo": lo, "hi_exclusive": hi, "valid_frames": int(valid.sum()),
+                            "mocap_erroneous": bool(rep["mocap_erroneous"]),
+                            "correctness": int(rep["correctness"]), "raw_correct": None,
+                            "cal_correct": None, "angle_count": 0}
             if not valid.any():
-                abstained += 1; continue
+                if evidence is not None:
+                    rep_evidence(evidence)
+                abstained += 1
+                continue
             raw = rec["raw"][lo:hi][valid]; predicted=cal[lo:hi][valid]
             if not rep["mocap_erroneous"]:
-                raw_err.append(raw-rec["gt3d"][lo:hi][valid])
-                cal_err.append(predicted-rec["gt3d"][lo:hi][valid])
+                raw_error = raw - rec["gt3d"][lo:hi][valid]
+                cal_error = predicted - rec["gt3d"][lo:hi][valid]
+                raw_err.append(raw_error)
+                cal_err.append(cal_error)
+                if evidence is not None:
+                    evidence.update(angle_count=int(raw_error.size),
+                                    raw_abs_sum=float(np.abs(raw_error).sum(dtype=np.float64)),
+                                    cal_abs_sum=float(np.abs(cal_error).sum(dtype=np.float64)),
+                                    raw_squared_sum=float(np.square(raw_error).sum(dtype=np.float64)),
+                                    cal_squared_sum=float(np.square(cal_error).sum(dtype=np.float64)))
             yr=evaluate_rep_correctness(rep["exercise_id"],raw,rep["subtype"])["correct"]
             yc=evaluate_rep_correctness(rep["exercise_id"],predicted,rep["subtype"])["correct"]
+            if evidence is not None:
+                evidence.update(raw_correct=int(yr), cal_correct=int(yc))
+                rep_evidence(evidence)
             for key in (("all",) if rep["mocap_erroneous"] else ("all","clean")):
                 labels[key][0].append(rep["correctness"]);labels[key][1].append(yr);labels[key][2].append(yc)
     if not raw_err: raise ValueError("No valid clean evaluation frames")
@@ -364,15 +395,26 @@ def _export_and_probe_onnx(model, out_path: Path):
     return {"opset": 17, "onnx_max_abs_diff": parity, "cpu_step_latency_ms": cpu_ms}
 
 
-def evaluate_source(source_kind, split, bundle, candidates, seeds, epochs, batch_size):
+def evaluate_source(source_kind, split, bundle, candidates, seeds, epochs, batch_size, *, evidence=None):
     report = {"source": source_kind, "status": "MEASURED", "candidates": {}}
     folds = split["loso_folds"]
+
+    def emit(items, protocol, kind, seed, fold_index, train_camera=None):
+        if evidence is None:
+            return
+        def record(rep):
+            context = {"source": source_kind, "candidate": kind, "seed": seed, "fold": fold_index,
+                       "protocol": protocol, "train_camera": train_camera}
+            evidence.write(json.dumps({**context, **rep}, allow_nan=False) + "\n")
+        _score_bundle_slices(items, rep_evidence=record)
+        evidence.flush()
+
     for kind in candidates:
         print(f"[Tab 3] Evaluating {kind} ({source_kind}) across {len(seeds)} seed(s)...", flush=True)
         loso_runs, cv_runs = [], []
         for seed in seeds:
             oof_items = []
-            for fold in folds:
+            for fold_index, fold in enumerate(folds):
                 train_vids = set(fold["train_recordings"])
                 test_vids = set(fold["test_recordings"])
                 tr = [v for k, v in bundle.items() if v["video_id"] in train_vids]
@@ -383,14 +425,15 @@ def evaluate_source(source_kind, split, bundle, candidates, seeds, epochs, batch
                 tw = np.concatenate([v["lw"] for v in tr], axis=0)
                 m = train_one(kind, tx, ty, tw, epochs, batch_size, seed)
                 del tx, ty, tw
-                for rec in te:
-                    oof_items.append((rec, _predict_recording(m, rec["win"], rec["raw"])))
+                items = [(rec, _predict_recording(m, rec["win"], rec["raw"])) for rec in te]
+                emit(items, "loso", kind, seed, fold_index)
+                oof_items.extend(items)
                 del m
                 release_cuda()
             loso_runs.append(_score_bundle_slices(oof_items))
 
             cv_items = []
-            for fold in folds:
+            for fold_index, fold in enumerate(folds):
                 for tr_cam, te_cam in (("c17", "c18"), ("c18", "c17")):
                     tr = [v for k, v in bundle.items() if v["camera"] == tr_cam and v["video_id"] in set(fold["train_recordings"])]
                     te = [v for k, v in bundle.items() if v["camera"] == te_cam and v["video_id"] in set(fold["test_recordings"])]
@@ -400,8 +443,9 @@ def evaluate_source(source_kind, split, bundle, candidates, seeds, epochs, batch
                     tw = np.concatenate([v["lw"] for v in tr], axis=0)
                     m = train_one(kind, tx, ty, tw, epochs, batch_size, seed)
                     del tx, ty, tw
-                    for rec in te:
-                        cv_items.append((rec, _predict_recording(m, rec["win"], rec["raw"])))
+                    items = [(rec, _predict_recording(m, rec["win"], rec["raw"])) for rec in te]
+                    emit(items, "cross_view", kind, seed, fold_index, tr_cam)
+                    cv_items.extend(items)
                     del m
                     release_cuda()
             cv_runs.append(_score_bundle_slices(cv_items))
@@ -493,6 +537,7 @@ def main(argv=None):
     p.add_argument("--data-root", type=Path, default=DATA)
     p.add_argument("--cache-dir", default=str(ROOT / "splits" / "rehab24_gate_b_cache"))
     p.add_argument("--output", default=str(ROOT / "splits" / "tab3_calibration_results.json"))
+    p.add_argument("--fold-evidence", type=Path, help="New local JSONL for held-out rep metrics")
     args = p.parse_args(argv)
     if args.smoke_test:
         print(json.dumps(smoke_summary(root=args.data_root), indent=2)); return 0
@@ -502,6 +547,8 @@ def main(argv=None):
         p.error("select --train or --smoke-test")
     split = json.loads(SPLITS.read_text(encoding="utf-8"))
     seeds = (args.seed,) if args.seed is not None else tuple(args.seeds)
+    if args.fold_evidence is not None and (len(seeds) < 3 or len(set(seeds)) != len(seeds)):
+        p.error("--fold-evidence requires at least three distinct seeds without repetitions")
     candidates = tuple(args.candidates)
     sources = ["gate_b", "oracle_2d"] if args.source == "both" else [args.source]
     results = {"protocol": "10-subject LOSO + subject-disjoint Cross-View LOSO (c17<->c18), 15 mocap_erroneous masked (1057 clean reps)", "sources": {}}
@@ -512,7 +559,14 @@ def main(argv=None):
         if len(bundle) < 130:
             raise ValueError(f"Incomplete {src}: {len(bundle)}/130 views; refusing partial benchmark")
         print(f"Loaded {len(bundle)} views for {src}",flush=True)
-        rep = evaluate_source(src, split, bundle, candidates, seeds, args.epochs, args.batch_size)
+        if args.fold_evidence is None:
+            rep = evaluate_source(src, split, bundle, candidates, seeds, args.epochs, args.batch_size)
+        else:
+            path = args.fold_evidence.with_name(f"{args.fold_evidence.stem}_{src}.jsonl")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("x", encoding="utf-8") as evidence:
+                rep = evaluate_source(src, split, bundle, candidates, seeds, args.epochs, args.batch_size,
+                                      evidence=evidence)
         results["sources"][src] = rep
         if primary_bundle is None or src == "gate_b":
             primary_bundle = bundle
