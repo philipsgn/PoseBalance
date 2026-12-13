@@ -329,14 +329,16 @@ def _fit_fold(candidate, data, train_names, val_names, seed, epochs, batch_size,
     return state_dict,metrics,provenance
 
 
-def _export_onnx(model, path: Path, device: str) -> dict[str,float]:
+def _export_onnx(model, path: Path, device: str, *, sample_input=None) -> dict[str,float]:
     import torch
     class Export(torch.nn.Module):
         def __init__(self,net): super().__init__(); self.net=net
         def forward(self,x):
             return _model_predict(self.net,x)
     model=model.to(device).float().eval(); wrapper=Export(model).to(device).eval()
-    sample=torch.randn(1,3,512,256,device=device)
+    if sample_input is None:
+        sample_input = np.random.default_rng(42).normal(size=(1,3,512,256)).astype(np.float32)
+    sample = torch.from_numpy(sample_input).to(device)
     path.parent.mkdir(parents=True,exist_ok=True)
     export_kw={'dynamo':False} if 'dynamo' in inspect.signature(torch.onnx.export).parameters else {}
     torch.onnx.export(wrapper,sample,str(path),opset_version=17,input_names=['image'],output_names=['landmarks_norm','confidences'],dynamic_axes=None,**export_kw)
@@ -344,16 +346,19 @@ def _export_onnx(model, path: Path, device: str) -> dict[str,float]:
     import onnxruntime as ort
     options=ort.SessionOptions(); options.intra_op_num_threads=4; options.inter_op_num_threads=1
     sess=ort.InferenceSession(str(path),sess_options=options,providers=['CPUExecutionProvider'])
-    inp=np.random.default_rng(42).normal(size=(1,3,512,256)).astype(np.float32)
-    model.eval(); wrapper.eval()
-    with torch.no_grad(): expected=wrapper(torch.from_numpy(inp).to(device))
-    actual=sess.run(None,{sess.get_inputs()[0].name:inp})
-    ex=expected if isinstance(expected,tuple) else (expected,)
-    parity=max(float(np.max(np.abs(a.cpu().numpy()-b))) for a,b in zip(ex,actual))
+    with torch.no_grad():
+        expected = tuple(value.cpu().numpy() for value in wrapper(sample))
+    actual = sess.run(["landmarks_norm", "confidences"], {"image": sample_input})
+    shapes = [(1, 68, 2), (1, 68)]
+    if any([value.shape for value in outputs] != shapes for outputs in (expected, actual)):
+        raise RuntimeError("ONNX export must return landmarks [1,68,2] and confidences [1,68]")
+    if any(not np.isfinite(value).all() for outputs in (expected, actual) for value in outputs):
+        raise RuntimeError("Nonfinite PyTorch or ONNX export output")
+    parity=max(float(np.max(np.abs(a-b))) for a,b in zip(expected,actual))
     if not np.isfinite(parity) or parity>1e-4: raise RuntimeError(f'PyTorch/ONNX parity failed: {parity}')
-    for _ in range(5): sess.run(None,{sess.get_inputs()[0].name:inp})
+    for _ in range(5): sess.run(None,{"image":sample_input})
     t0=time.perf_counter()
-    for _ in range(30): sess.run(None,{sess.get_inputs()[0].name:inp})
+    for _ in range(30): sess.run(None,{"image":sample_input})
     latency=(time.perf_counter()-t0)*1000/30
     return {'parity_max_abs':parity,'cpu_latency_ms':latency,'opset':17,'outputs':'normalized coordinates + confidence; decoder embedded','raw_logit_parity':'UNVERIFIED; not deployed outputs'}
 
@@ -496,15 +501,18 @@ def preflight_models(data, output_dir):
     return results
 
 
-def training_memory_probe(data, *, batch_size=8, device="cuda", candidates=("hrnet_w18","rtmpose_s","rtmpose_m"), output_path=None):
+def training_memory_probe(data, *, batch_size=8, device="cuda", candidates=CANDIDATES, output_path=None, check_onnx=False):
     """Two optimizer steps expose Adam state/activation memory before the full sweep."""
     import contextlib
+    from tempfile import TemporaryDirectory
     import torch
     if batch_size<1: raise ValueError("batch_size must be positive")
     if device not in ("cuda","cpu"):raise ValueError("probe device must be cuda or cpu")
     use_cuda=device=="cuda"
     if use_cuda and not torch.cuda.is_available():
         raise RuntimeError("CUDA unavailable: GPU memory cannot be verified on CPU")
+    if check_onnx:
+        torch.set_num_threads(4)
     x,y,_,_=_make_arrays(data,data['train_pool'][:batch_size],phone_aug=True,clahe=True)
     if len(x)!=batch_size:raise ValueError("Not enough training images for requested probe batch")
     report={'status':'RUNNING','device':device,'batch_size':batch_size,'optimizer':'AdamW','optimizer_steps':2,
@@ -515,7 +523,10 @@ def training_memory_probe(data, *, batch_size=8, device="cuda", candidates=("hrn
             target.write_text(json.dumps(report,indent=2),encoding='utf-8')
     for kind in candidates:
         model=opt=scaler=xb=yb=loss=None
+        stage = "optimizer"
+        row = {}
         try:
+            print(f"[NB3 probe] {kind}: two optimizer steps on {device}, batch {batch_size}", flush=True)
             gc.collect()
             if use_cuda:
                 torch.cuda.empty_cache();torch.cuda.reset_peak_memory_stats(device)
@@ -533,29 +544,40 @@ def training_memory_probe(data, *, batch_size=8, device="cuda", candidates=("hrn
                 with ctx:loss=_compute_landmark_loss(model,xb,yb)
                 if not torch.isfinite(loss):raise RuntimeError(f'Nonfinite loss: {kind}')
                 if scaler:
-                    scaler.scale(loss).backward();scaler.unscale_(opt)
-                else:loss.backward()
-                finite_gradients=all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
-                if scaler:
+                    scaler.scale(loss).backward()
                     previous_scale=scaler.get_scale()
                     scaler.step(opt);scaler.update()
                     # AMP can skip overflowing warmup steps while adapting its scale.
                     if scaler.get_scale()<previous_scale:continue
                 else:
-                    if not finite_gradients:raise RuntimeError(f'Nonfinite gradients: {kind}')
+                    loss.backward()
+                    if any(not torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None):
+                        raise RuntimeError(f'Nonfinite gradients: {kind}')
                     opt.step()
                 completed+=1;losses.append(float(loss.detach()))
             if completed!=2:raise RuntimeError('AMP did not complete two finite optimizer steps within ten attempts')
             if not opt.state:raise RuntimeError('Optimizer state not allocated')
             if use_cuda:torch.cuda.synchronize(device)
-            report['candidates'][kind]={'status':'VERIFIED_GPU_TWO_STEP_PROBE' if use_cuda else 'VERIFIED_CPU_PROBE_ONLY',
+            row = {
                 'architecture':model.architecture,'losses':losses,'amp':use_cuda,'successful_optimizer_steps':completed,'attempts':attempts,
                 'peak_allocated_bytes':torch.cuda.max_memory_allocated(device) if use_cuda else None,
                 'peak_reserved_bytes':torch.cuda.max_memory_reserved(device) if use_cuda else None,
                 'total_device_bytes':torch.cuda.get_device_properties(device).total_memory if use_cuda else None,
                 'device_name':torch.cuda.get_device_name(device) if use_cuda else 'CPU'}
+            if check_onnx:
+                stage = "onnx_export"
+                print(f"[NB3 probe] {kind}: CPU ONNX export and parity", flush=True)
+                model.zero_grad(set_to_none=True)
+                opt=scaler=xb=yb=loss=None
+                with TemporaryDirectory(prefix="nb3_onnx_probe_") as probe_dir:
+                    row["export_probe"] = _export_onnx(
+                        model, Path(probe_dir) / f"{kind}.onnx", "cpu", sample_input=x[:1]
+                    )
+            row["status"] = "VERIFIED_GPU_TWO_STEP_PROBE" if use_cuda else "VERIFIED_CPU_PROBE_ONLY"
+            report['candidates'][kind] = row
         except Exception as exc:
-            report['status']='FAIL';report['candidates'][kind]={'status':'FAIL','error':f'{type(exc).__name__}: {exc}'}
+            report['status']='FAIL'
+            report['candidates'][kind] = {**row, 'status': 'FAIL', 'stage': stage, 'error': f'{type(exc).__name__}: {exc}'}
             persist();raise
         finally:
             del model,opt,scaler,xb,yb,loss
@@ -602,7 +624,12 @@ def main() -> None:
     if args.smoke_test:
         print(json.dumps(smoke_test(data),indent=2)); return
     if args.gpu_preflight:
-        print(json.dumps(training_memory_probe(data,batch_size=args.batch_size,output_path=args.output.with_name('gate_c_gpu_preflight.json')),indent=2));return
+        report = training_memory_probe(
+            data, batch_size=args.batch_size, check_onnx=True,
+            output_path=args.output.with_name('gate_c_gpu_preflight.json'),
+        )
+        print(json.dumps(report, indent=2))
+        return
     if args.preflight:
         output_dir = args.output.parent if args.output != parser.get_default("output") else REPO_ROOT / ".pytest_cache"
         report = preflight_models(data, output_dir / "tab2_preflight")
