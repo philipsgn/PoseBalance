@@ -87,3 +87,4 @@ class Ft1CheckpointOnnx:
 
     def score_rep(self, pixel_angles, integrated_angles, subtype="", *, valid=None):
         return score_ft1_rep(self.exercise, pixel_angles, integrated_angles, subtype, valid=valid)
+

@@ -1,66 +1,108 @@
 {
-  "status": "FAIL",
+  "status": "PASS",
   "model": "FT-1 fixed three-checkpoint policy + full-cohort Residual MLP seed 42",
   "ort_version": "1.32.0",
-  "cpu_threads": 4,
+  "cpu_threads_tested": [
+    1,
+    2,
+    4
+  ],
   "parity_max_abs_deg": 2.288818359375e-05,
   "parity_limit_deg": 0.0001,
   "frame_path": "Gate-B COCO-17 -> geometry ONNX -> causal residual ONNX -> ExerciseCoach FSM",
+  "warmup_frames_per_session": 60,
+  "frames_per_session": 300,
   "latency_repeats": [
     {
       "repeat": 1,
+      "cpu_threads": 1,
+      "warmup_frames": 60,
       "frames": 300,
       "calibrator_geometry_plus_residual": {
-        "median_ms": 0.21434999999999998,
-        "mean_ms": 0.2943753333333333,
-        "p95_ms": 0.5897250000000008,
-        "max_ms": 3.6578
+        "median_ms": 0.3006,
+        "mean_ms": 0.3737236666666666,
+        "p95_ms": 0.6817100000000007,
+        "max_ms": 5.167
       },
       "COCO17_to_FSM_stage": {
-        "median_ms": 0.2385,
-        "mean_ms": 0.36316166666666666,
-        "p95_ms": 0.7467650000000003,
-        "max_ms": 11.0573
+        "median_ms": 0.33609999999999995,
+        "mean_ms": 0.46923000000000004,
+        "p95_ms": 0.8407600000000001,
+        "max_ms": 16.4306
       }
     },
     {
       "repeat": 2,
+      "cpu_threads": 1,
+      "warmup_frames": 60,
       "frames": 300,
       "calibrator_geometry_plus_residual": {
-        "median_ms": 0.25470000000000004,
-        "mean_ms": 0.4550126666666666,
-        "p95_ms": 1.0918450000000004,
-        "max_ms": 5.7054
+        "median_ms": 0.20765,
+        "mean_ms": 0.2982103333333333,
+        "p95_ms": 0.537535,
+        "max_ms": 3.4679
       },
       "COCO17_to_FSM_stage": {
-        "median_ms": 0.29195000000000004,
-        "mean_ms": 0.5340429999999999,
-        "p95_ms": 1.3191700000000002,
-        "max_ms": 5.7941
+        "median_ms": 0.23115000000000002,
+        "mean_ms": 0.3323696666666667,
+        "p95_ms": 0.5978800000000002,
+        "max_ms": 3.6207
       }
     },
     {
       "repeat": 3,
+      "cpu_threads": 1,
+      "warmup_frames": 60,
       "frames": 300,
       "calibrator_geometry_plus_residual": {
-        "median_ms": 0.47665,
-        "mean_ms": 0.7900986666666666,
-        "p95_ms": 2.6925800000000004,
-        "max_ms": 10.4022
+        "median_ms": 0.207,
+        "mean_ms": 0.25903499999999996,
+        "p95_ms": 0.472425,
+        "max_ms": 0.7552
       },
       "COCO17_to_FSM_stage": {
-        "median_ms": 0.54145,
-        "mean_ms": 0.9142266666666667,
-        "p95_ms": 2.978650000000002,
-        "max_ms": 13.6062
+        "median_ms": 0.23045,
+        "mean_ms": 0.28986866666666666,
+        "p95_ms": 0.5485100000000004,
+        "max_ms": 0.8275
       }
     }
   ],
+  "thread_comparison": {
+    "1": {
+      "repeat_p95_ms": [
+        0.6817100000000007,
+        0.537535,
+        0.472425
+      ],
+      "all_repeats_pass_lt_2ms": true,
+      "max_repeat_p95_ms": 0.6817100000000007
+    },
+    "2": {
+      "repeat_p95_ms": [
+        0.5123700000000001,
+        0.9855550000000008,
+        0.5631650000000002
+      ],
+      "all_repeats_pass_lt_2ms": true,
+      "max_repeat_p95_ms": 0.9855550000000008
+    },
+    "4": {
+      "repeat_p95_ms": [
+        0.7375100000000006,
+        0.5415050000000001,
+        0.450575000000001
+      ],
+      "all_repeats_pass_lt_2ms": true,
+      "max_repeat_p95_ms": 0.7375100000000006
+    }
+  },
+  "selected_threads_meeting_all_three_runs": 1,
   "latency_gate": {
     "calibrator_geometry_plus_residual_p95_ms_lt": 2.0,
     "webcam_pass1_full_gate_measured_here": false
   },
-  "latency_all_repeats_pass": false,
+  "latency_all_repeats_pass": true,
   "safety_boundaries": {
     "24.999": {
       "safety_tier": "NORMAL",
@@ -101,5 +143,8 @@
   },
   "locked_coach_total_reps": 0,
   "outer_rescored": false,
-  "webcam_ui_included": false
+  "webcam_ui_included": false,
+  "cpu_threads": 1,
+  "selected_threads": 1,
+  "thread_comparison_evidence": "thread_comparison.json"
 }
