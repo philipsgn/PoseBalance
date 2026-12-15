@@ -1,0 +1,105 @@
+{
+  "status": "FAIL",
+  "model": "FT-1 fixed three-checkpoint policy + full-cohort Residual MLP seed 42",
+  "ort_version": "1.32.0",
+  "cpu_threads": 4,
+  "parity_max_abs_deg": 2.288818359375e-05,
+  "parity_limit_deg": 0.0001,
+  "frame_path": "Gate-B COCO-17 -> geometry ONNX -> causal residual ONNX -> ExerciseCoach FSM",
+  "latency_repeats": [
+    {
+      "repeat": 1,
+      "frames": 300,
+      "calibrator_geometry_plus_residual": {
+        "median_ms": 0.21434999999999998,
+        "mean_ms": 0.2943753333333333,
+        "p95_ms": 0.5897250000000008,
+        "max_ms": 3.6578
+      },
+      "COCO17_to_FSM_stage": {
+        "median_ms": 0.2385,
+        "mean_ms": 0.36316166666666666,
+        "p95_ms": 0.7467650000000003,
+        "max_ms": 11.0573
+      }
+    },
+    {
+      "repeat": 2,
+      "frames": 300,
+      "calibrator_geometry_plus_residual": {
+        "median_ms": 0.25470000000000004,
+        "mean_ms": 0.4550126666666666,
+        "p95_ms": 1.0918450000000004,
+        "max_ms": 5.7054
+      },
+      "COCO17_to_FSM_stage": {
+        "median_ms": 0.29195000000000004,
+        "mean_ms": 0.5340429999999999,
+        "p95_ms": 1.3191700000000002,
+        "max_ms": 5.7941
+      }
+    },
+    {
+      "repeat": 3,
+      "frames": 300,
+      "calibrator_geometry_plus_residual": {
+        "median_ms": 0.47665,
+        "mean_ms": 0.7900986666666666,
+        "p95_ms": 2.6925800000000004,
+        "max_ms": 10.4022
+      },
+      "COCO17_to_FSM_stage": {
+        "median_ms": 0.54145,
+        "mean_ms": 0.9142266666666667,
+        "p95_ms": 2.978650000000002,
+        "max_ms": 13.6062
+      }
+    }
+  ],
+  "latency_gate": {
+    "calibrator_geometry_plus_residual_p95_ms_lt": 2.0,
+    "webcam_pass1_full_gate_measured_here": false
+  },
+  "latency_all_repeats_pass": false,
+  "safety_boundaries": {
+    "24.999": {
+      "safety_tier": "NORMAL",
+      "exercise_locked": false,
+      "warning_banner": null,
+      "forward_blocked": false,
+      "notice": null,
+      "cobb_warning_threshold_deg": 25.0,
+      "cobb_lock_threshold_deg": 40.0
+    },
+    "25.0": {
+      "safety_tier": "WARNING_BANNER",
+      "exercise_locked": false,
+      "warning_banner": "Cobb estimate is 25\u201340 degrees. Pause for specialist advice before continuing.",
+      "forward_blocked": false,
+      "notice": null,
+      "cobb_warning_threshold_deg": 25.0,
+      "cobb_lock_threshold_deg": 40.0
+    },
+    "39.999": {
+      "safety_tier": "WARNING_BANNER",
+      "exercise_locked": false,
+      "warning_banner": "Cobb estimate is 25\u201340 degrees. Pause for specialist advice before continuing.",
+      "forward_blocked": false,
+      "notice": null,
+      "cobb_warning_threshold_deg": 25.0,
+      "cobb_lock_threshold_deg": 40.0
+    },
+    "40.0": {
+      "safety_tier": "LOCKED",
+      "exercise_locked": true,
+      "warning_banner": null,
+      "forward_blocked": false,
+      "notice": null,
+      "cobb_warning_threshold_deg": 25.0,
+      "cobb_lock_threshold_deg": 40.0
+    }
+  },
+  "locked_coach_total_reps": 0,
+  "outer_rescored": false,
+  "webcam_ui_included": false
+}

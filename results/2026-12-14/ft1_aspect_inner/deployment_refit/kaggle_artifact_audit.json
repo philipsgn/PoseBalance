@@ -1,0 +1,60 @@
+{
+  "kaggle_kernel": "phanphat/posebalance-ft1-deployment-refit",
+  "status": "COMPLETE",
+  "outer_rescored": false,
+  "zip_crc": "PASS",
+  "zip_members": 11,
+  "ledger_rows": 3,
+  "seeds": [
+    42,
+    123,
+    777
+  ],
+  "all_fit_ledgers_match_lock": true,
+  "checkpoint_sha256_expected": {
+    "42": "fd8c126ae3a8b3aacac0ffb28efde30a164e847458d166e938ccd7de4a902675",
+    "123": "f2eef8691d1e5c5a4cc9dafee618b648835d7d3cb4af682182f6366e4eac0a0f",
+    "777": "4d775619fc632ca1cf98e8ed03fdaa8409e923858295f19dddaf92439160590f"
+  },
+  "checkpoint_sha256_actual": {
+    "42": "fd8c126ae3a8b3aacac0ffb28efde30a164e847458d166e938ccd7de4a902675",
+    "123": "f2eef8691d1e5c5a4cc9dafee618b648835d7d3cb4af682182f6366e4eac0a0f",
+    "777": "4d775619fc632ca1cf98e8ed03fdaa8409e923858295f19dddaf92439160590f"
+  },
+  "all_checkpoint_hashes_match": true,
+  "export_report": {
+    "status": "PASS",
+    "candidate": "FT-1 three fixed checkpoints deployment refit",
+    "deployment_seed": 42,
+    "source_checkpoint_sha256": "fd8c126ae3a8b3aacac0ffb28efde30a164e847458d166e938ccd7de4a902675",
+    "onnx_sha256": "9671b72ca6ed09d764dd6d8236fff9a92bf24fd99135e71afd71dc7f48790306",
+    "input_shape": [
+      "B",
+      21,
+      24
+    ],
+    "output_shape": [
+      "B",
+      9
+    ],
+    "probe_samples": 257,
+    "opset": 17,
+    "provider": "CPUExecutionProvider",
+    "parity_max_abs_deg": 2.288818359375e-05,
+    "parity_limit_deg": 0.0001,
+    "outer_rescored": false
+  },
+  "files": {
+    "ft1_deployment_outputs.zip": 2822044,
+    "posebalance-ft1-deployment-refit.log": 9457,
+    "ft1_deployment_refit\\export\\export_report.json": 560,
+    "ft1_deployment_refit\\export\\parity_probe.npz": 371099,
+    "ft1_deployment_refit\\export\\tab3_ft1_residual.onnx": 655647,
+    "ft1_deployment_refit\\refit\\deployment_lock.json": 1026,
+    "ft1_deployment_refit\\refit\\outer_protocol_lock.json": 1889,
+    "ft1_deployment_refit\\refit\\refit_ledger.jsonl": 8702,
+    "ft1_deployment_refit\\refit\\seed123.pt": 658897,
+    "ft1_deployment_refit\\refit\\seed42.pt": 658820,
+    "ft1_deployment_refit\\refit\\seed777.pt": 658897
+  }
+}
