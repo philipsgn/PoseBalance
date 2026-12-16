@@ -56,16 +56,15 @@ def test_rehab24_loader_and_erroneous_mask():
     assert summary["clean_reps"] == 1057 and summary["oracle_2d_raw_vs_3d"]["mae_deg"] >= 0
 
 
-def test_conditional_torch_onnx_parity():
+def test_conditional_torch_onnx_parity(tmp_path):
     torch = pytest.importorskip("torch")
     pytest.importorskip("onnx")
     ort = pytest.importorskip("onnxruntime")
     from scripts.train_tab3_cloud import build_model
     from src.tab3_coach.calibrator import INPUT_DIM, WINDOW_SIZE
     x = torch.randn(1, WINDOW_SIZE, INPUT_DIM)
-    dest = Path(".pytest_cache/tab3_parity_tmp.onnx")
-    dest.parent.mkdir(parents=True, exist_ok=True)
     for kind in ("residual_mlp", "causal_tcn", "small_gru"):
+        dest = tmp_path / f"{kind}.onnx"
         m = build_model(kind).eval()
         torch.onnx.export(m, x, str(dest), opset_version=17, input_names=["input"], output_names=["residual_deg"])
         sess = ort.InferenceSession(str(dest), providers=["CPUExecutionProvider"])
@@ -73,7 +72,6 @@ def test_conditional_torch_onnx_parity():
         with torch.no_grad():
             expected = m(x).numpy()
         assert float(np.max(np.abs(expected - actual))) <= 1e-4
-    dest.unlink(missing_ok=True)
 
 
 def test_vectorized_causal_windows_match_stepwise():

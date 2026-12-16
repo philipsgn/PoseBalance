@@ -51,36 +51,77 @@ def _kp_by_name(pose_frame: dict[str, Any]) -> dict[str, dict[str, float]]:
     return {kp["name"]: kp for kp in pose_frame["keypoints"]}
 
 
+def summarize_posture_hold(samples, metric_names, *, report_only=()):
+    """Summarize quality-accepted frames using the existing metric units."""
+    output = {key: samples[-1][key] for key in ("schema", "input_mode", "disclaimer")}
+    spreads = {}
+    stable = True
+    for name in metric_names:
+        first = samples[0][name]
+        wrapped = isinstance(first, dict)
+        values = [item[name]["value"] if wrapped else item[name] for item in samples]
+        lower, median, upper = np.percentile(values, [25, 50, 75])
+        iqr = float(upper - lower)
+        ratio = name.endswith("_norm")
+        precision = 6 if ratio else 3
+        if name not in report_only:
+            stable = stable and iqr <= (.035 if ratio else 8.0)
+        spreads[name] = round(iqr, precision)
+        value = round(float(median), precision)
+        output[name] = {**first, "value": value} if wrapped else value
+    return {**output, "sample_frames": len(samples), "stability_ok": stable, "iqr": spreads}
+
+
+def standing_alignment_proxies(points, torso):
+    """Project knees and pelvis relative to the ankles, in torso-length units."""
+    knee_level = normalized_height_diff(points[4, 1], points[5, 1], torso)
+    ankle_center = points[6:8, 0].mean()
+    pelvis_offset = abs(float(points[2:4, 0].mean() - ankle_center)) / torso
+    return {
+        "knee_height_diff_norm": {"value": round(knee_level, 6), "unit": "normalized_ratio"},
+        "pelvis_to_ankles_offset_norm": {"value": round(pelvis_offset, 6), "unit": "normalized_ratio"},
+    }
+
+
+def best_profile_side(kps, joint_names):
+    """Choose a side using the weakest landmark required by the measurement."""
+    return max(("left", "right"), key=lambda side: min(
+        kps.get(f"{side}_{name}", {}).get("confidence", 0.0) for name in joint_names))
+
+
 def compute_static_posture_metrics(
     pose_frame: dict[str, Any],
     input_mode: str = "webcam_front",
+    *,
+    image_size: tuple[int, int] = (1, 1),
 ) -> dict[str, Any]:
-    """Evaluate Tab 1 geometric posture indicators matching StaticPostureOutput contract."""
+    """Measure normalized landmarks in image geometry, returning ratios and degrees."""
     kps = _kp_by_name(pose_frame)
     ls, rs = kps["left_shoulder"], kps["right_shoulder"]
     lh, rh = kps["left_hip"], kps["right_hip"]
+    width, height = image_size
+    if width <= 0 or height <= 0:
+        raise ValueError("image_size must contain positive dimensions")
 
-    mid_sh = ((ls["x_norm"] + rs["x_norm"]) * 0.5, (ls["y_norm"] + rs["y_norm"]) * 0.5)
-    mid_hp = ((lh["x_norm"] + rh["x_norm"]) * 0.5, (lh["y_norm"] + rh["y_norm"]) * 0.5)
+    def xy(keypoint):
+        return keypoint["x_norm"] * width, keypoint["y_norm"] * height
+
+    mid_sh = tuple((a + b) * 0.5 for a, b in zip(xy(ls), xy(rs)))
+    mid_hp = tuple((a + b) * 0.5 for a, b in zip(xy(lh), xy(rh)))
     torso_len = math.hypot(mid_sh[0] - mid_hp[0], mid_sh[1] - mid_hp[1])
 
-    shd_norm = normalized_height_diff(ls["y_norm"], rs["y_norm"], torso_len)
-    phd_norm = normalized_height_diff(lh["y_norm"], rh["y_norm"], torso_len)
+    shd_norm = normalized_height_diff(xy(ls)[1], xy(rs)[1], torso_len)
+    phd_norm = normalized_height_diff(xy(lh)[1], xy(rh)[1], torso_len)
     trunk_tilt_deg = compute_trunk_tilt_deg(mid_sh, mid_hp)
 
-    # Choose higher-confidence side for side profile metrics (CVA & 90-deg side forward bend)
-    use_left = (ls["confidence"] + lh["confidence"]) >= (rs["confidence"] + rh["confidence"])
-    ear = kps["left_ear"] if use_left else kps["right_ear"]
-    sh = ls if use_left else rs
-    hp = lh if use_left else rh
-    kn = kps["left_knee"] if use_left else kps["right_knee"]
-
-    cva_deg = compute_craniovertebral_angle_deg((ear["x_norm"], ear["y_norm"]), (sh["x_norm"], sh["y_norm"]))
-    bend_deg = compute_angle_deg(
-        (sh["x_norm"], sh["y_norm"]),
-        (hp["x_norm"], hp["y_norm"]),
-        (kn["x_norm"], kn["y_norm"]),
-    )
+    cva_side = best_profile_side(kps, ("ear", "shoulder"))
+    bend_side = best_profile_side(kps, ("shoulder", "hip", "knee"))
+    ear = kps.get(f"{cva_side}_ear")
+    shoulder = kps[f"{cva_side}_shoulder"]
+    knee = kps.get(f"{bend_side}_knee")
+    cva_deg = compute_craniovertebral_angle_deg(xy(ear), xy(shoulder)) if ear else 0.0
+    bend_deg = compute_angle_deg(xy(kps[f"{bend_side}_shoulder"]),
+                                 xy(kps[f"{bend_side}_hip"]), xy(knee)) if knee else 0.0
 
     return {
         "schema": "StaticPostureOutput",

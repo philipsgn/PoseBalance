@@ -165,7 +165,7 @@ def build_model(kind):
     return {"residual_mlp": ResidualMLP, "causal_tcn": CausalTCN, "small_gru": SmallGRU}[kind]()
 
 
-def train_one(kind, x, y, w, epochs, batch_size, seed):
+def train_one(kind, x, y, w, epochs, batch_size, seed, *, batch_transform=None, training_stats=None):
     import torch
     random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -177,25 +177,32 @@ def train_one(kind, x, y, w, epochs, batch_size, seed):
     keep = w > 0
     ids_clean = np.flatnonzero(keep)
     if not len(ids_clean): raise ValueError("No valid clean training frames")
+    steps = 0
     model.train()
     for _ in range(epochs):
         order = np.random.permutation(ids_clean)
         for start in range(0,len(order),batch_size):
             ids = order[start:start+batch_size]
-            xb = torch.from_numpy(x[ids]).to(device)
-            yb = torch.from_numpy(y[ids]).to(device)
+            batch_x, batch_y = x[ids], y[ids]
+            if batch_transform is not None:
+                batch_transform(ids, batch_x, batch_y)
+            xb = torch.from_numpy(batch_x).to(device)
+            yb = torch.from_numpy(batch_y).to(device)
             wb = torch.from_numpy(w[ids]).to(device)
             pred = model(xb)
             loss = (((pred - yb) ** 2).mean(dim=1) * wb).sum() / wb.sum().clamp_min(1.0)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
+            steps += 1
         sched.step()
     model.eval()
     del opt, sched, xb, yb, wb, pred, loss
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
+    if training_stats is not None:
+        training_stats.update(steps=steps, samples=len(ids_clean) * epochs)
     return model
 
 

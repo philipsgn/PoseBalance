@@ -32,6 +32,34 @@ class TestQualityGate(unittest.TestCase):
     def setUp(self):
         self.gate = QualityGate()
 
+    def test_full_scan_image_statistics_match_original_float64_path(self):
+        for image in (_texture(), _texture(32), _texture(240), cv2.GaussianBlur(_texture(), (25, 25), 0)):
+            reference_blur = float(cv2.Laplacian(image, cv2.CV_64F).var())
+            for threshold in (20.0, reference_blur):
+                with self.subTest(threshold=threshold, luma=float(image.mean())):
+                    result = QualityGate(blur_threshold=threshold).evaluate(image, _pose_frame(), full_scan=True)
+                    self.assertAlmostEqual(result.blur_laplacian_var, reference_blur, places=4)
+                    self.assertAlmostEqual(result.mean_luma, image.mean(), places=4)
+                    self.assertEqual("BLURRY_IMAGE" in result.rejection_reasons, reference_blur < threshold)
+
+    def test_full_scan_requires_centered_full_body_and_every_core_joint(self):
+        def reasons(change):
+            pose = _pose_frame()
+            for point in pose["keypoints"]:
+                change(point)
+            return self.gate.evaluate(_texture(), pose, side_profile=True,
+                                      full_scan=True).rejection_reasons
+
+        self.assertEqual(reasons(lambda point: None), [])
+        self.assertIn("BODY_OFF_CENTER", reasons(
+            lambda point: point.update(x_norm=point["x_norm"] - .20)))
+        self.assertIn("BODY_TOO_SMALL", reasons(
+            lambda point: point.update(y_norm=.30 + .25 * point["y_norm"])))
+        self.assertIn("PARTIAL_BODY_CLIPPED", reasons(
+            lambda point: point.update(y_norm=.02) if point["name"] == "nose" else None))
+        self.assertIn("INSUFFICIENT_JOINT_VISIBILITY", reasons(
+            lambda point: point.update(confidence=.49) if point["name"] == "right_ankle" else None))
+
     def test_blur_dark_overexposure_clipping_and_missing_person_rejected(self):
         flat = np.full((128, 128), 120, dtype=np.uint8)
         self.assertIn("BLURRY_IMAGE", self.gate(flat, _pose_frame()).rejection_reasons)

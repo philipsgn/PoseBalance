@@ -35,6 +35,9 @@ def test_cpu_score_locked_alphas_from_90_archives(tmp_path):
             raw = np.broadcast_to([160, 160, 122, 122, 175, 175, 160, 160, 10], (count, 9)).astype(np.float32)
             residual = np.zeros_like(raw)
             residual[:, 2:4] = -145
+            if exercise == 4:
+                raw[:, 4:6] = 140
+                residual[:, 8] = 30
             target = np.clip(raw + residual * 0.5, 0, 180)
             reps = [{"lo": i, "hi": i+1, "exercise_id": exercise, "subtype": "",
                      "correctness": i % 2, "mocap_erroneous": int(i == 0 and index < 15)}
@@ -66,6 +69,14 @@ def test_cpu_score_locked_alphas_from_90_archives(tmp_path):
             counts = results["overall"]["confusion_by_seed"]["42"]["cal"]
             assert sum(counts["all"]) == (2144 if label in ("loso", "cross_view") else 1072)
             assert sum(counts["clean"]) == (2114 if label in ("loso", "cross_view") else 1057)
+    candidate = study.score_raw_trunk(tmp_path, split, manifest)
+    assert list(candidate["scores"]) == ["raw_trunk_for_rep_fsm"]
+    assert candidate["residual_scales_by_angle_index"] == [0.5] * 8 + [0.0]
+    for label, results in candidate["scores"]["raw_trunk_for_rep_fsm"].items():
+        leg = results["exercises"]["4"]
+        assert leg["cal"]["mae_deg"]["mean"] == pytest.approx(15 / 9)
+        assert leg["cal"]["macro_f1_clean"]["mean"] == pytest.approx(leg["raw"]["macro_f1_clean"]["mean"])
+        assert leg["cal"]["macro_f1_clean"]["mean"] > report["scores"]["0.50"][label]["exercises"]["4"]["cal"]["macro_f1_clean"]["mean"]
     first = next(study.fold_jobs(split))[0]
     (tmp_path / f"{first}.pt").write_bytes(b"different checkpoint")
     with pytest.raises(ValueError, match="Checkpoint mismatch"):

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+PYTHON_BIN=".venv/Scripts/python.exe"
+if [ ! -f "$PYTHON_BIN" ] && [ -f ".venv/bin/python" ]; then
+  PYTHON_BIN=".venv/bin/python"
+fi
+
+if [ ! -f "$PYTHON_BIN" ]; then
+  echo "[PoseBalance] Khong tim thay .venv. Hay tao venv hoac kiem tra lai duong dan."
+  exit 1
+fi
+
+echo "=================================================="
+echo "  PoseBalance Local Web Portal & AI Workspace"
+echo "  Mo trinh duyet tai: http://127.0.0.1:8000"
+echo "  Nhan Ctrl+C de dung server"
+echo "=================================================="
+
+exec "$PYTHON_BIN" -m uvicorn web.app:app --host 127.0.0.1 --port 8000 --reload

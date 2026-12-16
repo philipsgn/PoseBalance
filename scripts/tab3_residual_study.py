@@ -23,6 +23,8 @@ from src.tab3_coach.angles_2d import EXERCISE_META
 
 CAMERAS = ("c17", "c18")
 ALPHAS = (0.0, 0.5, 1.0)
+RAW_TRUNK_CANDIDATE = "raw_trunk_for_rep_fsm"
+RAW_TRUNK_SCALES = (0.5,) * 8 + (0.0,)
 EXPERIMENT = {
     "schema": 1, "source": "gate_b", "model": "residual_mlp", "epochs": 12,
     "batch_size": 512, "seeds": list(SEEDS), "candidate_alpha": 0.5, "reference_alphas": [0.0, 1.0],
@@ -159,26 +161,40 @@ def _summary(rows):
 
 
 def score_study(out, split, manifest):
+    return _score_variants(out, split, manifest, {f"{alpha:.2f}": alpha for alpha in ALPHAS})
+
+
+def score_raw_trunk(out, split, manifest):
+    report = _score_variants(out, split, manifest, {
+        RAW_TRUNK_CANDIDATE: np.asarray(RAW_TRUNK_SCALES, dtype=np.float32),
+    })
+    report["residual_scales_by_angle_index"] = list(RAW_TRUNK_SCALES)
+    report["evaluation_scope"] = "single fixed post-result CPU replay on the reused benchmark"
+    return report
+
+
+def _score_variants(out, split, manifest, scales_by_variant):
     if json.loads((out / "manifest.json").read_text(encoding="utf-8")) != manifest:
         raise ValueError("Study configuration or frozen split hash mismatch")
     recordings = {r["video_id"]: r for r in split["recordings"]}
     jobs = list(fold_jobs(split))
-    if len(jobs) != 90 or {p.stem for p in out.glob("*.npz")} != {job[0] for job in jobs}:
+    expected = {job[0] for job in jobs}
+    if len(jobs) != 90 or any({p.stem for p in out.glob(ext)} != expected for ext in ("*.npz", "*.pt")):
         raise ValueError("Expected 90 complete held-out fold archives")
     groups = defaultdict(list)
     for name, seed, index, protocol, _, dst, fold in jobs:
         items = _read(out / f"{name}.npz", out / f"{name}.pt", fold, dst, recordings)
-        for alpha in ALPHAS:
+        for variant, scale in scales_by_variant.items():
             def record(rep):
-                groups[alpha, protocol].append({**rep, "seed": seed, "fold": index})
+                groups[variant, protocol].append({**rep, "seed": seed, "fold": index})
 
-            _score_bundle_slices(((rec, np.clip(rec["raw"] + alpha * residual, 0, 180))
+            _score_bundle_slices(((rec, np.clip(rec["raw"] + scale * residual, 0, 180))
                                   for rec, residual in items), rep_evidence=record)
     report = {**manifest, "status": "MEASURED_STUDY_NOT_GATE_ACCEPTANCE",
               "bootstrap": {"cluster": "person_id", "replicates": 1000, "seed": 2026}, "scores": {}}
-    for alpha in ALPHAS:
-        loso = groups[alpha, "loso"]
-        cross_view = groups[alpha, "c17_to_c18"] + groups[alpha, "c18_to_c17"]
+    for variant in scales_by_variant:
+        loso = groups[variant, "loso"]
+        cross_view = groups[variant, "c17_to_c18"] + groups[variant, "c18_to_c17"]
         scores = {}
         for seed in SEEDS:
             both = [[_rep_identity(r) for r in entries if r["seed"] == seed] for entries in (loso, cross_view)]
@@ -187,35 +203,46 @@ def score_study(out, split, manifest):
                            or sum(row[1] == camera for row in both[0]) != 1072 for camera in CAMERAS)):
                 raise ValueError("LOSO/Cross-View rep coverage or 15-rep mask mismatch")
         for label, rows in (("loso", loso), ("cross_view", cross_view),
-                            ("c17_to_c18", groups[alpha, "c17_to_c18"]), ("c18_to_c17", groups[alpha, "c18_to_c17"])):
+                            ("c17_to_c18", groups[variant, "c17_to_c18"]),
+                            ("c18_to_c17", groups[variant, "c18_to_c17"])):
             scores[label] = {"overall": _summary(rows), "exercises": {
                 str(exercise): {"name": meta["name"], **_summary([r for r in rows if int(r["exercise_id"]) == exercise])}
                 for exercise, meta in EXERCISE_META.items()
             }}
-        report["scores"][f"{alpha:.2f}"] = scores
+        report["scores"][variant] = scores
     return report
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("train", "score"))
+    parser.add_argument("mode", choices=("train", "score", "score-raw-trunk"))
     parser.add_argument("--study-dir", type=Path, required=True)
     parser.add_argument("--data-root", type=Path, default=DATA)
     parser.add_argument("--cache-dir", type=Path)
     args = parser.parse_args(argv)
-    split = json.loads(SPLITS.read_text(encoding="utf-8"))
-    manifest = {**EXPERIMENT, "split_sha256": _digest(SPLITS)}
+    split_bytes = SPLITS.read_bytes()
+    if args.mode == "score-raw-trunk":
+        # Match the tracked Git blob used by Kaggle on an autocrlf checkout.
+        split_bytes = split_bytes.replace(b"\r\n", b"\n")
+    split = json.loads(split_bytes)
+    manifest = {**EXPERIMENT, "split_sha256": sha256(split_bytes).hexdigest()}
     if args.mode == "train":
         if args.cache_dir is None:
             parser.error("train requires --cache-dir")
         train_study(args.study_dir, split, manifest, args.data_root, args.cache_dir)
-    else:
+    elif args.mode == "score":
         report = score_study(args.study_dir, split, manifest)
         path = args.study_dir / "cpu_report.json"
         with path.with_suffix(".tmp").open("w", encoding="utf-8") as stream:
             json.dump(report, stream, indent=2, allow_nan=False)
         path.with_suffix(".tmp").replace(path)
         print(f"Scored 90 held-out folds on CPU: {path}", flush=True)
+    else:
+        path = args.study_dir / "cpu_report_raw_trunk.json"
+        with path.open("x", encoding="utf-8") as stream:
+            report = score_raw_trunk(args.study_dir, split, manifest)
+            json.dump(report, stream, indent=2, allow_nan=False)
+        print(f"Scored the fixed raw-trunk candidate over 90 folds on CPU: {path}", flush=True)
 
 
 if __name__ == "__main__":

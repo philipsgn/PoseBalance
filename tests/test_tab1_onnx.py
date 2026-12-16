@@ -15,6 +15,20 @@ def test_scale_translation_invariance():
     b=a.copy(); b[:,:,:2]=b[:,:,:2]*800+np.array([73,-21]); sb,pb=preprocess_gait_sequence(b)
     np.testing.assert_allclose(s,sb,atol=1e-5); assert p==pytest.approx(pb,abs=1e-5)
 
+@pytest.mark.parametrize("size",[(640,360),(360,640)])
+def test_video_pose_and_pixel_pose_have_same_geometry(size):
+    pixels=sample()
+    pixels[...,:2]*=300
+    pixels[:,5:7,0]+=25
+    normalized=pixels.copy()
+    normalized[...,:2]/=size
+    expected,pixel_pav=preprocess_gait_sequence(pixels)
+    observed,video_pav=preprocess_gait_sequence(normalized,image_size=size)
+    np.testing.assert_allclose(observed,expected,atol=1e-6)
+    assert video_pav==pytest.approx(pixel_pav,abs=1e-5)
+    _,unscaled_pav=preprocess_gait_sequence(normalized)
+    assert abs(unscaled_pav["trunk_tilt_deg"]-pixel_pav["trunk_tilt_deg"])>5
+
 def test_ablation_perturbs_and_drops():
     a=sample(); b=apply_ablation1_perturbation(a,noise_std=.1,joint_dropout=.3,frame_dropout=.3,domain_shift_scale=.05,seed=2)
     assert b.shape==a.shape and not np.array_equal(a,b) and np.any(np.all(b==0,axis=(1,2)))
@@ -56,6 +70,47 @@ def test_inference_contract_and_units():
     assert result["schema"]=="GaitScreeningOutput" and result["sequence_frames"]==120
     assert result["predicted_class"]=="Neutral" and set(result["probabilities"])=={"Negative","Neutral","Positive"}
     assert "cm" not in str(result).lower() and "mm" not in str(result).lower()
+
+
+def test_uncertain_gait_logits_do_not_emit_class():
+    class UniformSession(Session):
+        def run(self,*args): return [np.zeros((1,3),np.float32)]
+
+    model=GaitClassifierOnnx(inference_session_cls=UniformSession)
+    skeleton,pav=preprocess_gait_sequence(sample())
+    result=model.predict(skeleton,pav)
+    assert result["predicted_class"] is None
+    assert result["selective_prediction"]["accepted"] is False
+
+
+@pytest.mark.parametrize("logits, expected", [([100, 0, -100], 1.0), ([np.nan, 0, 0], None)])
+def test_gait_softmax_can_saturate_and_invalid_logits_abstain(logits, expected):
+    class FixedSession(Session):
+        def run(self, *args):
+            return [np.asarray([logits], dtype=np.float32)]
+
+    result = GaitClassifierOnnx(inference_session_cls=FixedSession).predict(
+        np.zeros((3, 120, 17), dtype=np.float32))
+    assert result["selective_prediction"]["confidence"] == expected
+    if expected is None:
+        assert result["selective_prediction"]["reason"] == "NONFINITE_MODEL_OUTPUT"
+        assert result["predicted_class"] is None
+
+
+def test_gait_clip_retakes_invalid_capture_without_calling_onnx():
+    class NoInference(Session):
+        def run(self, *args):
+            pytest.fail("Invalid capture entered ONNX")
+
+    model = GaitClassifierOnnx(inference_session_cls=NoInference)
+    cases = [([None, None], "NO_POSE"),
+             ([{"timestamp_ms": 30}, {"timestamp_ms": 20}], "INVALID_TIMESTAMPS"),
+             ([{"timestamp_ms": "invalid"}], "INVALID_TIMESTAMPS"),
+             ([{"timestamp_ms": 30, "keypoints": []}], "MISSING_TORSO_ANCHORS")]
+    for frames, reason in cases:
+        result = model.predict_clip(frames, image_size=(640, 360))
+        assert result["predicted_class"] is None and result["probabilities"] is None
+        assert result["selective_prediction"]["reason"] == reason
 
 
 def test_conditional_torch_onnx_parity():

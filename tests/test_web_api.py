@@ -1,0 +1,397 @@
+"""End-to-end API, WebSocket, PII, Safety, and Baseline v1 tests for PoseBalance Web App."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import cv2
+import numpy as np
+from fastapi.testclient import TestClient
+
+from src.core_vision.mediapipe_coco17 import COCO17_NAMES
+from src.tab2_xray import XRayLandmarkOnnx
+from src.tab3_coach import AngleCalibratorOnnx
+from web.app import create_app
+from web.model_registry import ModelRegistry, REPO_ROOT
+
+
+def _make_pose_frame(frame_index: int = 0, timestamp_ms: float = 0.0) -> dict[str, Any]:
+    coords = {
+        "nose": (0.50, 0.14, 0.98),
+        "left_eye": (0.48, 0.12, 0.98),
+        "right_eye": (0.52, 0.12, 0.98),
+        "left_ear": (0.46, 0.13, 0.95),
+        "right_ear": (0.54, 0.13, 0.95),
+        "left_shoulder": (0.40, 0.28, 0.98),
+        "right_shoulder": (0.60, 0.28, 0.98),
+        "left_elbow": (0.34, 0.36, 0.96),
+        "right_elbow": (0.66, 0.36, 0.96),
+        "left_wrist": (0.30, 0.44, 0.95),
+        "right_wrist": (0.70, 0.44, 0.95),
+        "left_hip": (0.44, 0.54, 0.98),
+        "right_hip": (0.56, 0.54, 0.98),
+        "left_knee": (0.44, 0.72, 0.96),
+        "right_knee": (0.56, 0.72, 0.96),
+        "left_ankle": (0.44, 0.89, 0.95),
+        "right_ankle": (0.56, 0.89, 0.95),
+    }
+    keypoints = [
+        {
+            "id": idx,
+            "name": name,
+            "x_norm": coords[name][0],
+            "y_norm": coords[name][1],
+            "confidence": coords[name][2],
+        }
+        for idx, name in enumerate(COCO17_NAMES)
+    ]
+    return {
+        "schema": "PoseFrameCOCO17",
+        "extractor_backend": "mock_pose",
+        "frame_index": frame_index,
+        "timestamp_ms": timestamp_ms,
+        "latency_ms": 2.5,
+        "keypoints": keypoints,
+        "filter_mode": "raw",
+    }
+
+
+class _FakePoseExtractor:
+    def process_frame(
+        self,
+        image: np.ndarray,
+        frame_index: int = 0,
+        timestamp_ms: float | None = None,
+    ) -> dict[str, Any]:
+        return _make_pose_frame(
+            frame_index=frame_index,
+            timestamp_ms=float(timestamp_ms or 0.0),
+        )
+
+    def close(self) -> None:
+        return None
+
+
+def _make_webcam_jpeg_bytes() -> bytes:
+    yy, xx = np.indices((480, 640))
+    pattern = np.where(((yy // 8 + xx // 8) % 2) == 0, 175, 85).astype(np.uint8)
+    bgr = cv2.cvtColor(pattern, cv2.COLOR_GRAY2BGR)
+    ok, buf = cv2.imencode(".jpg", bgr)
+    assert ok
+    return buf.tobytes()
+
+
+def _make_xray_png_with_pii_bytes() -> bytes:
+    img = np.full((512, 256), 60, dtype=np.uint8)
+    yy, xx = np.indices((428, 220))
+    img[42:470, 18:238] = ((yy * 5 + xx * 3) % 180 + 30).astype(np.uint8)
+    cv2.putText(img, "PATIENT 123", (14, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.7, 255, 2)
+    ok, buf = cv2.imencode(".png", img)
+    assert ok
+    return buf.tobytes()
+
+
+def _curved_68_landmarks_norm() -> tuple[np.ndarray, np.ndarray]:
+    xy = np.zeros((68, 2), dtype=np.float32)
+    for i in range(17):
+        y = 0.05 + i * 0.053
+        dx = float(0.06 * np.sin(np.pi * i / 16.0))
+        slope = float(0.025 * np.cos(np.pi * i / 16.0))
+        cx = 0.50 + dx
+        xy[i * 4 : (i + 1) * 4] = [
+            [cx - 0.06, y - slope],
+            [cx + 0.06, y + slope],
+            [cx - 0.06, y + 0.015 - slope],
+            [cx + 0.06, y + 0.015 + slope],
+        ]
+    conf = np.full((68,), 0.95, dtype=np.float32)
+    return xy, conf
+
+
+def _build_test_registry(tmp_path: Path) -> ModelRegistry:
+    xy, conf = _curved_68_landmarks_norm()
+    return ModelRegistry(
+        db_path=tmp_path / "test_posebalance.db",
+        xray_model=XRayLandmarkOnnx(infer_callable=lambda _img: (xy, conf)),
+        calibrator_model=AngleCalibratorOnnx(
+            infer_callable=lambda seq: np.full((seq.shape[0], 9), 5.0, dtype=np.float32)
+        ),
+        static_pose_extractor=_FakePoseExtractor(),
+        video_pose_factory=_FakePoseExtractor,
+    )
+
+
+def test_static_ui_health_and_assets(tmp_path: Path) -> None:
+    app = create_app(_build_test_registry(tmp_path))
+    with TestClient(app) as client:
+        root_resp = client.get("/")
+        assert root_resp.status_code == 200
+        assert "PoseBalance" in root_resp.text
+        assert "Hỗ trợ sàng lọc, bác sĩ xác nhận kết quả cuối cùng." in root_resp.text
+        assert 'id="portalView"' in root_resp.text
+        assert 'id="workspaceView"' in root_resp.text
+
+        health_resp = client.get("/api/health")
+        assert health_resp.status_code == 200
+        health = health_resp.json()
+        assert health["status"] == "ok"
+        assert health["baseline_version"] == "v1"
+        assert len(health["exercises"]) == 6
+        assert health["models"]["tab3_calibrator"]["gate_status"] == "BASELINE_FROZEN_CROSS_VIEW_OPEN"
+
+        chart_resp = client.get("/vendor/chart.umd.min.js")
+        assert chart_resp.status_code == 200
+        assert len(chart_resp.content) > 50_000
+
+        loop_resp = client.get("/assets/anatomy_loops/arm_v_w.webm")
+        assert loop_resp.status_code == 200
+        assert loop_resp.content[:4] == b"\x1a\x45\xdf\xa3"
+
+        logo_resp = client.get("/assets/posebalance-mark.svg")
+        assert logo_resp.status_code == 200
+        assert "<svg" in logo_resp.text
+
+        logo_png_resp = client.get("/assets/posebalance-logo.png")
+        assert logo_png_resp.status_code == 200
+        assert logo_png_resp.content[:4] == b"\x89PNG"
+
+        hero_webp_resp = client.get("/assets/visual_hero.webp")
+        assert hero_webp_resp.status_code == 200
+        assert hero_webp_resp.content[:4] == b"RIFF" and hero_webp_resp.content[8:12] == b"WEBP"
+
+
+def test_auth_profile_and_pdf_report_lifecycle(tmp_path: Path) -> None:
+    reg = _build_test_registry(tmp_path)
+    app = create_app(reg)
+    generated_pdf: Path | None = None
+    try:
+        with TestClient(app) as client:
+            guest_resp = client.post("/api/auth/guest")
+            assert guest_resp.status_code == 200
+            guest = guest_resp.json()
+            assert guest["is_guest"] is True
+            assert guest["email"] is None
+            guest_pid = guest["profile_id"]
+
+            reg_resp = client.post(
+                "/api/auth/register",
+                json={
+                    "email": "user@posebalance.vn",
+                    "password": "SafePassword123",
+                    "guest_profile_id": guest_pid,
+                },
+            )
+            assert reg_resp.status_code == 200
+            registered = reg_resp.json()
+            assert registered["is_guest"] is False
+            assert registered["profile_id"] == guest_pid
+
+            login_resp = client.post(
+                "/api/auth/login",
+                json={"email": "user@posebalance.vn", "password": "SafePassword123"},
+            )
+            assert login_resp.status_code == 200
+            logged = login_resp.json()
+            assert logged["profile_id"] == guest_pid
+            token = logged["session_token"]
+
+            prof_resp = client.get("/api/profile", headers={"X-Session-Token": token})
+            assert prof_resp.status_code == 200
+            bundle = prof_resp.json()
+            assert bundle["profile"]["schema"] == "SpineProfilePayload"
+            assert bundle["profile"]["profile_id"] == guest_pid
+
+            pdf_resp = client.get(
+                "/api/profile/report.pdf",
+                params={"profile_id": guest_pid},
+                headers={"X-Session-Token": token},
+            )
+            assert pdf_resp.status_code == 200
+            assert pdf_resp.headers["content-type"].startswith("application/pdf")
+            assert pdf_resp.content.startswith(b"%PDF-")
+            generated_pdf = REPO_ROOT / "exports" / "reports" / f"spine_profile_{guest_pid}.pdf"
+    finally:
+        if generated_pdf is not None and generated_pdf.exists():
+            generated_pdf.unlink(missing_ok=True)
+
+
+def test_tab1_photo_tab2_xray_and_pii_storage_isolation(tmp_path: Path) -> None:
+    reg = _build_test_registry(tmp_path)
+    app = create_app(reg)
+    with TestClient(app) as client:
+        guest = client.post("/api/auth/guest").json()
+        pid = guest["profile_id"]
+
+        photo_resp = client.post(
+            "/api/tab1/photo",
+            data={"view_mode": "static_photo_rear", "profile_id": pid},
+            files={"file": ("standing.jpg", _make_webcam_jpeg_bytes(), "image/jpeg")},
+        )
+        assert photo_resp.status_code == 200
+        photo = photo_resp.json()
+        assert photo["accepted"] is True
+        assert photo["quality_gate"]["accepted"] is True
+        assert photo["posture_output"]["schema"] == "StaticPostureOutput"
+        assert photo["posture_output"]["input_mode"] == "static_photo_rear"
+        assert photo["posture_output"]["shd_norm"]["unit"] == "normalized_ratio"
+        assert photo["posture_output"]["trunk_tilt"]["unit"] == "degrees"
+
+        xray_resp = client.post(
+            "/api/tab2/xray",
+            data={
+                "apply_clahe": "true",
+                "apply_pii_redaction": "true",
+                "manual_boxes": "[]",
+                "profile_id": pid,
+            },
+            files={"file": ("spine_ap.png", _make_xray_png_with_pii_bytes(), "image/png")},
+        )
+        assert xray_resp.status_code == 200
+        xray = xray_resp.json()
+        assert xray["schema"] == "XRayCobbOutput"
+        assert xray["pii_redaction_applied"] is True
+        assert xray["redacted_regions_count"] >= 1
+        assert np.isfinite(xray["cobb_angles_deg"]["cobb_max"])
+        assert len(xray["landmarks_norm"]) == 68
+        assert str(xray["redacted_preview_data_url"]).startswith("data:image/png;base64,")
+
+        bundle = reg.store.get_profile_bundle(pid)
+        xray_runs = [r for r in bundle["screening_runs"] if r["tab"] == "tab2_xray"]
+        assert len(xray_runs) == 1
+        stored_payload = xray_runs[0]["payload"]
+        assert "redacted_preview_data_url" not in stored_payload
+        assert "landmarks_norm" not in stored_payload
+        assert stored_payload["pii_redaction_applied"] is True
+
+
+def test_tab3_set_summary_and_safety_qa(tmp_path: Path) -> None:
+    app = create_app(_build_test_registry(tmp_path))
+    with TestClient(app) as client:
+        guest = client.post("/api/auth/guest").json()
+        pid = guest["profile_id"]
+
+        set_resp = client.post(
+            "/api/tab3/set-summary",
+            json={
+                "profile_id": pid,
+                "cobb_max_deg": 28.0,
+                "set_summary": {
+                    "schema": "SetSummaryPayload",
+                    "exercise": "Arm V-W",
+                    "total_reps": 8,
+                    "max_left_deg": 142.0,
+                    "max_right_deg": 135.0,
+                    "asymmetry_pct": 4.9,
+                    "avg_sec_per_rep": 3.2,
+                    "common_mistakes": [],
+                    "waveform": [],
+                },
+            },
+        )
+        assert set_resp.status_code == 200
+        saved = set_resp.json()
+        assert saved["saved"]["exercise"] == "Arm V-W"
+        assert saved["advisor"]["schema"] == "AdvisorPayload"
+
+        qa_resp = client.post(
+            "/api/advisor/qa",
+            json={"question": "Có nên tập Yoga vặn xoắn sâu không?", "cobb_max_deg": 28.0},
+        )
+        assert qa_resp.status_code == 200
+        qa = qa_resp.json()
+        assert qa["query_safety"]["blocked"] is True
+        assert "Chấn thương Chỉnh hình" in qa["advisor"]["advisor_summary_vi"]
+
+        sum_resp = client.post(
+            "/api/advisor/summarize",
+            json={"source_tab": "tab1_gait", "payload": {"shd_norm": 0.08, "phd_norm": 0.03}},
+        )
+        assert sum_resp.status_code == 200
+        assert sum_resp.json()["schema"] == "AdvisorPayload"
+
+
+def test_websocket_tab3_coach_and_tab1_posture(tmp_path: Path) -> None:
+    app = create_app(_build_test_registry(tmp_path))
+    jpeg_bytes = _make_webcam_jpeg_bytes()
+
+    with TestClient(app) as client:
+        with client.websocket_connect("/ws/tab3/coach") as ws:
+            ws.send_json(
+                {
+                    "type": "config",
+                    "exercise_id": 2,
+                    "target_reps": 8,
+                    "cobb_deg": 42.0,
+                    "use_calibrator": True,
+                }
+            )
+            ack_locked = ws.receive_json()
+            assert ack_locked["type"] == "config_ack"
+            assert ack_locked["safety"]["exercise_locked"] is True
+            assert ack_locked["baseline_badge"] == "Baseline v1 · Cross-View đang tối ưu"
+
+            ws.send_json(
+                {
+                    "type": "config",
+                    "exercise_id": 2,
+                    "target_reps": 8,
+                    "cobb_deg": None,
+                    "use_calibrator": False,
+                }
+            )
+            ack_open = ws.receive_json()
+            assert ack_open["type"] == "config_ack"
+            assert ack_open["safety"]["exercise_locked"] is False
+            assert ack_open["use_calibrator"] is False
+
+            ws.send_bytes(jpeg_bytes)
+            frame = ws.receive_json()
+            assert frame["type"] == "tab3_frame"
+            assert frame["use_calibrator"] is False
+            assert frame["quality_gate"]["accepted"] is True
+            assert "left_elbow_deg" in frame["angles_deg"]
+            assert isinstance(frame["checkpoints"], list) and len(frame["checkpoints"]) >= 1
+
+            ws.send_json({"type": "finish_set"})
+            summary_msg = ws.receive_json()
+            assert summary_msg["type"] == "set_summary"
+            assert summary_msg["set_summary"]["schema"] == "SetSummaryPayload"
+            assert summary_msg["baseline_badge"] == "Baseline v1 · Cross-View đang tối ưu"
+
+        with client.websocket_connect("/ws/tab1/posture") as ws1:
+            ws1.send_json({"type": "config", "step": 2})
+            ack1 = ws1.receive_json()
+            assert ack1["type"] == "config_ack"
+            assert ack1["step"] == 1
+            assert ack1["fsm_state"] == "IDLE"
+            ws1.send_json({"type": "score_gait"})
+            assert ws1.receive_json()["gait_result"] is None
+
+            ws1.send_bytes(jpeg_bytes)
+            frame1 = ws1.receive_json()
+            assert frame1["type"] == "tab1_frame"
+            assert frame1["step"] == 1
+            assert frame1["pose_frame"]["schema"] == "PoseFrameCOCO17"
+            assert frame1["fsm"]["state"] == "STEP1_FRONTAL_HOLD"
+            assert frame1["quality_gate"] == frame1["fsm"]["gate"]
+            assert frame1["gait_buffer_frames"] == 0
+
+
+def test_portal_content_and_news_offline_fallback(tmp_path: Path) -> None:
+    app = create_app(_build_test_registry(tmp_path))
+    with TestClient(app) as client:
+        portal_resp = client.get("/api/content/portal")
+        assert portal_resp.status_code == 200
+        portal = portal_resp.json()
+        assert portal["schema"] == "PortalContentPayload"
+        assert len(portal["articles"]) >= 5
+        assert len(portal["research"]) == 6
+        assert all("doi.org" in item["doi"] for item in portal["research"])
+        assert len(portal["faqs"]) >= 4
+
+        news_resp = client.get("/api/content/news", params={"offline": "true"})
+        assert news_resp.status_code == 200
+        news = news_resp.json()
+        assert news["schema"] == "ScoliosisNewsPayload"
+        assert news["source_type"] == "curated_offline_fallback"
+        assert len(news["items"]) >= 3

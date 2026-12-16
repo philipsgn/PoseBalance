@@ -1,0 +1,2868 @@
+const IS_STATIC_PAGES = typeof window !== "undefined" && Boolean(window.POSEBALANCE_STATIC_PAGES);
+const STATIC_BACKEND_NOTE_VI =
+  "philipsgn.github.io/PoseBalance đang chạy Cổng Kiến thức & Khảo sát Sàng lọc ở chế độ tĩnh. Sàng lọc AI thời gian thực (MediaPipe, ST-GCN-lite, HRNet-W18, Residual MLP) cần chạy cục bộ qua start_local.bat hoặc lệnh: uvicorn web.app:app --port 8765.";
+
+const COCO_EDGES = [
+  [5, 6], [5, 7], [7, 9], [6, 8], [8, 10],
+  [5, 11], [6, 12], [11, 12], [11, 13], [13, 15], [12, 14], [14, 16]
+];
+
+const TAB1_LOOPS = {
+  1: { path: "/assets/anatomy_loops/tab1_step1_frontal.webm", deg: "Chính diện · 0°", hint: "Quét 5–10s · cách 1.8–2.5m" },
+  2: { path: null, deg: "Quay lưng · 180°", hint: "Quay lưng hẳn về camera và đứng thẳng, thả lỏng vai." },
+  3: { path: "/assets/anatomy_loops/tab1_step2_sagittal.webm", deg: "Quay ngang", hint: "Đứng thẳng, xoay cả vai và hông sang ngang." },
+  4: { path: "/assets/anatomy_loops/tab1_step3_bend90.webm", deg: "Cúi vừa phải · Nhìn nghiêng 90°", hint: "Giữ gối thẳng, cúi thân gần ngang bàn. Dừng nếu khó chịu." },
+  5: { path: "/assets/anatomy_loops/tab1_step4_gait.webm", deg: "Đi bộ tự nhiên", hint: "Đi thẳng trong vùng camera đủ rộng." }
+};
+
+const TAB3_EXERCISES = {
+  1: { name: "Arm Abduction", path: "/assets/anatomy_loops/arm_abduction.webm", deg: "0° Chính diện" },
+  2: { name: "Arm V-W", path: "/assets/anatomy_loops/arm_v_w.webm", deg: "0° Chính diện" },
+  3: { name: "Elevated Push-ups", path: "/assets/anatomy_loops/elevated_push_ups.webm", deg: "90° Nghiêng bên" },
+  4: { name: "Leg Abduction", path: "/assets/anatomy_loops/leg_abduction.webm", deg: "0° Chính diện" },
+  5: { name: "Leg Lunge", path: "/assets/anatomy_loops/leg_lunge.webm", deg: "0° Chính diện" },
+  6: { name: "Squats", path: "/assets/anatomy_loops/squats.webm", deg: "0° Chính diện" }
+};
+
+const FSM_LABELS = {
+  IDLE: "Sẵn sàng",
+  STEP1_FRONTAL_HOLD: "Bước 1 · Chính diện",
+  STEP2_REAR_HOLD: "Bước 2 · Đứng quay lưng",
+  STEP3_SIDE_90_HOLD: "Bước 3 · Nghiêng 90°",
+  STEP4_SIDE_BEND_90: "Bước 4 · Cúi gập 90°",
+  READY_FOR_STEP5: "Bước 5 · Dáng đi",
+  REP_ACTIVE: "Đang tập",
+  COOLDOWN: "Hoàn thành nhịp"
+};
+
+const SCOPE_LABELS = {
+  FULL_SPINE_OK: "Toàn trục đạt chuẩn",
+  CHEST_INCOMPLETE: "Thiếu vùng cột sống",
+  PARTIAL_REGIONAL_ONLY: "Phim tách vùng (tham khảo)",
+  QUALITY_REJECTED: "Ảnh chưa đạt chuẩn"
+};
+
+const RECON_LABELS = {
+  NOT_COMPARABLE: "Cần đủ 2 bước",
+  CONSISTENT: "Đồng thuận kỹ thuật",
+  AGREE: "Đồng thuận kỹ thuật",
+  MATCH: "Đồng thuận kỹ thuật",
+  DISCORDANT: "Có chênh lệch giữa 2 nguồn",
+  MISMATCH: "Có chênh lệch giữa 2 nguồn"
+};
+
+const state = {
+  sessionToken: localStorage.getItem("pb_session_token") || "",
+  profileId: localStorage.getItem("pb_profile_id") || "",
+  email: localStorage.getItem("pb_email") || "",
+  cobbMaxDeg: null,
+  filmScopeStatus: "FULL_SPINE_OK",
+  manualBoxes: [],
+  lastXray: null,
+  portalData: null,
+  activeCategory: "Tất cả",
+  articlePage: 1,
+  articlesPerPage: 3,
+  activeArticleTab: "tab1",
+  t1Mode: "scan",
+  t1FacingMode: "user",
+  t1Starting: false,
+  t1Stream: null,
+  t1Ws: null,
+  t1Busy: false,
+  t1Timer: null,
+  t1CancelAdmission: null,
+  t1Capture: null,
+  t1VoiceEnabled: true,
+  t1LastSpoken: "",
+  t1LastSpokenAt: 0,
+  t1LastAutoStep: 1,
+  t1AudioCtx: null,
+  lastTab1Result: null,
+  t3Step: "setup",
+  t3FacingMode: "user",
+  t3Starting: false,
+  t3Stream: null,
+  t3Ws: null,
+  t3Busy: false,
+  t3Timer: null,
+  t3Capture: null,
+  hasCompletedScan: false,
+  waveformChart: null,
+  tempoChart: null
+};
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function authHeaders() {
+  return state.sessionToken ? { "X-Session-Token": state.sessionToken } : {};
+}
+
+function wsUrl(path) {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${location.host}${path}`;
+}
+
+function friendlyFsm(code) {
+  return FSM_LABELS[code] || code || "Sẵn sàng";
+}
+
+function friendlyScope(code) {
+  return SCOPE_LABELS[code] || code || "--";
+}
+
+function friendlyRecon(code) {
+  return RECON_LABELS[code] || code || "Cần đủ 2 bước";
+}
+
+// ==================== TWO-SPACE SWITCHER ====================
+function isWorkspaceVisible() {
+  const ws = $("#workspaceView");
+  return Boolean(ws && !ws.classList.contains("is-hidden"));
+}
+
+function closeWsMenu() {
+  const dd = $("#wsMenuDropdown");
+  const btn = $("#btnWsMenuToggle");
+  if (dd) dd.classList.add("is-hidden");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+function activateTab(tabId) {
+  const target = tabId || "tab1";
+  if (target !== "tab1") stopTab1Cam();
+  if (target !== "tab3") stopTab3Cam();
+  let activeLabel = "1. Sàng lọc tư thế";
+  $$(".tab-btn").forEach((b) => {
+    const on = b.dataset.tab === target;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-selected", String(on));
+    if (on) activeLabel = b.querySelector("span")?.textContent?.trim() || activeLabel;
+  });
+  const labelEl = $("#wsActiveTabLabel");
+  if (labelEl) labelEl.textContent = activeLabel;
+  closeWsMenu();
+  $$(".tab-panel").forEach((p) => p.classList.toggle("is-active", p.id === target));
+  if (isWorkspaceVisible()) {
+    if (target === "tab1" && state.t1Mode === "scan") startTab1Cam();
+    if (target === "tab3" && state.t3Step === "mirror") startTab3Cam();
+  }
+}
+
+function ensureStaticPagesBanner() {
+  if (!IS_STATIC_PAGES) return;
+  const host = $("#workspaceView .workspace");
+  if (!host || $("#staticPagesWorkspaceBanner")) return;
+  const banner = document.createElement("div");
+  banner.id = "staticPagesWorkspaceBanner";
+  banner.className = "static-pages-banner";
+  banner.setAttribute("role", "status");
+  banner.innerHTML =
+    "<strong>Chế độ xem tĩnh (GitHub Pages):</strong> <code>philipsgn.github.io/PoseBalance</code> lưu trữ " +
+    "Cổng Kiến thức &amp; Khảo sát Sàng lọc. Công cụ sàng lọc AI trực tiếp " +
+    "(MediaPipe + ST-GCN-lite + HRNet-W18 + Residual MLP) chạy cục bộ bằng <code>start_local.bat</code> " +
+    "hoặc <code>uvicorn web.app:app --port 8765</code>.";
+  host.prepend(banner);
+}
+
+function openWorkspace(tabId = "tab1") {
+  ensureStaticPagesBanner();
+  document.body.classList.add("in-workspace");
+  $("#portalView")?.classList.add("is-hidden");
+  $("#portalFooter")?.classList.add("is-hidden");
+  $("#preScreenView")?.classList.add("is-hidden");
+  $("#portalNav")?.classList.add("is-hidden");
+  $("#btnEnterWorkspaceTop")?.classList.add("is-hidden");
+  $("#workspaceActions")?.classList.remove("is-hidden");
+  $("#workspaceView")?.classList.remove("is-hidden");
+  $("#workspaceNav")?.classList.remove("is-hidden");
+  activateTab(tabId);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function openPortal(anchorId = null) {
+  stopTab1Cam();
+  stopTab3Cam();
+  document.body.classList.remove("in-workspace");
+  $("#workspaceView")?.classList.add("is-hidden");
+  $("#preScreenView")?.classList.add("is-hidden");
+  $("#workspaceNav")?.classList.add("is-hidden");
+  $("#workspaceActions")?.classList.add("is-hidden");
+  $("#portalView")?.classList.remove("is-hidden");
+  $("#portalFooter")?.classList.remove("is-hidden");
+  $("#portalNav")?.classList.remove("is-hidden");
+  $("#btnEnterWorkspaceTop")?.classList.remove("is-hidden");
+  if (anchorId) {
+    const target = document.getElementById(anchorId);
+    if (target) target.scrollIntoView({ behavior: "smooth" });
+  } else {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+// ==================== PRE-SCREENING VISUAL ORIENTATION WIZARD ====================
+const PRE_SCREEN_STEPS = [
+  {
+    key: "shoulders",
+    cue: "Đứng thẳng tự nhiên · Quan sát từ phía trước",
+    question: "Hai bên vai có bên cao bên thấp rõ rệt không?",
+    yesLabel: "Có",
+    noLabel: "Không",
+    video_url: "/assets/anatomy_loops/tab1_step1_frontal.webm"
+  },
+  {
+    key: "scapula",
+    cue: "Quay lưng, thả lỏng hai tay · Quan sát vùng lưng trên",
+    question: "Một bên xương bả vai có nhô ra hoặc nổi rõ hơn bên còn lại không?",
+    yesLabel: "Có",
+    noLabel: "Không",
+    image_url: "/assets/prescreen_2_scapula.webp",
+    alt: "Minh họa 3D lâm sàng vùng lưng trên chỉ rõ một bên xương bả vai nhô nổi rõ hơn bên còn lại"
+  },
+  {
+    key: "waist",
+    cue: "Đứng cân trên hai chân · Quan sát vùng eo hông",
+    question: "Hai nếp eo hoặc mực hông trái – phải có bị lệch không đều nhau?",
+    yesLabel: "Có",
+    noLabel: "Không",
+    image_url: "/assets/prescreen_3_waist.webp",
+    alt: "Minh họa 3D lâm sàng vùng eo hông với mũi tên chỉ nếp eo lệch sâu hơn và đường mực hông nghiêng"
+  },
+  {
+    key: "curve",
+    cue: "Quan sát dọc theo cột sống lưng khi đứng thẳng",
+    question: "Khi nhìn dọc sống lưng, có thấy đường cong chữ C hoặc chữ S lộ rõ không?",
+    yesLabel: "Có",
+    noLabel: "Không",
+    image_url: "/assets/prescreen_4_curve.webp",
+    alt: "Minh họa 3D lâm sàng dọc cột sống lưng cho thấy đường cong chữ S lệch khỏi trục thẳng đứng"
+  },
+  {
+    key: "forward_bend",
+    cue: "Cúi gập người về trước 90° · Hai tay buông tự nhiên",
+    question: "Một bên khung sườn hoặc thắt lưng có gồ cao hơn hẳn bên kia khi cúi gập không?",
+    yesLabel: "Có",
+    noLabel: "Không",
+    image_url: "/assets/prescreen_5_forward_bend.webp",
+    alt: "Minh họa 3D lâm sàng tư thế cúi gập người về trước 90 độ lộ phần khung sườn gồ cao hơn ở một bên"
+  },
+  {
+    key: "has_xray",
+    cue: "Định hướng công cụ AI phù hợp trên máy tính",
+    question: "Bạn hiện có sẵn ảnh phim X-Quang cột sống toàn trục gần đây không?",
+    yesLabel: "Đã có phim X-Quang",
+    noLabel: "Chưa có phim",
+    image_url: "/assets/prescreen_6_xray.webp",
+    alt: "Minh họa 3D phim X-Quang cột sống toàn trục có 4 thanh che thông tin cá nhân ở viền và đường đo góc Cobb"
+  }
+];
+
+const preScreenState = { stepIdx: 0, answers: {}, direction: "next" };
+
+function triggerStageAnim(node, dir = "next") {
+  if (!node) return;
+  node.classList.remove("anim-next", "anim-prev");
+  void node.offsetWidth;
+  node.classList.add(dir === "prev" ? "anim-prev" : "anim-next");
+}
+
+function openPreScreen() {
+  stopTab1Cam();
+  stopTab3Cam();
+  document.body.classList.remove("in-workspace");
+  preScreenState.stepIdx = 0;
+  preScreenState.answers = {};
+  preScreenState.direction = "next";
+  PRE_SCREEN_STEPS.forEach((s) => {
+    const preload = new Image();
+    preload.src = s.image_url;
+  });
+  $("#portalView")?.classList.add("is-hidden");
+  $("#portalFooter")?.classList.add("is-hidden");
+  $("#workspaceView")?.classList.add("is-hidden");
+  $("#portalNav")?.classList.add("is-hidden");
+  $("#workspaceNav")?.classList.add("is-hidden");
+  $("#workspaceActions")?.classList.add("is-hidden");
+  $("#btnEnterWorkspaceTop")?.classList.add("is-hidden");
+  $("#preScreenView")?.classList.remove("is-hidden");
+  renderPreScreenStep();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function renderPreScreenStep() {
+  const idx = preScreenState.stepIdx;
+  const total = PRE_SCREEN_STEPS.length;
+  const step = PRE_SCREEN_STEPS[idx];
+  const stepCard = $("#preScreenStepCard");
+  $("#preScreenResult")?.classList.add("is-hidden");
+  stepCard?.classList.remove("is-hidden");
+
+  const progText = $("#preScreenProgressText");
+  if (progText) progText.textContent = `Bước ${idx + 1} / ${total}`;
+  const progFill = $("#preScreenProgressFill");
+  if (progFill) progFill.style.width = `${((idx + 1) / total) * 100}%`;
+
+  const cue = $("#preScreenPostureCue");
+  if (cue) cue.textContent = step.cue;
+  const qEl = $("#preScreenQuestion");
+  if (qEl) qEl.textContent = step.question;
+  const vis = $("#preScreenVisual");
+  if (vis) {
+    if (step.video_url) {
+      const video = el("video", "prescreen-img");
+      video.src = step.video_url;
+      video.muted = true;
+      video.playsInline = true;
+      video.loop = true;
+      video.autoplay = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      vis.replaceChildren(video);
+    } else {
+      const img = el("img", "prescreen-img");
+      img.src = step.image_url;
+      img.alt = step.alt;
+      img.loading = "eager";
+      img.decoding = "async";
+      vis.replaceChildren(img);
+    }
+  }
+
+  const choices = $("#preScreenChoices");
+  if (choices) {
+    choices.innerHTML = "";
+    const curVal = preScreenState.answers[step.key];
+    [
+      { val: true, label: step.yesLabel },
+      { val: false, label: step.noLabel }
+    ].forEach((opt) => {
+      const b = el("button", "prescreen-choice-btn", opt.label);
+      b.type = "button";
+      if (curVal === opt.val) b.classList.add("is-selected");
+      b.addEventListener("click", () => {
+        preScreenState.answers[step.key] = opt.val;
+        preScreenState.direction = "next";
+        if (idx + 1 < total) {
+          preScreenState.stepIdx = idx + 1;
+          renderPreScreenStep();
+        } else {
+          renderPreScreenResult();
+        }
+      });
+      choices.append(b);
+    });
+  }
+  $("#btnPreScreenPrev")?.classList.toggle("is-hidden", idx === 0);
+  triggerStageAnim(stepCard, preScreenState.direction);
+}
+
+function renderPreScreenResult() {
+  $("#preScreenStepCard")?.classList.add("is-hidden");
+  const resultCard = $("#preScreenResult");
+  resultCard?.classList.remove("is-hidden");
+  const progText = $("#preScreenProgressText");
+  if (progText) progText.textContent = "Hoàn tất 6 / 6";
+  const progFill = $("#preScreenProgressFill");
+  if (progFill) progFill.style.width = "100%";
+
+  const signKeys = ["shoulders", "scapula", "waist", "curve", "forward_bend"];
+  const signsCount = signKeys.filter((k) => preScreenState.answers[k] === true).length;
+  const hasXray = preScreenState.answers.has_xray === true;
+
+  let tierTitle = "Chưa ghi nhận dấu hiệu lệch rõ qua quan sát";
+  let tierColor = "#059669";
+  let needleDeg = -60;
+  if (signsCount >= 3) {
+    tierTitle = `Ghi nhận ${signsCount}/5 dấu hiệu cần kiểm tra kỹ hơn`;
+    tierColor = "#DC2626";
+    needleDeg = 60;
+  } else if (signsCount >= 1) {
+    tierTitle = `Ghi nhận ${signsCount}/5 dấu hiệu lệch nhẹ nên theo dõi`;
+    tierColor = "#D97706";
+    needleDeg = 0;
+  }
+
+  let targetTab = "tab1";
+  let launchLabel = "Vào Sàng lọc Camera & Ảnh đứng (Tab 1) →";
+  let summary = "Bạn chưa có phim X-Quang: hãy dùng Tab 1 để đo tỷ lệ lệch vai (SHD), lệch hông (PHD) và dáng đi không xâm lấn trên camera hoặc ảnh chụp.";
+  let showAltTab1 = false;
+
+  if (hasXray) {
+    targetTab = "tab2";
+    launchLabel = "Vào Công cụ Soi phim X-Quang (Tab 2) →";
+    summary = "Bạn đã có phim X-Quang: hệ thống sẽ tự che thông tin 4 viền (PII), kiểm tra phim toàn trục và ước lượng góc Cobb tham khảo trước khi gặp bác sĩ.";
+  } else if (signsCount === 0) {
+    targetTab = "tab3";
+    launchLabel = "Vào Gương tập Phục hồi Đối xứng (Tab 3) →";
+    summary = "Chưa thấy dấu hiệu lệch rõ khi quan sát: bạn có thể bắt đầu các bài vận động đối xứng giữ trục cột sống hoặc đo kiểm chứng qua camera ở Tab 1.";
+    showAltTab1 = true;
+  }
+
+  const gauge = $("#preScreenGauge");
+  if (gauge) {
+    gauge.innerHTML = `
+      <svg viewBox="0 0 220 125" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M26 105 A84 84 0 0 1 78 30" stroke="#059669" stroke-width="14" stroke-linecap="round"/>
+        <path d="M86 27 A84 84 0 0 1 134 27" stroke="#D97706" stroke-width="14" stroke-linecap="round"/>
+        <path d="M142 30 A84 84 0 0 1 194 105" stroke="#DC2626" stroke-width="14" stroke-linecap="round"/>
+        <g transform="translate(110 105)">
+          <g id="preScreenNeedle" class="prescreen-gauge-needle" style="transform: rotate(-84deg);">
+            <path d="M-4 0 L0 -66 L4 0 Z" fill="${tierColor}"/>
+            <circle cx="0" cy="0" r="8" fill="#0F2942"/>
+          </g>
+        </g>
+      </svg>`;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const needle = $("#preScreenNeedle");
+        if (needle) needle.style.transform = `rotate(${needleDeg}deg)`;
+      });
+    });
+  }
+  const lvl = $("#preScreenLevel");
+  if (lvl) {
+    lvl.textContent = tierTitle;
+    lvl.style.color = tierColor;
+  }
+  const sumEl = $("#preScreenSummaryText");
+  if (sumEl) sumEl.textContent = summary;
+
+  const launchBtn = $("#btnPreScreenLaunch");
+  if (launchBtn) {
+    launchBtn.textContent = launchLabel;
+    launchBtn.onclick = () => openWorkspace(targetTab);
+  }
+  const altBtn = $("#btnPreScreenAltTab1");
+  if (altBtn) {
+    altBtn.classList.toggle("is-hidden", !showAltTab1);
+    altBtn.onclick = () => openWorkspace("tab1");
+  }
+  triggerStageAnim(resultCard, "next");
+}
+
+$("#btnPreScreenPrev")?.addEventListener("click", () => {
+  if (preScreenState.stepIdx > 0) {
+    preScreenState.stepIdx -= 1;
+    preScreenState.direction = "prev";
+    renderPreScreenStep();
+  }
+});
+$("#btnPreScreenBackHome")?.addEventListener("click", () => openPortal());
+$("#btnPreScreenSkip")?.addEventListener("click", () => openWorkspace("tab1"));
+$("#btnPreScreenRestart")?.addEventListener("click", () => openPreScreen());
+
+$("#btnEnterWorkspaceTop")?.addEventListener("click", () => openPreScreen());
+$("#btnHeroStartAi")?.addEventListener("click", () => openWorkspace("tab1"));
+$("#btnReferralLaunchTab2")?.addEventListener("click", () => openWorkspace("tab2"));
+$("#btnBackToPortal")?.addEventListener("click", () => {
+  closeWsMenu();
+  openPortal();
+});
+$("#btnBrandHome")?.addEventListener("click", () => openPortal());
+$("#btnWsMenuToggle")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const dd = $("#wsMenuDropdown");
+  const btn = $("#btnWsMenuToggle");
+  if (!dd || !btn) return;
+  const opening = dd.classList.contains("is-hidden");
+  dd.classList.toggle("is-hidden", !opening);
+  btn.setAttribute("aria-expanded", String(opening));
+});
+document.addEventListener("click", (e) => {
+  const nav = $("#workspaceNav");
+  const dd = $("#wsMenuDropdown");
+  if (!nav || !dd || dd.classList.contains("is-hidden")) return;
+  if (!nav.contains(e.target)) closeWsMenu();
+});
+$$("[data-launch-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => openWorkspace(btn.dataset.launchTab));
+});
+
+$$(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => activateTab(btn.dataset.tab));
+});
+
+// ==================== PORTAL CONTENT & READER ====================
+const FALLBACK_EXPLORE_ARTICLES = [
+  {
+    id: "tam-quan-trong-cot-song",
+    category: "Kiến thức nền",
+    title: "Vì sao cột sống khỏe mạnh quyết định chất lượng cuộc sống người trẻ?",
+    summary: "Cột sống là trục nâng đỡ lồng ngực, bảo vệ tủy sống và giữ thăng bằng đầu – vai – khung chậu trong mọi hoạt động mỗi ngày.",
+    read_time_min: 4,
+    updated_at: "2026-12-15",
+    source_label: "Cẩm nang PoseBalance",
+    source_url: "https://medlineplus.gov/scoliosis.html",
+    source_url_label: "Nguồn tham khảo chính thống: MedlinePlus (NIH Hoa Kỳ) ↗",
+    image_url: "/assets/photo_student_posture_standing.webp",
+    target_tab: "tab1",
+    is_external: false,
+    key_takeaways: [
+      "Trục cột sống cân bằng giúp lồng ngực giãn nở thuận lợi cho hô hấp và giảm mỏi cơ lưng – cổ.",
+      "Đa số vẹo cột sống tự phát tuổi dậy thì ít đau sớm, nên theo dõi sớm rất có giá trị."
+    ],
+    sections: [
+      {
+        heading: "Chủ động bảo vệ cột sống mỗi ngày",
+        body: "Giữ tư thế cân bằng khi học tập, tránh đeo cặp lệch một bên và đi khám chuyên khoa Chấn thương Chỉnh hình khi thấy lệch vai rõ."
+      }
+    ]
+  },
+  {
+    id: "5-sai-lam-cong-dong-viet-nam",
+    category: "Khảo sát cộng đồng",
+    title: "5 sai lầm phổ biến khi tự kiểm tra cột sống và tập theo video trên mạng",
+    summary: "Xem video tự vặn lưng ở nhà, nhờ cộng đồng đoán ảnh lưng qua mắt thường hay đăng nguyên phim X-Quang lên mạng đều tiềm ẩn rủi ro.",
+    read_time_min: 6,
+    updated_at: "2026-12-14",
+    source_label: "Scoliosis Support & Research (SSR)",
+    source_url: "https://ssr.org.uk/",
+    source_url_label: "Nguồn tham khảo cộng đồng: Scoliosis Support & Research (SSR) ↗",
+    image_url: "/assets/photo_student_phone_twist.webp",
+    is_external: false,
+    key_takeaways: [
+      "Tự bẻ lưng theo video ngắn dễ gây căng đau khớp đốt sống.",
+      "Luôn che họ tên, ngày sinh và mã hồ sơ ở 4 góc phim trước khi chia sẻ.",
+      "Phim phổi (CHEST) không thay thế phim toàn trục T1–L5 để đo góc Cobb."
+    ],
+    sections: [
+      {
+        heading: "An toàn trước lời khuyên truyền miệng",
+        body: "Không tự ý tập Yoga vặn xoắn sâu hoặc nắn chỉnh cột sống khi chưa có ý kiến từ bác sĩ chuyên khoa Chấn thương Chỉnh hình."
+      }
+    ]
+  },
+  {
+    id: "pickleball-the-thao-cot-song",
+    category: "Thể thao & Cột sống",
+    title: "Những tư thế không ngờ tới dễ gây hại cột sống khi chơi Pickleball",
+    summary: "Cúi gập người với bóng thấp kết hợp xoay hông đột ngột trên sân dễ tạo lực xé lớn lên thắt lưng nếu bỏ qua kỹ thuật hạ trọng tâm.",
+    read_time_min: 6,
+    updated_at: "2026-12-12",
+    source_label: "Harvard Health & Chỉnh hình Thể thao",
+    source_url: "https://www.health.harvard.edu/staying-healthy/preserving-your-back-while-playing-sports",
+    source_url_label: "Nguồn tham khảo bảo vệ lưng khi chơi thể thao (Harvard Health) ↗",
+    image_url: "/assets/photo_pickleball_posture.webp",
+    is_external: false,
+    key_takeaways: [
+      "Luôn khuỵu gối hạ trọng tâm thay vì khóa gối rồi gập tròn thắt lưng với bóng thấp.",
+      "Khởi động kỹ khớp hông, vai và cơ cốt lõi 8–10 phút trước khi thi đấu."
+    ],
+    sections: [
+      {
+        heading: "Chơi thể thao đối xứng và kiểm soát tư thế cúi với bóng",
+        body: "Di chuyển bước chân nhỏ áp sát bóng thay vì với xa và vặn xoắn thắt lưng bất ngờ."
+      }
+    ]
+  }
+];
+
+function createMinimalArrowIcon() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("width", "18");
+  svg.setAttribute("height", "18");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", "M5 12h13m0 0-4.5-4.5M18 12l-4.5 4.5");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  svg.append(path);
+  return svg;
+}
+
+function renderArticleGrid() {
+  const rawArticles = state.portalData?.articles?.length ? state.portalData.articles : FALLBACK_EXPLORE_ARTICLES;
+  const sorted = [...rawArticles].sort((a, b) =>
+    String(b.updated_at || "").localeCompare(String(a.updated_at || ""))
+  );
+  const perPage = state.articlesPerPage || 3;
+  const totalPages = Math.max(1, Math.ceil(sorted.length / perPage));
+  if (state.articlePage > totalPages) state.articlePage = totalPages;
+  if (state.articlePage < 1) state.articlePage = 1;
+
+  const start = (state.articlePage - 1) * perPage;
+  const pageItems = sorted.slice(start, start + perPage);
+
+  const countMeta = $("#articlesCountMeta");
+  if (countMeta) {
+    countMeta.textContent = `Mới nhất đến cũ nhất · Trang ${state.articlePage}/${totalPages} (${sorted.length} bài)`;
+  }
+
+  const grid = $("#articlesGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  for (const art of pageItems) {
+    const col = el("article", "article-col");
+    const top = el("div");
+    if (art.image_url) {
+      const thumb = el("img", "article-thumb-img");
+      thumb.src = art.image_url;
+      thumb.alt = art.title;
+      thumb.loading = "lazy";
+      thumb.addEventListener("click", () => openArticleModal(art));
+      top.append(thumb);
+    }
+    const meta = el("div", "article-meta");
+    meta.append(el("span", "article-cat", art.category || "Cộng đồng"));
+    const h3 = el("h3", null, art.title);
+    h3.addEventListener("click", () => openArticleModal(art));
+    const p = el("p", null, art.summary);
+    top.append(meta, h3, p);
+
+    const foot = el("div", "article-foot");
+    foot.append(el("span", null, art.updated_at || ""));
+    const arrowBtn = el("button", "icon-arrow-btn");
+    arrowBtn.type = "button";
+    arrowBtn.setAttribute("aria-label", `Đọc bài: ${art.title}`);
+    arrowBtn.title = "Đọc bài viết";
+    arrowBtn.append(createMinimalArrowIcon());
+    arrowBtn.addEventListener("click", () => openArticleModal(art));
+    foot.append(arrowBtn);
+
+    col.append(top, foot);
+    grid.append(col);
+  }
+
+  renderArticlesPagination(totalPages);
+}
+
+function renderArticlesPagination(totalPages) {
+  const nav = $("#articlesPagination");
+  if (!nav) return;
+  nav.innerHTML = "";
+  if (totalPages <= 1) {
+    nav.classList.add("is-hidden");
+    return;
+  }
+  nav.classList.remove("is-hidden");
+
+  const goPage = (p) => {
+    state.articlePage = p;
+    renderArticleGrid();
+    $("#secExplore")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  const prev = el("button", "page-btn", "← Trước");
+  prev.type = "button";
+  prev.disabled = state.articlePage <= 1;
+  prev.addEventListener("click", () => goPage(state.articlePage - 1));
+  nav.append(prev);
+
+  for (let p = 1; p <= totalPages; p++) {
+    const btn = el("button", `page-btn${p === state.articlePage ? " is-active" : ""}`, String(p));
+    btn.type = "button";
+    btn.setAttribute("aria-label", `Trang ${p}`);
+    if (p === state.articlePage) btn.setAttribute("aria-current", "page");
+    btn.addEventListener("click", () => goPage(p));
+    nav.append(btn);
+  }
+
+  const next = el("button", "page-btn", "Sau →");
+  next.type = "button";
+  next.disabled = state.articlePage >= totalPages;
+  next.addEventListener("click", () => goPage(state.articlePage + 1));
+  nav.append(next);
+}
+
+function renderFilterPills() {
+  const wrap = $("#articleFilterPills");
+  if (!wrap) return;
+  const cats = state.portalData?.categories || ["Tất cả"];
+  wrap.innerHTML = "";
+  for (const cat of cats) {
+    const btn = el("button", `filter-tab${cat === state.activeCategory ? " is-active" : ""}`, cat);
+    btn.type = "button";
+    btn.addEventListener("click", () => {
+      state.activeCategory = cat;
+      renderFilterPills();
+      renderArticleGrid();
+    });
+    wrap.append(btn);
+  }
+}
+
+function openArticleModal(art) {
+  $("#artModalCat").textContent = art.category || "Kiến thức";
+  $("#artModalTitle").textContent = art.title;
+
+  const meta = $("#artModalMeta");
+  meta.innerHTML = "";
+  meta.append(
+    el("span", null, art.source_label || art.source || "Biên tập PoseBalance"),
+    el("span", null, `Cập nhật: ${art.updated_at || art.published || "2026-12-15"}`)
+  );
+
+  const modalImg = $("#artModalImg");
+  if (modalImg) {
+    if (art.image_url) {
+      modalImg.src = art.image_url;
+      modalImg.alt = art.title;
+      modalImg.classList.remove("is-hidden");
+    } else {
+      modalImg.classList.add("is-hidden");
+    }
+  }
+
+  const tk = $("#artModalTakeaways");
+  tk.innerHTML = "";
+  for (const line of art.key_takeaways || []) {
+    tk.append(el("li", null, line));
+  }
+
+  const secs = $("#artModalSections");
+  secs.innerHTML = "";
+  const sectionList = art.sections?.length
+    ? art.sections
+    : (art.summary ? [{ heading: "Nội dung tóm tắt", body: art.summary }] : []);
+  for (const sec of sectionList) {
+    const box = el("div", "article-sec");
+    box.append(el("h3", null, sec.heading));
+    if (sec.image_url) {
+      const fig = el("figure", "article-sec-figure");
+      const secImg = el("img", "article-sec-img");
+      secImg.src = sec.image_url;
+      secImg.alt = sec.image_caption || sec.heading;
+      secImg.loading = "lazy";
+      fig.append(secImg);
+      if (sec.image_caption) {
+        fig.append(el("figcaption", "article-sec-caption", sec.image_caption));
+      }
+      box.append(fig);
+    }
+    box.append(el("p", null, sec.body));
+    secs.append(box);
+  }
+
+  const srcBox = $("#artModalSourceBox");
+  const srcLink = $("#artModalSourceLink");
+  const verifyUrl = art.source_url || art.url || "";
+  if (srcBox && srcLink) {
+    if (verifyUrl) {
+      srcLink.href = verifyUrl;
+      srcLink.textContent = art.source_url_label || "Xem nguồn chính thống để kiểm chứng ↗";
+      srcBox.classList.remove("is-hidden");
+    } else {
+      srcBox.classList.add("is-hidden");
+    }
+  }
+
+  const launchBtn = $("#artModalLaunchBtn");
+  if (launchBtn) {
+    state.activeArticleTab = art.target_tab || "tab1";
+    launchBtn.textContent = "Xem phần Trải nghiệm Demo AI ở cuối trang ↓";
+  }
+  $("#articleModal")?.classList.remove("is-hidden");
+}
+
+$("#btnCloseArticleModal")?.addEventListener("click", () => $("#articleModal")?.classList.add("is-hidden"));
+$("#articleModal")?.addEventListener("click", (e) => {
+  if (e.target && e.target.id === "articleModal") $("#articleModal")?.classList.add("is-hidden");
+});
+
+function renderResearch() {
+  const items = state.portalData?.research || [];
+  const grid = $("#researchGrid");
+  grid.innerHTML = "";
+  items.forEach((item, idx) => {
+    const row = el("article", "research-item");
+    const top = el("div", "research-top");
+    const num = String(idx + 1).padStart(2, "0");
+    top.append(el("span", null, `${num} · ${item.venue}`));
+    const doi = el("a", "text-link", "Xem DOI →");
+    doi.href = item.doi;
+    doi.target = "_blank";
+    doi.rel = "noopener noreferrer";
+    top.append(doi);
+
+    row.append(
+      top,
+      el("h3", null, item.title),
+      el("p", "research-authors", `${item.authors} (${item.year})`),
+      el("p", "research-role", item.role_in_posebalance)
+    );
+    grid.append(row);
+  });
+}
+
+function renderFaqs() {
+  const items = state.portalData?.faqs || [];
+  const list = $("#faqList");
+  if (!list) return;
+  list.innerHTML = "";
+  items.forEach((faq, idx) => {
+    const item = el("div", "faq-item");
+    const isOpen = idx === 0;
+    if (isOpen) item.classList.add("is-open");
+
+    const trigger = el("button", "faq-trigger");
+    trigger.type = "button";
+    trigger.setAttribute("aria-expanded", String(isOpen));
+    trigger.append(el("span", "faq-q", faq.question), el("span", "faq-toggle", "+"));
+
+    const panel = el("div", "faq-panel");
+    const inner = el("div", "faq-panel-inner");
+    inner.append(el("p", null, faq.answer));
+    panel.append(inner);
+
+    trigger.addEventListener("click", () => {
+      const opening = !item.classList.contains("is-open");
+      list.querySelectorAll(".faq-item").forEach((other) => {
+        other.classList.remove("is-open");
+        other.querySelector(".faq-trigger")?.setAttribute("aria-expanded", "false");
+      });
+      if (opening) {
+        item.classList.add("is-open");
+        trigger.setAttribute("aria-expanded", "true");
+      }
+    });
+
+    item.append(trigger, panel);
+    list.append(item);
+  });
+}
+
+async function loadScoliosisNews() {
+  try {
+    const newsUrl = IS_STATIC_PAGES ? "./api/content/news.json" : "/api/content/news";
+    const res = await fetch(newsUrl, IS_STATIC_PAGES ? undefined : { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    const disc = $("#newsDisclaimer");
+    if (disc && data.disclaimer_vi) disc.textContent = data.disclaimer_vi;
+
+    const grid = $("#newsGrid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    for (const item of data.items || []) {
+      const openNews = () =>
+        openArticleModal({
+          category: item.category || "Tin tức Cột sống",
+          title: item.title,
+          summary: item.summary,
+          source_label: item.source,
+          updated_at: item.published,
+          source_url: item.url,
+          source_url_label: item.source_url_label || "Xem tài liệu gốc để kiểm chứng ↗",
+          key_takeaways: item.key_takeaways || [],
+          sections: item.sections || [],
+          target_tab: "tab1"
+        });
+      const card = el("article", "news-item");
+      const top = el("div", "news-item-top");
+      top.append(el("span", null, item.source), el("span", null, item.published));
+      const h4 = el("h4", null, item.title);
+      h4.addEventListener("click", openNews);
+      const foot = el("div", "news-item-foot");
+      const arrowBtn = el("button", "icon-arrow-btn");
+      arrowBtn.type = "button";
+      arrowBtn.setAttribute("aria-label", `Đọc bản tin: ${item.title}`);
+      arrowBtn.title = "Xem tóm tắt";
+      arrowBtn.append(createMinimalArrowIcon());
+      arrowBtn.addEventListener("click", openNews);
+      foot.append(arrowBtn);
+      card.append(top, h4, el("p", null, item.summary), foot);
+      grid.append(card);
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+async function initPortalContent(resetPage = false) {
+  if (resetPage) state.articlePage = 1;
+  renderArticleGrid();
+  const exploreBadge = $("#exploreSourceBadge");
+  const exploreDot = $("#exploreDot");
+  try {
+    const portalUrl = IS_STATIC_PAGES ? "./api/content/portal.json" : "/api/content/portal";
+    const res = await fetch(portalUrl, IS_STATIC_PAGES ? undefined : { cache: "no-store" });
+    if (res.ok) {
+      state.portalData = await res.json();
+      const isLive = state.portalData.explore_source_type === "hybrid_live_rss";
+      if (exploreBadge) {
+        exploreBadge.textContent = state.portalData.explore_source_label || "Cẩm nang Cột sống PoseBalance (Sẵn sàng)";
+      }
+      if (exploreDot) exploreDot.className = "dot dot-ok";
+      renderFilterPills();
+      renderArticleGrid();
+      renderResearch();
+      renderFaqs();
+    } else if (exploreBadge) {
+      exploreBadge.textContent = "Cẩm nang Cột sống PoseBalance (Sẵn sàng)";
+    }
+  } catch {
+    if (exploreBadge) exploreBadge.textContent = "Cẩm nang Cột sống PoseBalance (Offline)";
+  }
+  await loadScoliosisNews();
+}
+
+$("#btnRefreshExplore")?.addEventListener("click", () => initPortalContent(true));
+$("#btnRefreshNews")?.addEventListener("click", loadScoliosisNews);
+
+// ==================== SESSION & PROFILE ====================
+async function initSession() {
+  if (IS_STATIC_PAGES) {
+    const pill = $("#sessionPill");
+    if (pill) pill.textContent = "Chế độ tĩnh · Portal";
+    updateFooterDockVisibility(false, false);
+    return;
+  }
+  if (!state.sessionToken) {
+    const res = await fetch("/api/auth/guest", { method: "POST" });
+    const data = await res.json();
+    saveSession(data);
+  }
+  await refreshProfile();
+}
+
+function saveSession(data) {
+  state.sessionToken = data.session_token || state.sessionToken;
+  state.profileId = data.profile_id || state.profileId;
+  state.email = data.email || "";
+  localStorage.setItem("pb_session_token", state.sessionToken);
+  localStorage.setItem("pb_profile_id", state.profileId);
+  localStorage.setItem("pb_email", state.email);
+  $("#sessionPill").textContent = state.email ? state.email : "Phiên cá nhân";
+}
+
+function updateFooterDockVisibility(hasT1 = false, hasT2 = false) {
+  $$('[data-dock="tab1"]').forEach((elNode) => elNode.classList.toggle("is-hidden", !hasT1));
+  $$('[data-dock="tab2"]').forEach((elNode) => elNode.classList.toggle("is-hidden", !hasT2));
+  $$('[data-dock="recon"]').forEach((elNode) => elNode.classList.toggle("is-hidden", !(hasT1 && hasT2)));
+  const showDock = Boolean(hasT1 || hasT2 || state.hasCompletedScan);
+  $("#workspaceFooterDock")?.classList.toggle("is-hidden", !showDock);
+}
+
+function setTab1Kpi(key, valueText) {
+  const ids = { shd: "#t1Shd", phd: "#t1Phd", tilt: "#t1Tilt", cva: "#t1Cva" };
+  const valEl = $(ids[key]);
+  const cell = document.querySelector(`[data-kpi="${key}"]`);
+  if (!valEl || !cell || !valueText) return;
+  valEl.textContent = valueText;
+  cell.classList.remove("is-hidden");
+  $("#t1KpiStrip")?.classList.remove("is-hidden");
+}
+
+async function refreshProfile() {
+  if (IS_STATIC_PAGES) {
+    updateFooterDockVisibility(false, false);
+    return;
+  }
+  if (!state.profileId && !state.sessionToken) {
+    updateFooterDockVisibility(false, false);
+    return;
+  }
+  const q = state.profileId ? `?profile_id=${encodeURIComponent(state.profileId)}` : "";
+  const res = await fetch(`/api/profile${q}`, { headers: authHeaders() });
+  if (!res.ok) return;
+  const bundle = await res.json();
+  const prof = bundle.profile || {};
+  const t1 = prof.tab1_screening;
+  const t2 = prof.tab2_xray;
+  const rec = prof.tab1_tab2_reconciliation || {};
+
+  if (t1) {
+    const bits = [];
+    if (t1.gait_class) bits.push(t1.gait_class);
+    if (t1.shd_norm != null) bits.push(`Vai ${Number(t1.shd_norm).toFixed(3)}`);
+    if (t1.trunk_tilt_deg != null) bits.push(`Nghiêng ${Number(t1.trunk_tilt_deg).toFixed(1)}°`);
+    $("#profTab1Summary").textContent = bits.join(" · ") || "Đã đo";
+  }
+  if (t2) {
+    const cobb = t2.cobb_max_deg;
+    state.filmScopeStatus = t2.film_scope_status || "FULL_SPINE_OK";
+    state.cobbMaxDeg = t2.forward_to_tab3 ? cobb : null;
+    $("#profTab2Summary").textContent = cobb != null
+      ? `${cobb}° (${t2.convexity_direction || ""})`
+      : friendlyScope(state.filmScopeStatus);
+    updateTab3SafetyBanner();
+  }
+  $("#profReconState").textContent = friendlyRecon(rec.agreement_state);
+  if (rec.software_note_vi) $("#profReconNote").textContent = rec.software_note_vi;
+  updateFooterDockVisibility(Boolean(t1), Boolean(t2));
+}
+
+function updateTab3SafetyBanner() {
+  const banner = $("#t3SafetyBanner");
+  const lockOverlay = $("#t3LockedOverlay");
+  banner.className = "safety-banner";
+  lockOverlay.classList.add("is-hidden");
+
+  if (state.filmScopeStatus === "CHEST_INCOMPLETE" || state.filmScopeStatus === "PARTIAL_REGIONAL_ONLY") {
+    banner.classList.add("safety-unscreened");
+    banner.innerHTML = `<strong>${friendlyScope(state.filmScopeStatus)}:</strong> Phim Tab 2 chưa đủ toàn trục nên không mở khóa ngưỡng Cobb. Đang chạy cảnh báo chung — tránh Yoga vặn xoắn sâu.`;
+    return;
+  }
+  if (state.cobbMaxDeg == null) {
+    banner.classList.add("safety-unscreened");
+    banner.innerHTML = `<strong>Chưa có phim X-quang toàn trục:</strong> Đang chạy chế độ hỗ trợ bình thường kèm khuyến cáo sàng lọc chuyên khoa và <strong>tránh tự ý tập Yoga vặn xoắn sâu</strong>.`;
+  } else if (state.cobbMaxDeg >= 40) {
+    banner.classList.add("safety-locked");
+    banner.innerHTML = `<strong>KHÓA AN TOÀN (Cobb ${state.cobbMaxDeg}° &gt;= 40°):</strong> Ngưng tập tại nhà và đi khám chuyên khoa Chấn thương Chỉnh hình ngay.`;
+    lockOverlay.classList.remove("is-hidden");
+  } else if (state.cobbMaxDeg >= 25) {
+    banner.classList.add("safety-warning");
+    banner.innerHTML = `<strong>CẢNH BÁO ĐỎ (Cobb ${state.cobbMaxDeg}° trong vùng 25°–40°):</strong> Thận trọng biên độ, không tập Yoga vặn xoắn sâu/lệch bên và hỏi ý kiến bác sĩ chuyên khoa.`;
+  } else {
+    banner.classList.add("safety-normal");
+    banner.innerHTML = `<strong>Mức theo dõi nhẹ (Cobb ${state.cobbMaxDeg}° &lt; 25°):</strong> Cho phép luyện tập các bài đối xứng REHAB24-6 trong ngưỡng thoải mái.`;
+  }
+}
+
+// ==================== DRAG & DROP UPLOAD HELPERS ====================
+function wireDropzone(zoneSel, inputSel, metaSel, thumbSel = null) {
+  const zone = $(zoneSel);
+  const input = $(inputSel);
+  const meta = $(metaSel);
+  const thumb = thumbSel ? $(thumbSel) : null;
+  if (!zone || !input || !meta) return;
+
+  const updateMeta = (file) => {
+    if (!file) return;
+    const kb = Math.round(file.size / 1024);
+    const sizeText = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+    meta.textContent = `Đã chọn: ${file.name} (${sizeText})`;
+    if (thumb && file.type.startsWith("image/")) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        thumb.src = reader.result;
+        thumb.classList.remove("is-hidden");
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  input.addEventListener("change", () => updateMeta(input.files?.[0]));
+
+  ["dragenter", "dragover"].forEach((evt) => {
+    zone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      zone.classList.add("is-dragover");
+    });
+  });
+  ["dragleave", "drop"].forEach((evt) => {
+    zone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      zone.classList.remove("is-dragover");
+    });
+  });
+  zone.addEventListener("drop", (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    updateMeta(file);
+  });
+}
+
+wireDropzone("#t1PhotoDropzone", "#t1PhotoInput", "#t1PhotoDropMeta", "#t1PhotoThumb");
+wireDropzone("#t1ClipDropzone", "#t1ClipInput", "#t1ClipDropMeta");
+wireDropzone("#t2XrayDropzone", "#t2XrayInput", "#t2XrayDropMeta");
+
+// ==================== CANVAS POSE & JPEG CAPTURE ====================
+function syncCanvasToVideo(canvas, videoEl, stageEl = null) {
+  if (!canvas || !videoEl) return;
+  const vw = videoEl.videoWidth || 640;
+  const vh = videoEl.videoHeight || 480;
+  if (canvas.width !== vw || canvas.height !== vh) {
+    canvas.width = vw;
+    canvas.height = vh;
+  }
+  if (stageEl && vw > 0 && vh > 0) {
+    stageEl.style.setProperty("--cam-ar", String(vw / vh));
+  }
+}
+
+async function acquireCameraStream(facingMode = "user") {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("Trình duyệt chưa hỗ trợ truy cập Camera.");
+  }
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facingMode }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 20, max: 30 } },
+      audio: false
+    });
+  } catch (err) {
+    if (err?.name === "OverconstrainedError" || err?.name === "NotFoundError") {
+      return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+    throw err;
+  }
+}
+
+function updateFlipLabel(btnSel, facingMode) {
+  const span = $(`${btnSel} span`);
+  if (span) span.textContent = facingMode === "environment" ? "Cam sau" : "Cam trước";
+}
+
+async function updateCameraFlipAvailability() {
+  try {
+    const devices = await navigator.mediaDevices?.enumerateDevices?.();
+    const videoInputs = (devices || []).filter((d) => d.kind === "videoinput");
+    const hideFlip = videoInputs.length < 2;
+    $("#t1FlipCamBtn")?.classList.toggle("is-hidden", hideFlip);
+    $("#t3FlipCamBtn")?.classList.toggle("is-hidden", hideFlip);
+  } catch {
+    $("#t1FlipCamBtn")?.classList.add("is-hidden");
+    $("#t3FlipCamBtn")?.classList.add("is-hidden");
+  }
+}
+
+function drawPoseFrame(ctx, w, h, videoEl, poseFrame, options = {}) {
+  const mirror = Boolean(options.mirror);
+  const px = (kp) => (mirror ? (1 - kp.x_norm) : kp.x_norm) * w;
+  if (videoEl && (videoEl instanceof HTMLCanvasElement || videoEl.readyState >= 2)) {
+    if (mirror) {
+      ctx.save();
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(videoEl, 0, 0, w, h);
+      ctx.restore();
+    } else {
+      ctx.drawImage(videoEl, 0, 0, w, h);
+    }
+  } else {
+    ctx.fillStyle = "#0B1220";
+    ctx.fillRect(0, 0, w, h);
+  }
+  if (!poseFrame || !Array.isArray(poseFrame.keypoints)) return;
+  const kps = poseFrame.keypoints;
+  if (options.batchStandingOverlay) {
+    ctx.strokeStyle = "#10B981";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    for (const [a, b] of COCO_EDGES) {
+      const ka = kps[a], kb = kps[b];
+      if (!ka || !kb || ka.confidence < 0.3 || kb.confidence < 0.3) continue;
+      ctx.moveTo(px(ka), ka.y_norm * h);
+      ctx.lineTo(px(kb), kb.y_norm * h);
+    }
+    ctx.stroke();
+    ctx.fillStyle = "#22D3EE";
+    ctx.beginPath();
+    for (const kp of kps) {
+      if (kp.confidence < 0.3) continue;
+      const x = px(kp), y = kp.y_norm * h;
+      ctx.moveTo(x + 4.5, y);
+      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    return;
+  }
+  const byName = Object.fromEntries(kps.map((k) => [k.name, k]));
+  const errJoints = new Set(options.errorJoints || []);
+
+  for (const [a, b] of COCO_EDGES) {
+    const ka = kps[a], kb = kps[b];
+    if (!ka || !kb || ka.confidence < 0.3 || kb.confidence < 0.3) continue;
+    const isErr = errJoints.has(ka.name) || errJoints.has(kb.name) || options.anyError;
+    ctx.strokeStyle = isErr ? "#EF4444" : "#10B981";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(px(ka), ka.y_norm * h);
+    ctx.lineTo(px(kb), kb.y_norm * h);
+    ctx.stroke();
+  }
+
+  for (const kp of kps) {
+    if (kp.confidence < 0.3) continue;
+    ctx.fillStyle = "#22D3EE";
+    ctx.beginPath();
+    ctx.arc(px(kp), kp.y_norm * h, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (options.displayJoints) {
+    const { left_joint, left_deg, right_joint, right_deg } = options.displayJoints;
+    drawAngleBadge(ctx, byName[left_joint], `${left_deg}°`, w, h, mirror);
+    drawAngleBadge(ctx, byName[right_joint], `${right_deg}°`, w, h, mirror);
+  }
+
+  if (options.gestureProgress > 0 && options.gestureSide) {
+    const wrist = byName[`${options.gestureSide}_wrist`];
+    if (wrist) {
+      const cx = px(wrist), cy = wrist.y_norm * h;
+      ctx.strokeStyle = "#22D3EE";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * options.gestureProgress);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawAngleBadge(ctx, kp, label, w, h, mirror = false) {
+  if (!kp || kp.confidence < 0.3) return;
+  const kx = (mirror ? (1 - kp.x_norm) : kp.x_norm) * w;
+  const x = Math.min(w - 64, Math.max(8, kx + 10));
+  const y = Math.min(h - 24, Math.max(24, kp.y_norm * h - 10));
+  ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+  ctx.fillRect(x, y - 18, 52, 22);
+  ctx.strokeStyle = "#22D3EE";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y - 18, 52, 22);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "bold 12px monospace";
+  ctx.fillText(label, x + 7, y - 3);
+}
+
+function createWebcamJpegCapture(video, useWorker, useFreshFrames = false) {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d", useWorker ? { alpha: false } : undefined);
+  let worker, pending, closed = false, readyPending, readiness;
+  let fallbackReason = "unsupported_worker_api", attempts = 0;
+  let frameCallback, presentedFrame, lastCapturedFrame;
+  if (useFreshFrames && typeof video.requestVideoFrameCallback === "function") {
+    const trackFrame = (_, metadata) => {
+      presentedFrame = metadata.presentedFrames;
+      frameCallback = video.requestVideoFrameCallback(trackFrame);
+    };
+    frameCallback = video.requestVideoFrameCallback(trackFrame);
+  }
+  const closeWorker = (reason) => {
+    fallbackReason = reason;
+    worker?.terminate();
+    worker = null;
+    readyPending?.(false);
+    pending?.(null);
+  };
+  const ready = () => {
+    if (worker) return readiness;
+    if (!useWorker || closed || attempts >= 2 || typeof OffscreenCanvas === "undefined"
+      || typeof createImageBitmap !== "function") return Promise.resolve(false);
+    attempts += 1;
+    readiness = new Promise((resolve) => {
+      const timer = setTimeout(() => closeWorker("worker_start_timeout"), 1500);
+      readyPending = (value) => {
+        clearTimeout(timer);
+        readyPending = null;
+        resolve(value);
+      };
+      try {
+        worker = new Worker("/static/webcam-jpeg-worker.js?v=2");
+        worker.onmessage = ({ data }) => {
+          if (data?.ready === true) readyPending?.(true);
+          else if (data?.ready === false) closeWorker("worker_canvas_unavailable");
+          else if (data?.error) closeWorker(data.error);
+          else pending?.(data);
+        };
+        worker.onerror = () => closeWorker(readyPending ? "worker_start_error" : "worker_runtime_error");
+        worker.onmessageerror = () => closeWorker("worker_message_error");
+      } catch {
+        closeWorker("worker_creation_error");
+      }
+    });
+    return readiness;
+  };
+
+  const capture = async () => {
+    if (closed || !video.videoWidth || !video.videoHeight) return null;
+    await ready();
+    if (closed) return null;
+    lastCapturedFrame = presentedFrame;
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    const width = Math.max(1, Math.round(video.videoWidth * scale));
+    const height = Math.max(1, Math.round(video.videoHeight * scale));
+    const drawnAt = performance.now();
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    context.drawImage(video, 0, 0, width, height);
+    const profile = { capture_draw_ms: performance.now() - drawnAt, presented_frame: lastCapturedFrame };
+    if (worker) {
+      const snapshotAt = performance.now();
+      let bitmap;
+      try {
+        bitmap = await createImageBitmap(canvas);
+        profile.capture_snapshot_ms = performance.now() - snapshotAt;
+        if (closed) return null;
+        const postedAt = performance.now();
+        const result = await new Promise((resolve) => {
+          const timeout = setTimeout(() => closeWorker("worker_frame_timeout"), 500);
+          pending = (value) => {
+            clearTimeout(timeout);
+            pending = null;
+            resolve(value);
+          };
+          try {
+            worker.postMessage(bitmap, [bitmap]);
+            bitmap = null;
+          } catch {
+            closeWorker("worker_transfer_error");
+          }
+        });
+        if (result?.blob?.type === "image/jpeg") {
+          return { blob: result.blob, profile: {
+            ...profile, jpeg_path: "worker", jpeg_ms: result.jpeg_ms, worker_draw_ms: result.worker_draw_ms,
+            worker_roundtrip_ms: performance.now() - postedAt,
+          } };
+        }
+        if (worker) closeWorker("worker_invalid_jpeg");
+      } catch {
+        closeWorker("worker_snapshot_error");
+      } finally {
+        bitmap?.close();
+      }
+    }
+    if (closed) return null;
+    const encodedAt = performance.now();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.78));
+    return blob?.type === "image/jpeg" ? { blob, profile: {
+      ...profile, jpeg_path: useWorker ? "fallback" : "canvas", jpeg_ms: performance.now() - encodedAt,
+      ...(useWorker && { jpeg_fallback_reason: fallbackReason }),
+    } } : null;
+  };
+  return { canvas, capture, ready,
+    hasFreshFrame: () => presentedFrame === undefined || presentedFrame !== lastCapturedFrame,
+    close() {
+      closed = true;
+      if (frameCallback !== undefined) video.cancelVideoFrameCallback(frameCallback);
+      closeWorker("session_closed");
+    },
+  };
+}
+
+// ==================== TAB 1 HANDLERS ====================
+const FSM_STATE_TO_STEP = {
+  IDLE: 1,
+  STEP1_FRONTAL_HOLD: 1,
+  STEP2_REAR_HOLD: 2,
+  STEP3_SIDE_90_HOLD: 3,
+  STEP4_SIDE_BEND_90: 4,
+  READY_FOR_STEP5: 5
+};
+
+let tab1VietnameseVoice = null;
+function refreshTab1Voice() {
+  const voices = window.speechSynthesis?.getVoices() || [];
+  const lang = (voice) => voice.lang.toLowerCase().replaceAll("_", "-");
+  tab1VietnameseVoice = voices.find((voice) => lang(voice) === "vi-vn")
+    || voices.find((voice) => lang(voice) === "vi" || lang(voice).startsWith("vi-"))
+    || null;
+  const query = new URLSearchParams(window.location.search);
+  if (query.get("debug") === "1" && query.get("t1audio") === "beep") tab1VietnameseVoice = null;
+  const toggle = $("#t1VoiceToggle");
+  if (toggle) toggle.title = tab1VietnameseVoice
+    ? "Bật/tắt hướng dẫn bằng giọng Việt"
+    : "Chưa có giọng Việt · hướng dẫn bằng chữ và tiếng bíp";
+  const status = $("#t1AudioStatus");
+  if (status) status.textContent = tab1VietnameseVoice
+    ? `Có giọng tiếng Việt · ${tab1VietnameseVoice.name}`
+    : "Trình duyệt chưa có giọng tiếng Việt. Có thể nghe tiếng bíp.";
+}
+window.speechSynthesis?.addEventListener("voiceschanged", refreshTab1Voice);
+refreshTab1Voice();
+
+function speakGuide(text, { force = false, onPlayback } = {}) {
+  if (!state.t1VoiceEnabled || !text) return;
+  const now = Date.now();
+  if (!force) {
+    if (text === state.t1LastSpoken && now - state.t1LastSpokenAt < 5000) return;
+    if (now - state.t1LastSpokenAt < 2800) return;
+  }
+  state.t1LastSpoken = text;
+  state.t1LastSpokenAt = now;
+  if (!tab1VietnameseVoice || typeof SpeechSynthesisUtterance === "undefined") {
+    if (!force) playChime("cue");
+    return;
+  }
+  try {
+    if (force) window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = tab1VietnameseVoice.lang;
+    utter.voice = tab1VietnameseVoice;
+    utter.rate = 1.05;
+    utter.onstart = () => onPlayback?.("started");
+    utter.onend = () => onPlayback?.("ended");
+    utter.onerror = (event) => {
+      const interrupted = ["canceled", "interrupted"].includes(event.error);
+      if (!interrupted) playChime("cue");
+      onPlayback?.(interrupted ? "interrupted" : "error");
+    };
+    window.speechSynthesis.speak(utter);
+  } catch {
+    playChime("cue");
+    onPlayback?.("error");
+  }
+}
+
+function playChime(type = "step") {
+  if (!state.t1VoiceEnabled || typeof window === "undefined") return;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  try {
+    if (!state.t1AudioCtx) state.t1AudioCtx = new Ctx();
+    const ctx = state.t1AudioCtx;
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const notes = type === "done" ? [523.25, 659.25, 783.99] : type === "cue" ? [659.25] : [523.25, 659.25];
+    const base = ctx.currentTime;
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, base + i * 0.11);
+      gain.gain.setValueAtTime(0.001, base + i * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.07, base + i * 0.11 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, base + i * 0.11 + 0.20);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(base + i * 0.11);
+      osc.stop(base + i * 0.11 + 0.22);
+    });
+  } catch {}
+}
+
+function setTab1StepUi(step) {
+  const s = Number(step) || 1;
+  $$("[data-t1-step]").forEach((c) => c.classList.toggle("is-active", Number(c.dataset.t1Step) === s));
+  $("#t1GaitActions")?.classList.toggle("is-hidden", s !== 5);
+  const loop = TAB1_LOOPS[s];
+  if (loop) {
+    const video = $("#t1AnatomyVideo");
+    video?.parentElement.classList.toggle("is-hidden", !loop.path);
+    $("#t1RearReference")?.classList.toggle("is-hidden", Boolean(loop.path));
+    if (video && loop.path && video.getAttribute("src") !== loop.path) video.src = loop.path;
+    if ($("#t1CamDegBadge")) $("#t1CamDegBadge").textContent = loop.deg;
+    if ($("#t1AnatomyHint")) $("#t1AnatomyHint").textContent = loop.hint;
+  }
+}
+
+function computeLiveGuidance(qg, fsm, activeStep, gaitFrames = 0, motionStatus) {
+  if (fsm?.cooldown_remaining_s > 0) {
+    const cue = activeStep === 5 ? "Chuẩn bị đi bộ" : "Chuyển sang tư thế mẫu";
+    return { status: "adjust", text: cue, speech: "", progress: 0 };
+  }
+  if (activeStep === 5) {
+    if (motionStatus === "WAITING_FOR_START") {
+      const cue = "Chọn Bắt đầu thu dáng đi hoặc Bỏ qua";
+      return { status: "adjust", text: cue, speech: cue, progress: 0 };
+    }
+    if (motionStatus === "NO_WALKING_MOTION") {
+      const cue = "Chưa phát hiện chuyển động đi bộ";
+      return { status: "adjust", text: cue, speech: cue, progress: 0 };
+    }
+    const count = Math.min(120, Math.max(0, Number(gaitFrames) || 0));
+    const pct = Math.min(100, (count / 120) * 100);
+    if (!qg?.accepted) {
+      return { status: "adjust", text: "Lùi ra giữ toàn thân khi đi bộ", speech: "Lùi ra giữ toàn thân khi đi bộ", progress: pct };
+    }
+    return { status: "gait", text: `Đi bộ tự nhiên · Đã thu ${count}/120 khung`, speech: count < 12 ? "Hãy đi bộ tự nhiên thẳng trục" : "", progress: pct };
+  }
+
+  if (!qg?.accepted) {
+    const cue = qg?.user_prompt_vi || "Đưa toàn thân vào giữa khung hình";
+    return { status: "adjust", text: cue, speech: cue, progress: 0 };
+  }
+  if (["MOVING", "UNSTABLE"].includes(fsm?.hold_status)) {
+    const cue = "Đứng yên để bắt đầu lại 3 giây";
+    return { status: "adjust", text: cue, speech: cue, progress: 0 };
+  }
+
+  const holdS = Number(fsm?.hold_elapsed_s || 0);
+  if (holdS > 0) {
+    const remain = Math.max(0.1, 3.0 - holdS).toFixed(1);
+    const pct = Math.min(100, (holdS / 3.0) * 100);
+    return { status: "locked", text: `Đã khớp · Giữ yên ${remain}s`, speech: holdS < 0.25 ? "Đã khớp. Giữ yên 3 giây" : "", progress: pct };
+  }
+
+  const alignPrompts = {
+    1: "Đứng thẳng chính diện, thả lỏng vai",
+    2: "Quay lưng 180° rồi đứng thẳng",
+    3: "Quay cả người sang ngang. Đứng thẳng, thả lỏng vai và nhìn về một bên",
+    4: "Giữ góc nhìn ngang, để thấy vai–hông–gối–cổ chân gần camera và cúi người về trước"
+  };
+  const cue = alignPrompts[activeStep] || "Điều chỉnh đúng góc tư thế mẫu";
+  return { status: "adjust", text: cue, speech: cue, progress: 0 };
+}
+
+function applyTab1GuidanceUi(guide, legacy = false) {
+  const banner = $("#t1GuideBanner");
+  const textEl = $("#t1GuideText");
+  const fill = $("#t1HoldFill");
+  const stage = $("#t1CamStage");
+  if (banner) {
+    banner.classList.toggle("is-adjust", guide.status === "adjust");
+    banner.classList.toggle("is-locked", guide.status === "locked");
+    banner.classList.toggle("is-gait", guide.status === "gait");
+  }
+  if (textEl && (legacy || textEl.textContent !== guide.text)) textEl.textContent = guide.text;
+  if (fill) {
+    const progress = Math.round(Math.min(100, Math.max(0, guide.progress || 0)));
+    if (legacy) {
+      fill.style.width = `${progress}%`;
+    } else if (fill.dataset.progress !== String(progress)) {
+      fill.dataset.progress = String(progress);
+      fill.style.transform = `scaleX(${progress / 100})`;
+    }
+  }
+  if (stage) {
+    stage.classList.toggle("is-locked", guide.status === "locked");
+    stage.classList.toggle("is-gait", guide.status === "gait");
+  }
+  if (guide.speech) speakGuide(guide.speech);
+}
+
+function captureTab1Evidence(source, pose, step, output, side, mirror) {
+  if (!pose || !output || !source.width) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = source.width;
+  const footerHeight = step <= 2 ? 78 : 56;
+  canvas.height = source.height + footerHeight;
+  const ctx = canvas.getContext("2d");
+  drawPoseFrame(ctx, source.width, source.height, source, pose, { mirror });
+  const points = Object.fromEntries(pose.keypoints.map((k) =>
+    [k.name, [(mirror ? 1 - k.x_norm : k.x_norm) * source.width, k.y_norm * source.height]]));
+  const line = (a, b, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+    ctx.stroke();
+  };
+  const arc = (a, b, c) => {
+    const start = Math.atan2(a[1] - b[1], a[0] - b[0]);
+    const end = Math.atan2(c[1] - b[1], c[0] - b[0]);
+    const sweep = Math.atan2(Math.sin(end - start), Math.cos(end - start));
+    ctx.strokeStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(...b, 20, start, start + sweep, sweep < 0);
+    ctx.stroke();
+  };
+  const midpoint = (a, b) => a.map((value, index) => (value + b[index]) / 2);
+  const degrees = (value) => `${Number(value).toFixed(1)}°`;
+  let caption;
+  if (step === 1 || step === 2) {
+    const { left_shoulder: ls, right_shoulder: rs, left_hip: lh, right_hip: rh } = points;
+    line(ls, rs, "#22d3ee");
+    line(lh, rh, "#f472b6");
+    const hip = midpoint(lh, rh);
+    const shoulder = midpoint(ls, rs);
+    const vertical = [hip[0], shoulder[1]];
+    line(shoulder, hip, "#facc15");
+    line(vertical, hip, "#fff");
+    arc(shoulder, hip, vertical);
+    const { left_knee: lk, right_knee: rk, left_ankle: la, right_ankle: ra } = points;
+    if (lk && rk && la && ra) {
+      line(lk, rk, "#a7f3d0");
+      const ankle = midpoint(la, ra);
+      line(ankle, [ankle[0], hip[1]], "#a7f3d0");
+      line([ankle[0], hip[1]], hip, "#a7f3d0");
+    }
+    caption = `SHD ${output.shd_norm.value.toFixed(3)} · PHD ${output.phd_norm.value.toFixed(3)} · Nghiêng thân ${degrees(output.trunk_tilt.value)}`;
+  } else if (step === 3 || step === 4) {
+    const shoulder = points[`${side}_shoulder`];
+    const vertex = step === 3 ? shoulder : points[`${side}_hip`];
+    const first = step === 3 ? points[`${side}_ear`] : shoulder;
+    const second = step === 3
+      ? [vertex[0] + (first[0] >= vertex[0] ? 1 : -1) * 55, vertex[1]]
+      : points[`${side}_knee`];
+    line(first, vertex, "#22d3ee");
+    line(second, vertex, "#fff");
+    arc(first, vertex, second);
+    caption = step === 3 ? `CVA ${degrees(output.craniovertebral_angle_deg)}`
+      : `Góc vai–hông–gối ${degrees(output.side_forward_bend_angle_deg)}`;
+  } else {
+    const labels = { Negative: "Âm tính", Neutral: "Trung tính", Positive: "Dương tính" };
+    caption = `Dáng đi · ${labels[output.predicted_class] || "Không phân loại"}`;
+  }
+  ctx.fillStyle = "#0b1220";
+  ctx.fillRect(0, source.height, canvas.width, footerHeight);
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 21px system-ui";
+  ctx.fillText(step < 5 ? "Số đo tại khung ảnh" : "Kết quả đoạn đi bộ", 12, source.height + 23);
+  ctx.font = "bold 18px system-ui";
+  if (step <= 2) {
+    const split = caption.lastIndexOf(" · ");
+    ctx.fillText(caption.slice(0, split), 12, source.height + 46);
+    ctx.fillText(caption.slice(split + 3), 12, source.height + 68);
+  } else {
+    ctx.fillText(caption, 12, source.height + 46);
+  }
+  state.t1Evidence[step - 1] = { src: canvas.toDataURL("image/jpeg", 0.85), caption, step };
+}
+
+function renderTab1Evidence() {
+  const gallery = $("#t1EvidenceGallery");
+  const dialog = $("#t1EvidenceDialog");
+  gallery.replaceChildren();
+  for (const evidence of state.t1Evidence || []) {
+    if (!evidence) continue;
+    const label = `Bước ${evidence.step} · ${evidence.caption}`;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "t1-evidence-card";
+    const image = new Image();
+    image.src = evidence.src;
+    image.alt = "";
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    button.append(image, caption);
+    gallery.append(button);
+    button.addEventListener("click", () => {
+      const preview = dialog.querySelector("img");
+      preview.src = evidence.src;
+      preview.alt = label;
+      dialog.showModal();
+    });
+  }
+}
+$("#t1EvidenceDialog")?.addEventListener("close", (event) => {
+  event.currentTarget.querySelector("img").removeAttribute("src");
+});
+
+function renderTab1Summary(fsm, gaitResult) {
+  const outputs = Array.isArray(fsm?.posture_outputs) ? fsm.posture_outputs : [];
+  const front = outputs[0] || {};
+  const rear = outputs[1] || {};
+  const side = outputs[2] || {};
+  const bend = outputs[3] || {};
+  const show = (id, value, digits, suffix = "") => {
+    $(id).textContent = value == null ? "—" : `${value.toFixed(digits)}${suffix}`;
+  };
+  show("#t1SumRearShd", rear.shd_norm?.value, 3);
+  show("#t1SumRearPhd", rear.phd_norm?.value, 3);
+  show("#t1SumRearTilt", rear.trunk_tilt?.value, 1, "°");
+  show("#t1SumBend", bend.side_forward_bend_angle_deg, 1, "°");
+  const alignment = $("#t1SumAlignment");
+  if (alignment) alignment.textContent = [[front, "Mặt trước"], [rear, "Mặt sau"]]
+    .filter(([output]) => output.knee_height_diff_norm && output.pelvis_to_ankles_offset_norm)
+    .map(([output, label]) => `${label} · chênh gối ${output.knee_height_diff_norm.value.toFixed(3)}, lệch tâm hông so với tâm cổ chân ${output.pelvis_to_ankles_offset_norm.value.toFixed(3)} (tỷ lệ chiều dài thân)`)
+    .join(" · ");
+  $("#t1SumStability").textContent = outputs.map((output, index) => output?.stability_ok
+    ? `Bước ${index + 1}: ${output.sample_frames} khung ổn định` : "").filter(Boolean).join(" · ");
+  const tiltMetric = front.trunk_tilt || front.trunk_tilt_deg;
+
+  const shdVal = front.shd_norm?.value;
+  const phdVal = front.phd_norm?.value;
+  const tiltVal = tiltMetric?.value;
+  const cvaVal = side.craniovertebral_angle_deg;
+
+  if ($("#t1SumShd")) $("#t1SumShd").textContent = shdVal != null ? Number(shdVal).toFixed(3) : "--";
+  if ($("#t1SumPhd")) $("#t1SumPhd").textContent = phdVal != null ? Number(phdVal).toFixed(3) : "--";
+  if ($("#t1SumTilt")) $("#t1SumTilt").textContent = tiltVal != null ? `${Number(tiltVal).toFixed(1)}°` : "--°";
+  if ($("#t1SumCva")) $("#t1SumCva").textContent = cvaVal != null ? `${Number(cvaVal).toFixed(1)}°` : "--°";
+
+  const pred = gaitResult?.predicted_class;
+  const sel = gaitResult?.selective_prediction || {};
+  let label = "Chưa đủ độ tin cậy phân loại";
+  let advice = "Hãy thử quét lại trong không gian đủ sáng và đi bộ tự nhiên 5–10 giây. Kết quả chỉ hỗ trợ sàng lọc, không thay thế khám bác sĩ.";
+  if (gaitResult?.gait_status === "SKIPPED_SPACE") {
+    label = "Chưa thực hiện (không gian hẹp — có thể tải clip 5–10s sau)";
+    advice = "";
+  } else if (pred === "Neutral") {
+    label = "Dáng đi · Trung tính";
+  } else if (pred === "Negative") {
+    label = "Mô hình xếp lớp Âm tính";
+    advice = "Duy trì tư thế cân bằng khi học tập và tập các bài phục hồi đối xứng ở Tab 3. Nếu còn băn khoăn, bạn có thể đối chiếu thêm phim X-Quang ở Tab 2.";
+  } else if (pred === "Positive") {
+    label = "Ghi nhận dấu hiệu lệch trục dáng đi · Cần theo dõi";
+    advice = "Khuyên bạn chuyển sang Tab 2 nếu đã có phim X-Quang toàn trục hoặc đặt lịch khám chuyên khoa Chấn thương Chỉnh hình để bác sĩ xác nhận.";
+  }
+  if ($("#t1SumGaitLabel")) $("#t1SumGaitLabel").textContent = label;
+  const confEl = $("#t1SumGaitConf");
+  if (confEl) {
+    if (sel.accepted && sel.confidence != null) {
+      const probability = Number(sel.confidence) * 100;
+      const display = probability > 99.9 ? ">99,9" : probability.toFixed(1).replace(".", ",");
+      confEl.textContent = `Điểm mô hình (softmax) ${display}%`;
+      confEl.title = "Điểm của lớp dự đoán, chưa hiệu chuẩn trên webcam";
+      confEl.classList.remove("is-hidden");
+    } else {
+      confEl.classList.add("is-hidden");
+    }
+  }
+  if ($("#t1SumAdvice")) $("#t1SumAdvice").textContent = advice;
+}
+
+function finishTab1Scan(fsm, gaitResult, saved) {
+  if (!gaitResult) return;
+  const summaryPanel = $("#t1ScanSummaryPanel");
+  const alreadyOpen = summaryPanel && !summaryPanel.classList.contains("is-hidden");
+  if (alreadyOpen) return;
+
+  $$("[data-t1-step]").forEach((c) => {
+    if (Number(c.dataset.t1Step) === 5 && gaitResult.gait_status !== "SKIPPED_SPACE") c.classList.add("is-done");
+  });
+  state.lastTab1Result = { fsm, gait: gaitResult };
+  $("#t1SummaryPdfBtn").disabled = !saved;
+  $("#t1SaveNotice").textContent = saved ? "" : "Chưa lưu vào hồ sơ. PDF của lượt quét này chưa sẵn sàng.";
+  state.hasCompletedScan = true;
+  renderTab1Summary(fsm, gaitResult);
+  renderTab1Evidence();
+  $("#t1KpiStrip")?.classList.add("is-hidden");
+  const frontShd = fsm.posture_outputs?.[0]?.shd_norm?.value;
+  if (frontShd != null) {
+    $("#profTab1Summary").textContent = `Vai ${frontShd.toFixed(3)}`;
+  }
+  updateFooterDockVisibility(true, Boolean(state.lastXray));
+  playChime("done");
+  speakGuide("Hoàn tất lượt sàng lọc.", { force: true });
+  stopTab1Cam();
+  $("#t1GaitActions")?.classList.add("is-hidden");
+  $("#t1ScanGrid")?.classList.add("is-hidden");
+  summaryPanel?.classList.remove("is-hidden");
+  refreshProfile().catch(() => {});
+}
+
+function resetTab1ScanUi() {
+  stopTab1Cam();
+  state.t1Evidence = [];
+  $("#t1EvidenceGallery")?.replaceChildren();
+  $("#t1KpiStrip")?.classList.add("is-hidden");
+  state.t1LastAutoStep = 1;
+  state.t1LastSpoken = "";
+  state.t1LastSpokenAt = 0;
+  $$("[data-t1-step]").forEach((c) => c.classList.remove("is-done"));
+  $("#t1ScanSummaryPanel")?.classList.add("is-hidden");
+  $("#t1ScanGrid")?.classList.remove("is-hidden");
+  setTab1StepUi(1);
+  applyTab1GuidanceUi({ status: "adjust", text: "Đưa toàn thân vào khung hình", speech: "", progress: 0 });
+  if (isWorkspaceVisible() && $("#tab1")?.classList.contains("is-active") && state.t1Mode === "scan") {
+    startTab1Cam();
+  }
+}
+
+function setTab1Mode(mode = "scan") {
+  const norm = mode === "webcam" ? "scan" : mode;
+  state.t1Mode = norm;
+  if (norm !== "scan") stopTab1Cam();
+  $$("[data-t1-mode]").forEach((btn) => {
+    const on = btn.dataset.t1Mode === norm;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-selected", String(on));
+  });
+  $("#t1ModeWebcam")?.classList.toggle("is-hidden", norm !== "scan");
+  $("#t1ModeUpload")?.classList.toggle("is-hidden", norm !== "upload");
+  if (norm === "scan" && isWorkspaceVisible() && $("#tab1")?.classList.contains("is-active")) {
+    startTab1Cam();
+  }
+}
+
+function setTab1UploadKind(kind = "photo") {
+  $$("[data-t1-upload]").forEach((btn) => {
+    const on = btn.dataset.t1Upload === kind;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-selected", String(on));
+  });
+  $("#t1UploadPhotoPane")?.classList.toggle("is-hidden", kind !== "photo");
+  $("#t1UploadClipPane")?.classList.toggle("is-hidden", kind !== "clip");
+  $("#t1GuidePhoto")?.classList.toggle("is-hidden", kind !== "photo");
+  $("#t1GuideClip")?.classList.toggle("is-hidden", kind !== "clip");
+}
+
+function wireRefToggle(gridSel, closeBtnSel, openBtnSel) {
+  const grid = $(gridSel);
+  const closeBtn = $(closeBtnSel);
+  const openBtn = $(openBtnSel);
+  if (!grid || !closeBtn || !openBtn) return;
+  closeBtn.addEventListener("click", () => grid.classList.add("is-ref-closed"));
+  openBtn.addEventListener("click", () => grid.classList.remove("is-ref-closed"));
+}
+
+$$("[data-t1-mode]").forEach((btn) => {
+  btn.addEventListener("click", () => setTab1Mode(btn.dataset.t1Mode));
+});
+$$("[data-t1-upload]").forEach((btn) => {
+  btn.addEventListener("click", () => setTab1UploadKind(btn.dataset.t1Upload));
+});
+wireRefToggle("#t1ScanGrid", "#t1RefCloseBtn", "#t1RefOpenBtn");
+wireRefToggle("#t3MirrorGrid", "#t3RefCloseBtn", "#t3RefOpenBtn");
+
+const TAB1_RENDER_AB_ORDER = ["legacy", "optimized", "optimized", "legacy",
+  "optimized", "legacy", "legacy", "optimized"];
+const TAB1_CADENCE_AB_ORDER = [34, 55, 55, 34, 55, 34, 34, 55];
+const TAB1_BUILD_AB_ORDERS = [
+  ["old34", "new34", "old55", "new55", "new34", "old34", "new55", "old55"],
+  ["new55", "old55", "new34", "old34", "old55", "new55", "old34", "new34"],
+  ["old55", "new55", "old34", "new34", "new55", "old55", "new34", "old34"],
+];
+const TAB1_RENDER_AB_BLOCK_MS = 5000;
+const TAB1_RENDER_AB_WARMUP_MS = 900;
+
+function tab1RenderAbBlock(startedAt, sampledAt, order = TAB1_RENDER_AB_ORDER) {
+  const elapsed = sampledAt - startedAt;
+  if (elapsed < 0 || !Number.isFinite(elapsed)) return null;
+  const index = Math.floor(elapsed / TAB1_RENDER_AB_BLOCK_MS);
+  if (index >= order.length) return null;
+  return {
+    index, arm: order[index],
+    warmup: elapsed % TAB1_RENDER_AB_BLOCK_MS < TAB1_RENDER_AB_WARMUP_MS,
+  };
+}
+
+function createTab1TimingProbe(video, renderAb = null) {
+  if (new URLSearchParams(location.search).get("debug") !== "1") return null;
+  const rows = [];
+  let lastMessage;
+  let lastSampledAt;
+  const liveDownload = $("#t1TimingDownloadLive");
+  liveDownload.disabled = true;
+  liveDownload.classList.remove("is-hidden");
+  const stats = (values) => {
+    if (!values.length) return { n: 0 };
+    const sorted = [...values].sort((a, b) => a - b);
+    const median = (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2;
+    const mean = sorted.reduce((sum, value) => sum + value, 0) / sorted.length;
+    return { n: sorted.length, median_ms: median, mean_ms: mean, p95_ms: sorted[Math.ceil(.95 * sorted.length) - 1] };
+  };
+  const resolution = [video.videoWidth, video.videoHeight];
+  const trackSettings = video.srcObject?.getVideoTracks?.()[0]?.getSettings?.() || {};
+  const buildReport = (message, completed) => {
+    const pass1 = rows.filter((item) => !item.gait_score);
+    const stageKeys = ["encode_ms", "capture_admission_ms", "capture_draw_ms", "capture_snapshot_ms", "worker_roundtrip_ms",
+      "worker_draw_ms", "jpeg_ms", "wire_and_server_ms", "decode_ms", "pose_ms",
+      "pose_prepare_ms", "pose_inference_ms", "pose_post_ms",
+      "rules_ms", "browser_ui_ms", "paint_wait_ms", "paint_first_raf_ms", "paint_second_raf_gap_ms"];
+    const measure = (key, frames = pass1) => stats(frames.map((item) => item[key]).filter(Number.isFinite));
+    const tail = pass1.filter((item) => Number.isFinite(item.capture_to_paint_proxy_ms))
+      .sort((a, b) => b.capture_to_paint_proxy_ms - a.capture_to_paint_proxy_ms)
+      .slice(0, Math.ceil(pass1.length * .05));
+    return {
+      browser: navigator.userAgent, resolution,
+      camera_settings: { width: trackSettings.width, height: trackSettings.height, fps: trackSettings.frameRate },
+      audio: tab1VietnameseVoice?.lang || "beep",
+      scan_completed: completed,
+      measurement: "Before webcam canvas sampling to second animation-frame callback after UI update",
+      capture_to_paint_proxy: measure("capture_to_paint_proxy_ms"),
+      capture_interval: measure("capture_interval_ms"),
+      server: measure("server_ms"),
+      quality_accepted_proxy: measure("capture_to_paint_proxy_ms",
+        pass1.filter((item) => item.accepted)),
+      stages: Object.fromEntries(stageKeys.map((key) => [key, measure(key)])),
+      slowest_five_percent: Object.fromEntries(stageKeys.map((key) => [key, measure(key, tail)])),
+      gait_status: message.gait_result?.gait_status,
+      max_gait_buffer_frames: rows.reduce((max, item) => Math.max(max, item.gait_buffer_frames || 0), 0),
+      stationary_warning_frames: rows.filter((item) => item.motion_status === "NO_WALKING_MOTION").length,
+      gait_scoring_frame: rows.find((item) => item.gait_score),
+      posture_outputs: message.fsm.posture_outputs,
+      evidence_captions: state.t1Evidence.filter(Boolean).map((item) => item.caption),
+      ...(renderAb && { render_ab: {
+        completed: renderAb.completed,
+        block_ms: TAB1_RENDER_AB_BLOCK_MS, warmup_ms: TAB1_RENDER_AB_WARMUP_MS,
+        order: renderAb.order || TAB1_RENDER_AB_ORDER,
+        factor: renderAb.factor || "renderer",
+      } }),
+      rows,
+    };
+  };
+  const download = (report) => {
+    const file = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = file;
+    const timestamp = new Date().toISOString().replaceAll(":", "-");
+    const status = report.render_ab?.completed && ["capture_period_ms", "build_and_capture_period_ms", "capture_schedule_and_period_ms"].includes(report.render_ab.factor)
+      ? "cadence-ab" : report.scan_completed ? "completed" : "partial";
+    link.download = `posebalance-tab1-${status}-${timestamp}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(file), 1000);
+  };
+  liveDownload.onclick = () => {
+    if (lastMessage) download(buildReport(lastMessage, false));
+  };
+  const finish = (message) => {
+    const report = buildReport(message, true);
+    liveDownload.classList.add("is-hidden");
+    const { rows: measurements, ...summary } = report;
+    $("#t1TimingReport").textContent = JSON.stringify({
+      ...summary, captured_frames: measurements.length,
+    }, null, 2);
+    $("#t1TimingDownloadFinal").onclick = () => download(report);
+    $("#t1TimingDetails").classList.remove("is-hidden");
+  };
+  const record = (sampledAt, sentAt, receivedAt, message, block, captureProfile) => {
+    if (!Number.isFinite(sampledAt) || document.hidden) return;
+    const { fsm, quality_gate: quality, step, latency_ms: serverMs } = message;
+    const drawnAt = performance.now();
+    const row = { ...captureProfile, step: fsm.completed_step || step, server_ms: serverMs,
+      capture_interval_ms: Number.isFinite(lastSampledAt) ? sampledAt - lastSampledAt : undefined,
+      encode_ms: sentAt - sampledAt, wire_and_server_ms: receivedAt - sentAt,
+      browser_ui_ms: drawnAt - receivedAt, decode_ms: message.stage_ms?.decode,
+      pose_ms: message.stage_ms?.pose, rules_ms: message.stage_ms?.rules,
+      pose_prepare_ms: message.stage_ms?.pose_prepare, pose_inference_ms: message.stage_ms?.pose_inference,
+      pose_post_ms: message.stage_ms?.pose_post, accepted: quality?.accepted === true,
+      reuse_rgb_buffer: message.stage_ms?.reuse_rgb_buffer,
+      completed_step: fsm.completed_step || null, gait_score: Boolean(message.gait_evidence_frame),
+      motion_status: message.gait_motion_status, gait_buffer_frames: message.gait_buffer_frames,
+      ...(block && { render_block: block.index, render_arm: block.arm,
+        render_warmup: block.warmup, capture_epoch_ms: performance.timeOrigin + sampledAt }),
+      cooldown_s: fsm.cooldown_remaining_s, hold_s: fsm.hold_elapsed_s,
+      hold_status: fsm.hold_status || null, reasons: quality?.rejection_reasons || [] };
+    lastSampledAt = sampledAt;
+    requestAnimationFrame(() => {
+      const firstRafAt = performance.now();
+      requestAnimationFrame(() => {
+        if (document.hidden) return;
+        const paintedAt = performance.now();
+        row.capture_to_paint_proxy_ms = paintedAt - sampledAt;
+        row.paint_wait_ms = paintedAt - drawnAt;
+        row.paint_first_raf_ms = firstRafAt - drawnAt;
+        row.paint_second_raf_gap_ms = paintedAt - firstRafAt;
+        rows.push(row);
+        if (!lastMessage) liveDownload.disabled = false;
+        lastMessage = message;
+        if (message.gait_result) finish(message);
+      });
+    });
+  };
+  return { record, finish, downloadSnapshot: liveDownload.onclick };
+
+}
+
+async function startTab1Cam() {
+  if (IS_STATIC_PAGES) {
+    ensureStaticPagesBanner();
+    $("#t1CamOverlay")?.classList.remove("is-hidden");
+    const fsmEl = $("#t1FsmState");
+    const hintEl = $("#t1HintText");
+    if (fsmEl) fsmEl.textContent = "Chế độ tĩnh GitHub Pages";
+    if (hintEl) hintEl.textContent = STATIC_BACKEND_NOTE_VI;
+    return;
+  }
+  if (state.t1Starting || state.t1Ws) return;
+  if ($("#t1ScanSummaryPanel") && !$("#t1ScanSummaryPanel").classList.contains("is-hidden")) return;
+  state.t1Starting = true;
+  $("#t1CamOverlay")?.classList.add("is-hidden");
+  try {
+    if (!state.sessionToken) await initSession();
+    state.t1Stream = await acquireCameraStream(state.t1FacingMode);
+    await updateCameraFlipAvailability();
+    const v = $("#t1WebcamVideo");
+    v.srcObject = state.t1Stream;
+    await v.play();
+    let c = $("#t1OverlayCanvas");
+    const stage = $("#t1CamStage");
+    let overlayContext = c.getContext("2d", { alpha: false });
+    const latencyHud = $("#t1LatencyHud");
+    const stageHud = $("#t1FsmState");
+    syncCanvasToVideo(c, v, stage);
+    drawPoseFrame(overlayContext, c.width, c.height, v, null, { mirror: state.t1FacingMode === "user" });
+
+    state.t1Evidence = [];
+    $("#t1TimingDetails")?.classList.add("is-hidden");
+    const params = new URLSearchParams(location.search);
+    const debug = params.get("debug") === "1";
+    const jpegCapture = createWebcamJpegCapture(v, debug && params.get("jpeg") === "worker", debug && params.get("fresh") === "1");
+    state.t1Capture = jpegCapture;
+    await jpegCapture.ready();
+    if (state.t1Capture !== jpegCapture) return;
+    const sentFrame = jpegCapture.canvas;
+    const buildOrder = debug ? TAB1_BUILD_AB_ORDERS[Number(params.get("abBuild")) - 1] : null;
+    const phaseOrder = !buildOrder && debug ? TAB1_BUILD_AB_ORDERS[Number(params.get("abRaf")) - 1] : null;
+    const comparisonOrder = buildOrder || phaseOrder;
+    const cadenceAb = Boolean(comparisonOrder) || (debug && params.get("abCadence") === "1");
+    const renderAb = cadenceAb || (params.get("debug") === "1" && params.get("abRender") === "1")
+      ? { startedAt: null, completed: false, renderedArm: "optimized",
+        factor: buildOrder ? "build_and_capture_period_ms" : phaseOrder ? "capture_schedule_and_period_ms"
+          : cadenceAb ? "capture_period_ms" : "renderer",
+        order: comparisonOrder || (cadenceAb ? TAB1_CADENCE_AB_ORDER : TAB1_RENDER_AB_ORDER) } : null;
+    const renderAbStatus = $("#t1RenderAbStatus");
+    if (renderAbStatus) {
+      renderAbStatus.classList.toggle("is-hidden", !renderAb);
+      renderAbStatus.textContent = renderAb ? "A/B · Đứng chính diện, giữ nguyên tư thế đến khi hoàn tất." : "";
+    }
+    stage.classList.remove("tab1-render-legacy");
+    const recordTiming = createTab1TimingProbe(v, renderAb);
+    $("#t1StartGait").disabled = false;
+    let sampledAt, sentAt, renderBlock, captureProfile;
+    let rgbBufferEnabled = false;
+    const stepButtons = $$("[data-t1-step]");
+    setTab1StepUi(1);
+    $$("[data-t1-step]").forEach((btn) => { btn.disabled = true; btn.classList.remove("is-done"); });
+    state.t1LastAutoStep = 1;
+    const ws = new WebSocket(wsUrl("/ws/tab1/posture"));
+    state.t1Ws = ws;
+    ws.onopen = () => ws.send(JSON.stringify({ type: "config", session_token: state.sessionToken, debug_timing: Boolean(recordTiming) }));
+    ws.onmessage = (ev) => {
+      if (state.t1Ws !== ws) return;
+      const receivedAt = recordTiming ? performance.now() : 0;
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "config_ack") {
+        $("#t1StartGait").disabled = msg.gait_motion_status !== "WAITING_FOR_START";
+        if (msg.gait_result) {
+          finishTab1Scan(msg.fsm, msg.gait_result, msg.saved);
+          if (recordTiming) requestAnimationFrame(() => requestAnimationFrame(() => recordTiming.finish(msg)));
+        }
+        return;
+      }
+      state.t1Busy = false;
+      if (msg.type !== "tab1_frame") return;
+      if (renderAb && renderAb.startedAt === null && msg.fsm?.completed_step === 1) {
+        renderAb.startedAt = performance.now() + 2250;
+      }
+      if (!cadenceAb && renderBlock && renderAb.renderedArm !== renderBlock.arm) {
+        renderAb.renderedArm = renderBlock.arm;
+        const legacy = renderBlock.arm === "legacy";
+        stage.classList.toggle("tab1-render-legacy", legacy);
+        const fill = $("#t1HoldFill");
+        fill.style.width = "";
+        fill.style.transform = "";
+        delete fill.dataset.progress;
+        const replacement = c.cloneNode(false);
+        c.replaceWith(replacement);
+        c = replacement;
+        overlayContext = legacy ? c.getContext("2d") : c.getContext("2d", { alpha: false });
+      }
+      if (renderBlock) {
+        const status = `A/B · Giữ nguyên chính diện · Khối ${renderBlock.index + 1}/${TAB1_RENDER_AB_ORDER.length}`;
+        if (renderAbStatus.textContent !== status) renderAbStatus.textContent = status;
+      }
+      const canvas = c;
+      if (canvas.width !== sentFrame.width || canvas.height !== sentFrame.height) {
+        canvas.width = sentFrame.width;
+        canvas.height = sentFrame.height;
+      }
+      const qg = msg.quality_gate || {};
+      const fsm = msg.fsm || {};
+      const cps = Array.isArray(fsm.checkpoints) ? fsm.checkpoints : [];
+      const candidate = Boolean(buildOrder && renderBlock?.arm.startsWith("new"));
+      (candidate ? stepButtons : $$("[data-t1-step]")).forEach((btn) => {
+        const num = Number(btn.dataset.t1Step);
+        const passed = cps.some((cp) => Number(cp.number) === num && cp.status === "PASS");
+        if (passed && (!candidate || !btn.classList.contains("is-done"))) btn.classList.add("is-done");
+      });
+
+      const autoStep = FSM_STATE_TO_STEP[fsm.state] || Number($("[data-t1-step].is-active")?.dataset.t1Step || 1);
+      if (fsm.completed_step) playChime("step");
+      if (autoStep > state.t1LastAutoStep && !fsm.cooldown_remaining_s) {
+        const prevStep = state.t1LastAutoStep;
+        state.t1LastAutoStep = autoStep;
+        setTab1StepUi(autoStep);
+        if (tab1VietnameseVoice && !renderAb) {
+          speakGuide(`Hoàn thành bước ${prevStep}. Chuyển sang bước ${autoStep}`, { force: true });
+        }
+      }
+
+      const mirror = state.t1FacingMode === "user";
+      const legacy = renderBlock?.arm === "legacy";
+      drawPoseFrame(legacy ? canvas.getContext("2d") : overlayContext,
+        canvas.width, canvas.height, sentFrame, msg.pose_frame, { mirror, batchStandingOverlay: candidate });
+      const guide = computeLiveGuidance(qg, fsm, autoStep, msg.gait_buffer_frames, msg.gait_motion_status);
+      if (renderAb && autoStep >= 2) {
+        guide.text = "Giữ nguyên chính diện để đo A/B";
+        guide.speech = "";
+      }
+      applyTab1GuidanceUi(guide, legacy);
+
+      if (legacy || !latencyHud.classList.contains("is-hidden")) latencyHud.textContent = `${msg.latency_ms} ms`;
+      const stateLabel = friendlyFsm(fsm.state);
+      if (legacy || stageHud.textContent !== stateLabel) stageHud.textContent = stateLabel;
+      if (fsm.completed_step) {
+        captureTab1Evidence(sentFrame, msg.pose_frame, fsm.completed_step,
+          fsm.measurement_frame, fsm.measurement_side, mirror);
+      }
+      if (msg.gait_evidence_frame) {
+        captureTab1Evidence(sentFrame, msg.pose_frame, 5, msg.gait_result, null, mirror);
+      }
+      const po = fsm.posture_output || {};
+      const kpiStrip = $("#t1KpiStrip");
+      if (!candidate || !kpiStrip?.classList.contains("is-hidden")) kpiStrip?.classList.add("is-hidden");
+      if ((autoStep === 1 || autoStep === 2) && po.shd_norm?.value != null) {
+        setTab1Kpi("shd", Number(po.shd_norm.value).toFixed(3));
+        setTab1Kpi("phd", Number(po.phd_norm.value).toFixed(3));
+        setTab1Kpi("tilt", `${Number(po.trunk_tilt.value).toFixed(1)}°`);
+        setTab1Kpi("cva", "—");
+      }
+      if (autoStep === 3 && po.craniovertebral_angle_deg != null) {
+        for (const key of ["shd", "phd", "tilt"]) setTab1Kpi(key, "—");
+        setTab1Kpi("cva", `${Number(po.craniovertebral_angle_deg).toFixed(1)}°`);
+      }
+      const debugView = $("#t1EvidenceJson");
+      if (recordTiming && (msg.gait_result || fsm.completed_step || debugView.closest("details")?.open)) {
+        debugView.textContent = JSON.stringify(msg.gait_result || fsm, null, 2);
+      }
+      if (msg.gait_result) {
+        finishTab1Scan(fsm, msg.gait_result, msg.saved);
+      }
+      recordTiming?.record(sampledAt, sentAt, receivedAt, msg, renderBlock, captureProfile);
+    };
+    ws.onclose = () => { if (state.t1Ws === ws) stopTab1Cam(); };
+    const captureTick = async () => {
+      if (!state.t1Ws || state.t1Ws.readyState !== WebSocket.OPEN || state.t1Busy) return;
+      if (recordTiming) sampledAt = performance.now();
+      if (renderAb && renderAb.startedAt !== null) {
+        if (sampledAt - renderAb.startedAt >= renderAb.order.length * TAB1_RENDER_AB_BLOCK_MS) {
+          renderAb.completed = true;
+          renderAbStatus.textContent = "A/B đã hoàn tất · Tải số đo để đối chiếu.";
+          stopTab1Cam();
+          if (cadenceAb) requestAnimationFrame(() => requestAnimationFrame(recordTiming.downloadSnapshot));
+          return;
+        }
+        renderBlock = tab1RenderAbBlock(renderAb.startedAt, sampledAt, renderAb.order);
+      }
+      if (!jpegCapture.hasFreshFrame()) return;
+      state.t1Busy = true;
+      const rafAdmission = Boolean(phaseOrder && renderBlock?.arm.startsWith("new"));
+      let admissionWaitMs = 0;
+      if (rafAdmission) {
+        // sampledAt stays at the original timer tick for the latency gate.
+        const admitted = await new Promise((resolve) => {
+          const handle = requestAnimationFrame(() => {
+            state.t1CancelAdmission = null;
+            resolve(true);
+          });
+          state.t1CancelAdmission = () => {
+            cancelAnimationFrame(handle);
+            resolve(false);
+          };
+        });
+        if (!admitted || state.t1Ws !== ws) return;
+        admissionWaitMs = performance.now() - sampledAt;
+      }
+      const captured = await jpegCapture.capture().catch(() => null);
+      if (state.t1Ws !== ws) return;
+      if (captured && ws.readyState === WebSocket.OPEN) {
+        captureProfile = { ...captured.profile, capture_admission_ms: admissionWaitMs,
+          capture_scheduler: rafAdmission ? "raf" : "timer" };
+        const reuseRgb = Boolean(buildOrder && renderBlock?.arm.startsWith("new"));
+        if (reuseRgb !== rgbBufferEnabled) {
+          ws.send(JSON.stringify({ type: "config", debug_timing: true, reuse_rgb_buffer: reuseRgb }));
+          rgbBufferEnabled = reuseRgb;
+        }
+        if (recordTiming) sentAt = performance.now();
+        ws.send(captured.blob);
+      } else state.t1Busy = false;
+    };
+    if (cadenceAb) {
+      let interval = 34;
+      const cadenceTick = () => {
+        void captureTick();
+        if (state.t1Ws !== ws || !renderBlock) return;
+        const nextInterval = comparisonOrder ? Number(renderBlock.arm.slice(3)) : renderBlock.arm;
+        if (nextInterval === interval) return;
+        interval = nextInterval;
+        clearInterval(state.t1Timer);
+        state.t1Timer = setInterval(cadenceTick, interval);
+      };
+      state.t1Timer = setInterval(cadenceTick, interval);
+    } else {
+      state.t1Timer = setInterval(captureTick, 55);
+    }
+  } catch (err) {
+    stopTab1Cam();
+    const msgEl = $("#t1CamOverlayMsg");
+    if (msgEl) {
+      msgEl.textContent = err?.name === "NotAllowedError"
+        ? "Trình duyệt đang chặn quyền Camera. Hãy cho phép quyền rồi bấm Bật Camera."
+        : "Chưa kết nối được Camera. Kiểm tra thiết bị rồi bấm Bật Camera.";
+    }
+    $("#t1CamOverlay")?.classList.remove("is-hidden");
+  } finally {
+    state.t1Starting = false;
+  }
+}
+
+function stopTab1Cam() {
+  clearInterval(state.t1Timer);
+  state.t1Timer = null;
+  state.t1CancelAdmission?.();
+  state.t1CancelAdmission = null;
+  state.t1Capture?.close();
+  state.t1Capture = null;
+  state.t1Busy = false;
+  if (state.t1Ws) {
+    const ws = state.t1Ws;
+    state.t1Ws = null;
+    ws.onclose = null;
+    ws.close();
+  }
+  if (state.t1Stream) {
+    state.t1Stream.getTracks().forEach((t) => t.stop());
+    state.t1Stream = null;
+  }
+  $("#t1CamOverlay")?.classList.remove("is-hidden");
+}
+
+$("#t1CamToggle")?.addEventListener("click", () => startTab1Cam());
+$("#t1FlipCamBtn")?.addEventListener("click", async () => {
+  stopTab1Cam();
+  state.t1FacingMode = state.t1FacingMode === "user" ? "environment" : "user";
+  updateFlipLabel("#t1FlipCamBtn", state.t1FacingMode);
+  await startTab1Cam();
+});
+
+$("#t1VoiceToggle")?.addEventListener("click", () => {
+  state.t1VoiceEnabled = !state.t1VoiceEnabled;
+  const btn = $("#t1VoiceToggle");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(state.t1VoiceEnabled));
+    btn.classList.toggle("is-muted", !state.t1VoiceEnabled);
+  }
+  if (!state.t1VoiceEnabled && "speechSynthesis" in window) {
+    try { window.speechSynthesis.cancel(); } catch {}
+  }
+});
+
+$("#t1TestAudio")?.addEventListener("click", () => {
+  refreshTab1Voice();
+  const status = $("#t1AudioStatus");
+  if (!state.t1VoiceEnabled) {
+    status.textContent = "Bật loa hướng dẫn để nghe thử.";
+  } else if (tab1VietnameseVoice && typeof SpeechSynthesisUtterance !== "undefined") {
+    const name = tab1VietnameseVoice.name;
+    const labels = {
+      started: "Đang phát câu tiếng Việt",
+      ended: "Đã phát xong câu tiếng Việt",
+      interrupted: "Đã dừng câu thử",
+      error: "Lỗi phát giọng Việt · dùng tiếng bíp",
+    };
+    status.textContent = `Đang chuẩn bị phát · ${name}`;
+    speakGuide("Đây là giọng hướng dẫn tiếng Việt của PoseBalance.", {
+      force: true,
+      onPlayback: (event) => { status.textContent = `${labels[event]} · ${name}`; },
+    });
+  } else {
+    playChime("cue");
+    status.textContent = "Đã gửi tiếng bíp thử.";
+  }
+});
+
+$("#t1StartGait")?.addEventListener("click", () => {
+  if (state.t1Ws?.readyState !== WebSocket.OPEN) return;
+  $("#t1StartGait").disabled = true;
+  state.t1Ws.send(JSON.stringify({ type: "start_gait" }));
+});
+
+$("#t1SkipGait")?.addEventListener("click", () => {
+  if (state.t1Ws?.readyState === WebSocket.OPEN) state.t1Ws.send(JSON.stringify({ type: "skip_gait" }));
+});
+for (const selector of ["#t1GoClip", "#t1SummaryGoClip"]) {
+  $(selector)?.addEventListener("click", () => {
+    setTab1Mode("upload");
+    setTab1UploadKind("clip");
+  });
+}
+function previewTab1RearBend(file) {
+  const preview = $("#t1RearBendPreview");
+  const resultEl = $("#t1RearBendResult");
+  if (!preview) return;
+  if (preview.hasAttribute("src") && preview.src.startsWith("blob:")) URL.revokeObjectURL(preview.src);
+  preview.removeAttribute("src");
+  preview.onclick = null;
+  preview.classList.toggle("is-hidden", !file);
+  if (!file) {
+    if (resultEl) {
+      resultEl.textContent = "";
+      resultEl.classList.add("is-hidden");
+    }
+    return;
+  }
+  const localUrl = URL.createObjectURL(file);
+  preview.src = localUrl;
+  resultEl.textContent = "Bấm hai điểm trên cùng một đường ngang thật, ví dụ cạnh bàn đã cân bằng. Không dùng đường vai hoặc lưng.";
+  resultEl.classList.remove("is-hidden");
+  let firstPoint;
+  preview.onclick = (event) => {
+    const rect = preview.getBoundingClientRect();
+    const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    if (!firstPoint) {
+      firstPoint = point;
+      resultEl.textContent = "Chọn điểm thứ hai trên cùng đường ngang, cách điểm đầu ít nhất 1/4 bề rộng ảnh.";
+      return;
+    }
+    const dx = point.x - firstPoint.x;
+    const dy = point.y - firstPoint.y;
+    firstPoint = null;
+    if (Math.abs(dx) < rect.width / 4) {
+      resultEl.textContent = "Hai điểm quá gần. Hãy chọn lại hai điểm xa hơn trên cùng đường ngang.";
+      return;
+    }
+    const roll = Math.atan(dy / dx) * 180 / Math.PI;
+    analyzeTab1RearBend(file, localUrl, preview, resultEl, roll);
+  };
+}
+
+async function analyzeTab1RearBend(file, localUrl, preview, resultEl, roll) {
+  if (IS_STATIC_PAGES) {
+    if (resultEl) resultEl.textContent = STATIC_BACKEND_NOTE_VI;
+    return;
+  }
+  resultEl.textContent = "Đang kiểm tra đường chuẩn và đường viền ảnh...";
+  try {
+    const res = await fetch(`/api/tab1/rear-bend?level_roll_deg=${encodeURIComponent(roll)}`, {
+      method: "POST", body: file, headers: { "Content-Type": file.type || "application/octet-stream" },
+    });
+    const data = await res.json();
+    if (preview.getAttribute("src") !== localUrl) return;
+    if (!res.ok) {
+      if (resultEl) resultEl.textContent = data.detail || "Không thể phân tích ảnh lưng 2D.";
+      return;
+    }
+    if (data.accepted) {
+      preview.onclick = null;
+      if (data.annotated_preview_data_url) {
+        if (preview.src.startsWith("blob:")) URL.revokeObjectURL(preview.src);
+        preview.src = data.annotated_preview_data_url;
+      }
+      if (resultEl) {
+        const tilt = data.back_contour_tilt_deg != null ? `${Number(data.back_contour_tilt_deg).toFixed(1)}°` : "--°";
+        const ratio = data.back_height_asym_ratio != null ? Number(data.back_height_asym_ratio).toFixed(3) : "--";
+        const sideLabel = data.higher_side_label_vi || "";
+        resultEl.textContent = `Đường viền trên ảnh (thử nghiệm): ${tilt} · Tỷ lệ chênh cao: ${ratio} · ${sideLabel}`;
+      }
+    } else if (resultEl) {
+      resultEl.textContent = data.user_prompt_vi || "Chưa tách được đường viền lưng rõ nét; hãy thử ảnh nền sáng gọn hơn.";
+    }
+  } catch {
+    if (resultEl && preview.getAttribute("src") === localUrl) {
+      resultEl.textContent = "Chưa kết nối được máy chủ để đo đường viền lưng 2D.";
+    }
+  }
+}
+
+$("#t1RearBendPhoto")?.addEventListener("change", (event) =>
+  previewTab1RearBend(event.currentTarget.files[0]));
+$("#t1RescanBtn")?.addEventListener("click", () => {
+  const photo = $("#t1RearBendPhoto");
+  if (photo) photo.value = "";
+  previewTab1RearBend(null);
+  resetTab1ScanUi();
+});
+$("#t1GotoXrayBtn")?.addEventListener("click", () => activateTab("tab2"));
+$("#t1SummaryPdfBtn")?.addEventListener("click", () => {
+  if (IS_STATIC_PAGES) { ensureStaticPagesBanner(); return; }
+  window.open(`/api/profile/report.pdf?profile_id=${encodeURIComponent(state.profileId)}`, "_blank");
+});
+
+$("#t1PhotoForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (IS_STATIC_PAGES) { $("#t1PhotoResult").textContent = STATIC_BACKEND_NOTE_VI; return; }
+  const file = $("#t1PhotoInput").files[0];
+  if (!file) { $("#t1PhotoResult").textContent = "Vui lòng chọn hoặc kéo thả một bức ảnh trước."; return; }
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("view_mode", $("#t1PhotoView").value);
+  fd.append("profile_id", state.profileId);
+  $("#t1PhotoResult").textContent = "Đang đo cân bằng tư thế từ ảnh...";
+  const res = await fetch("/api/tab1/photo", { method: "POST", body: fd, headers: authHeaders() });
+  const data = await res.json();
+  if (data.accepted && data.posture_output) {
+    const po = data.posture_output;
+    const tiltMetric = po.trunk_tilt || po.trunk_tilt_deg;
+    const tiltText = tiltMetric?.value != null ? Number(tiltMetric.value).toFixed(1) : "--";
+    setTab1Kpi("shd", Number(po.shd_norm.value).toFixed(3));
+    setTab1Kpi("phd", Number(po.phd_norm.value).toFixed(3));
+    setTab1Kpi("tilt", `${tiltText}°`);
+    state.hasCompletedScan = true;
+    $("#t1PhotoResult").textContent = `Đạt chuẩn · Cân bằng vai: ${po.shd_norm.value.toFixed(3)}, Hông: ${po.phd_norm.value.toFixed(3)}, Nghiêng thân: ${tiltText}°`;
+    await refreshProfile();
+  } else {
+    $("#t1PhotoResult").textContent = data.user_prompt_vi || "Hãy chụp lại ảnh toàn thân rõ nét hơn.";
+  }
+  $("#t1EvidenceJson").textContent = JSON.stringify(data, null, 2);
+});
+
+$("#t1ClipForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (IS_STATIC_PAGES) { $("#t1ClipResult").textContent = STATIC_BACKEND_NOTE_VI; return; }
+  const file = $("#t1ClipInput").files[0];
+  if (!file) { $("#t1ClipResult").textContent = "Vui lòng chọn hoặc kéo thả một video đi bộ trước."; return; }
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("profile_id", state.profileId);
+  $("#t1ClipResult").textContent = "Đang phân tích dáng đi từ clip...";
+  const res = await fetch("/api/tab1/clip", { method: "POST", body: fd, headers: authHeaders() });
+  const data = await res.json();
+  const gs = data.gait_screening || {};
+  state.hasCompletedScan = Boolean(gs.predicted_class);
+  $("#t1ClipResult").textContent = gs.predicted_class
+    ? `Kết quả sàng lọc dáng đi: ${gs.predicted_class} (chỉ tham khảo, bác sĩ xác nhận)`
+    : (gs.user_prompt_vi || "Không đủ chất lượng khung hình để chấm clip.");
+  $("#t1EvidenceJson").textContent = JSON.stringify(data, null, 2);
+  await refreshProfile();
+});
+
+// ==================== TAB 2 X-RAY & MANUAL PII BRUSH ====================
+function setTab2Step(step = "upload") {
+  $$("[data-t2-step]").forEach((btn) => {
+    const on = btn.dataset.t2Step === step;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-selected", String(on));
+  });
+  $("#t2StepUpload")?.classList.toggle("is-hidden", step !== "upload");
+  $("#t2StepResult")?.classList.toggle("is-hidden", step !== "result");
+}
+
+$$("[data-t2-step]").forEach((btn) => {
+  btn.addEventListener("click", () => setTab2Step(btn.dataset.t2Step));
+});
+$("#btnT2BackUpload")?.addEventListener("click", () => setTab2Step("upload"));
+$("#btnT2Reanalyze")?.addEventListener("click", () => {
+  if (!$("#t2XrayInput")?.files?.[0]) {
+    setTab2Step("upload");
+    $("#t2AdvisorText").textContent = "Vui lòng chọn phim X-Quang ở Bước 1 trước khi phân tích.";
+    return;
+  }
+  $("#t2XrayForm")?.requestSubmit();
+});
+
+(function setupXrayBrush() {
+  const canvas = $("#t2XrayCanvas");
+  let dragging = false, sx = 0, sy = 0;
+  canvas.addEventListener("mousedown", (e) => {
+    if (!state.lastXray?.image_width) return;
+    const rect = canvas.getBoundingClientRect();
+    sx = (e.clientX - rect.left) / rect.width;
+    sy = (e.clientY - rect.top) / rect.height;
+    dragging = true;
+  });
+  canvas.addEventListener("mouseup", (e) => {
+    if (!dragging || !state.lastXray?.image_width) return;
+    dragging = false;
+    const rect = canvas.getBoundingClientRect();
+    const ex = (e.clientX - rect.left) / rect.width;
+    const ey = (e.clientY - rect.top) / rect.height;
+    const iw = state.lastXray.image_width, ih = state.lastXray.image_height;
+    const x = Math.round(Math.min(sx, ex) * iw);
+    const y = Math.round(Math.min(sy, ey) * ih);
+    const w = Math.max(8, Math.round(Math.abs(ex - sx) * iw));
+    const h = Math.max(8, Math.round(Math.abs(ey - sy) * ih));
+    state.manualBoxes.push([x, y, w, h]);
+    $("#t2ManualCount").textContent = String(state.manualBoxes.length);
+    renderXrayOverlay(state.lastXray);
+  });
+  $("#t2ClearBoxes").addEventListener("click", () => {
+    state.manualBoxes = [];
+    $("#t2ManualCount").textContent = "0";
+    if (state.lastXray) renderXrayOverlay(state.lastXray);
+  });
+})();
+
+function renderXrayOverlay(data) {
+  const canvas = $("#t2XrayCanvas");
+  const ctx = canvas.getContext("2d");
+  if (!data.redacted_preview_data_url) return;
+  const img = new Image();
+  img.onload = () => {
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    ctx.drawImage(img, 0, 0);
+
+    ctx.strokeStyle = "#F59E0B";
+    ctx.lineWidth = 2;
+    for (const [x, y, w, h] of state.manualBoxes) ctx.strokeRect(x, y, w, h);
+
+    if (Array.isArray(data.landmarks_norm)) {
+      for (let i = 0; i < data.landmarks_norm.length; i++) {
+        const [xn, yn, conf] = data.landmarks_norm[i];
+        ctx.fillStyle = conf >= 0.7 ? "#22D3EE" : "#EF4444";
+        ctx.beginPath();
+        ctx.arc(xn * canvas.width, yn * canvas.height, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    const vec = data.convexity_arrow_vector;
+    if (vec?.start_xy && vec?.end_xy) {
+      const [x1, y1] = [vec.start_xy[0] * canvas.width, vec.start_xy[1] * canvas.height];
+      const [x2, y2] = [vec.end_xy[0] * canvas.width, vec.end_xy[1] * canvas.height];
+      ctx.strokeStyle = "#10B981";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.fillStyle = "#10B981";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText(data.convexity_direction || "", Math.min(canvas.width - 110, Math.max(12, x2 + 8)), y2);
+    }
+  };
+  img.src = data.redacted_preview_data_url;
+}
+
+$("#t2XrayForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (IS_STATIC_PAGES) { $("#t2AdvisorText").textContent = STATIC_BACKEND_NOTE_VI; return; }
+  const file = $("#t2XrayInput").files[0];
+  if (!file) { $("#t2AdvisorText").textContent = "Vui lòng chọn hoặc kéo thả phim X-Quang trước khi phân tích."; return; }
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("apply_pii_redaction", String($("#t2PiiToggle").checked));
+  fd.append("apply_clahe", String($("#t2ClaheToggle").checked));
+  fd.append("manual_boxes", JSON.stringify(state.manualBoxes));
+  fd.append("profile_id", state.profileId);
+
+  const res = await fetch("/api/tab2/xray", { method: "POST", body: fd, headers: authHeaders() });
+  const data = await res.json();
+  state.lastXray = data;
+  $("#t2ScopeBadge").textContent = friendlyScope(data.film_scope_status);
+  $("#t2VertebraeCount").textContent = `${data.detected_vertebrae_count ?? 0}/17`;
+  const cobbMax = data.cobb_angles_deg?.cobb_max;
+  $("#t2CobbMax").textContent = cobbMax != null
+    ? `${Number(cobbMax).toFixed(1)}°`
+    : (data.regional_tilt_deg != null ? `Nghiêng vùng ${Number(data.regional_tilt_deg).toFixed(1)}°` : "--");
+  $("#t2Convexity").textContent = data.convexity_direction || "--";
+  $("#t2PiiMeta").textContent = data.pii_redaction_applied ? `Đã che ${data.redacted_regions_count} vùng PII` : "Tắt che PII";
+
+  const notice = $("#t2NoticeBox");
+  if (data.film_scope_status !== "FULL_SPINE_OK") {
+    notice.classList.remove("is-hidden");
+    notice.textContent = data.user_prompt_vi || (data.warnings || []).join(" · ") || "Phim không đủ toàn trục cột sống.";
+  } else {
+    notice.classList.add("is-hidden");
+  }
+  renderXrayOverlay(data);
+  state.hasCompletedScan = true;
+  setTab2Step("result");
+  $$('[data-t2-step="upload"]').forEach((b) => b.classList.add("is-complete"));
+  $("#t2EvidenceJson").textContent = JSON.stringify({ ...data, redacted_preview_data_url: "[omitted-base64]" }, null, 2);
+
+  const advRes = await fetch("/api/advisor/summarize", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source_tab: "tab2_xray", payload: data })
+  });
+  const adv = await advRes.json();
+  $("#t2AdvisorText").textContent = adv.advisor_summary_vi;
+  await refreshProfile();
+});
+
+// ==================== TAB 3 SMART MIRROR ====================
+function setTab3Step(step = "setup") {
+  state.t3Step = step;
+  if (step !== "mirror") stopTab3Cam();
+  $$("[data-t3-step]").forEach((btn) => {
+    const on = btn.dataset.t3Step === step;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-selected", String(on));
+  });
+  $("#t3StepSetup")?.classList.toggle("is-hidden", step !== "setup");
+  $("#t3StepMirror")?.classList.toggle("is-hidden", step !== "mirror");
+  if (step === "mirror" && isWorkspaceVisible() && $("#tab3")?.classList.contains("is-active")) {
+    startTab3Cam();
+  }
+}
+
+$$("[data-t3-step]").forEach((btn) => {
+  btn.addEventListener("click", () => setTab3Step(btn.dataset.t3Step));
+});
+$("#btnT3StartMirror")?.addEventListener("click", () => {
+  $$('[data-t3-step="setup"]').forEach((b) => b.classList.add("is-complete"));
+  setTab3Step("mirror");
+});
+$("#btnT3BackSetup")?.addEventListener("click", () => setTab3Step("setup"));
+
+function syncTab3Config() {
+  const exId = Number($("#t3ExerciseSelect").value);
+  const ex = TAB3_EXERCISES[exId];
+  $("#t3AnatomyVideo").src = `/assets/anatomy_loops/${ex.path.split("/").pop()}`;
+  $("#t3CamDegBadge").textContent = ex.deg;
+  const useCalib = $("#t3CalibToggle").checked;
+  $("#t3CalibLabel").textContent = useCalib ? "Hiệu chỉnh góc 2D→3D" : "Chỉ góc 2D gốc";
+  $("#t3ModeBadge").textContent = useCalib ? "Calibrated 2D→3D" : "Raw 2D";
+
+  if (state.t3Ws?.readyState === WebSocket.OPEN) {
+    state.t3Ws.send(JSON.stringify({
+      type: "config",
+      exercise_id: exId,
+      target_reps: 10,
+      cobb_deg: state.cobbMaxDeg,
+      film_scope_status: state.filmScopeStatus,
+      use_calibrator: useCalib
+    }));
+  }
+}
+
+$("#t3ExerciseSelect").addEventListener("change", syncTab3Config);
+$("#t3CalibToggle").addEventListener("change", syncTab3Config);
+
+async function startTab3Cam() {
+  if (IS_STATIC_PAGES) {
+    ensureStaticPagesBanner();
+    $("#t3CamOverlay")?.classList.remove("is-hidden");
+    const cueEl = $("#t3CueText");
+    if (cueEl) cueEl.textContent = STATIC_BACKEND_NOTE_VI;
+    return;
+  }
+  if (state.t3Starting || state.t3Ws) return;
+  state.t3Starting = true;
+  $("#t3CamOverlay")?.classList.add("is-hidden");
+  try {
+    state.t3Stream = await acquireCameraStream(state.t3FacingMode);
+    await updateCameraFlipAvailability();
+    const v = $("#t3WebcamVideo");
+    v.srcObject = state.t3Stream;
+    await v.play();
+    const c = $("#t3OverlayCanvas");
+    const stage = $("#t3CamStage");
+    syncCanvasToVideo(c, v, stage);
+    drawPoseFrame(c.getContext("2d"), c.width, c.height, v, null, { mirror: state.t3FacingMode === "user" });
+
+    const params = new URLSearchParams(location.search);
+    const debug = params.get("debug") === "1";
+    const capturePeriod = debug && params.get("t3Cadence") === "34" ? 34 : 55;
+    const useWorker = debug && params.get("jpeg") === "worker";
+    const jpegCapture = createWebcamJpegCapture(v, useWorker, debug && params.get("fresh") === "1");
+    state.t3Capture = jpegCapture;
+    await jpegCapture.ready();
+    if (state.t3Capture !== jpegCapture) return;
+    const repDownload = $("#t3DebugRepDownload");
+    repDownload.classList.toggle("is-hidden", !debug);
+    repDownload.disabled = true;
+    const repEvents = [];
+    let repCaptureProfile;
+    const jpegPaths = {};
+    const fallbackReasons = {};
+    let checkpointSignature = "";
+    const evidence = $("#t3EvidenceJson");
+    let lastRep;
+    $("#t3RepCounter").textContent = "Rep 0/10 · đúng 0 · sai 0";
+    repDownload.onclick = () => {
+      const report = { browser: navigator.userAgent, exercise_id: Number($("#t3ExerciseSelect").value),
+        capture_period_ms: capturePeriod, dimensions: [v.videoWidth, v.videoHeight],
+        jpeg_paths: Object.keys(jpegPaths), jpeg_path_counts: jpegPaths,
+        jpeg_fallback_reasons: fallbackReasons, rep_events: repEvents };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `posebalance-tab3-squats-${new Date().toISOString().replaceAll(":", "-")}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    const ws = new WebSocket(wsUrl("/ws/tab3/coach"));
+    state.t3Ws = ws;
+    ws.onopen = () => { syncTab3Config(); $("#t3FinishSetBtn").disabled = false; };
+    ws.onmessage = async (ev) => {
+      if (state.t3Ws !== ws) return;
+      state.t3Busy = false;
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "set_summary" && msg.set_summary) {
+        await showSetSummary(msg.set_summary);
+        return;
+      }
+      if (msg.type !== "tab3_frame") return;
+      const canvas = $("#t3OverlayCanvas");
+      const qg = msg.quality_gate || {};
+      $("#t3RetakeBanner").classList.toggle("is-hidden", Boolean(qg.accepted));
+      if (qg.user_prompt_vi) $("#t3RetakeBanner").textContent = qg.user_prompt_vi;
+
+      const cps = msg.checkpoints || [];
+      const errJoints = msg.coach?.active_error_joints || [];
+      drawPoseFrame(canvas.getContext("2d"), canvas.width, canvas.height, jpegCapture.canvas, msg.pose_frame, {
+        mirror: state.t3FacingMode === "user",
+        displayJoints: msg.display_joints,
+        errorJoints: errJoints,
+        anyError: cps.some((cp) => cp.status === "RED"),
+        gestureProgress: msg.gesture_progress || 0,
+        gestureSide: msg.gesture_side
+      });
+      $("#t3LatencyHud").textContent = `${msg.latency_ms} ms`;
+      if (msg.coach) {
+        $("#t3RepCounter").textContent = msg.coach.rep_label;
+        if (debug && msg.coach.total_reps !== lastRep) {
+          lastRep = msg.coach.total_reps;
+          repEvents.push({ timestamp_ms: Date.now(), total: lastRep, correct: msg.coach.correct_reps,
+            wrong: msg.coach.wrong_reps, checkpoints: msg.coach.checkpoints, jpeg_path: repCaptureProfile?.jpeg_path });
+          repDownload.disabled = false;
+        }
+        $("#t3FsmBadge").textContent = friendlyFsm(msg.coach.fsm_state);
+        $("#t3AngleReadout").textContent = `${Number(msg.coach.observable_2d_angle_deg).toFixed(1)}°`;
+      }
+      const nextSignature = cps.map((checkpoint) => `${checkpoint.number}:${checkpoint.name}:${checkpoint.status}`).join("|");
+      if (cps.length && nextSignature !== checkpointSignature) {
+        checkpointSignature = nextSignature;
+        const list = $("#t3CheckpointList");
+        list.innerHTML = "";
+        for (const cp of cps) {
+          const cls = cp.status === "GREEN" ? "cp-green" : cp.status === "RED" ? "cp-red" : "cp-gray";
+          const li = el("li", `cp-item ${cls}`);
+          li.append(el("span", "cp-num", cp.number), el("span", null, cp.name));
+          list.append(li);
+        }
+      }
+      if (evidence.closest("details")?.open) evidence.textContent = JSON.stringify(msg, null, 2);
+      if (msg.trigger_finish && msg.set_summary) {
+        stopTab3Cam();
+        await showSetSummary(msg.set_summary);
+      }
+    };
+    ws.onclose = stopTab3Cam;
+    state.t3Timer = setInterval(async () => {
+      if (!state.t3Ws || state.t3Ws.readyState !== WebSocket.OPEN || state.t3Busy || !jpegCapture.hasFreshFrame()) return;
+      state.t3Busy = true;
+      const captured = await jpegCapture.capture().catch(() => null);
+      if (state.t3Ws !== ws) return;
+      if (captured && ws.readyState === WebSocket.OPEN) {
+        repCaptureProfile = captured.profile;
+        if (debug) {
+          const { jpeg_path: path, jpeg_fallback_reason: reason } = captured.profile;
+          jpegPaths[path] = (jpegPaths[path] ?? 0) + 1;
+          if (reason) fallbackReasons[reason] = (fallbackReasons[reason] ?? 0) + 1;
+        }
+        ws.send(captured.blob);
+      } else state.t3Busy = false;
+    }, capturePeriod);
+  } catch (err) {
+    stopTab3Cam();
+    const msgEl = $("#t3CamOverlayMsg");
+    if (msgEl) {
+      msgEl.textContent = err?.name === "NotAllowedError"
+        ? "Trình duyệt đang chặn quyền Camera. Hãy cho phép quyền rồi bấm Bật Gương tập."
+        : "Chưa kết nối được Camera. Kiểm tra thiết bị rồi bấm Bật Gương tập.";
+    }
+    $("#t3CamOverlay")?.classList.remove("is-hidden");
+  } finally {
+    state.t3Starting = false;
+  }
+}
+
+function stopTab3Cam() {
+  clearInterval(state.t3Timer);
+  state.t3Timer = null;
+  state.t3Capture?.close();
+  state.t3Capture = null;
+  state.t3Busy = false;
+  if (state.t3Ws) {
+    const ws = state.t3Ws;
+    state.t3Ws = null;
+    ws.onclose = null;
+    ws.close();
+  }
+  if (state.t3Stream) {
+    state.t3Stream.getTracks().forEach((t) => t.stop());
+    state.t3Stream = null;
+  }
+  const fin = $("#t3FinishSetBtn");
+  if (fin) fin.disabled = true;
+  $("#t3CamOverlay")?.classList.remove("is-hidden");
+}
+
+$("#t3CamToggle")?.addEventListener("click", () => startTab3Cam());
+$("#t3FlipCamBtn")?.addEventListener("click", async () => {
+  stopTab3Cam();
+  state.t3FacingMode = state.t3FacingMode === "user" ? "environment" : "user";
+  updateFlipLabel("#t3FlipCamBtn", state.t3FacingMode);
+  await startTab3Cam();
+});
+
+$("#t3FinishSetBtn").addEventListener("click", () => {
+  if (state.t3Ws?.readyState === WebSocket.OPEN) state.t3Ws.send(JSON.stringify({ type: "finish_set" }));
+});
+
+async function showSetSummary(summary) {
+  $("#sumReps").textContent = String(summary.total_reps ?? 0);
+  $("#sumPeaks").textContent = `${Number(summary.peak_left_deg ?? 0).toFixed(1)}° / ${Number(summary.peak_right_deg ?? 0).toFixed(1)}°`;
+  $("#sumAsym").textContent = `${Number(summary.asymmetry_pct ?? 0).toFixed(1)}%`;
+  $("#sumTempo").textContent = `${Number(summary.avg_sec_per_rep ?? 0).toFixed(1)}s · ${Number(summary.fatigue_pct ?? 0).toFixed(0)}%`;
+  $("#setSummaryModal").classList.remove("is-hidden");
+
+  if (window.Chart) {
+    if (state.waveformChart) state.waveformChart.destroy();
+    if (state.tempoChart) state.tempoChart.destroy();
+    const hist = summary.waveform_history || [];
+    state.waveformChart = new window.Chart($("#waveformChart"), {
+      type: "line",
+      data: {
+        labels: hist.map((p) => Number(p.t).toFixed(1) + "s"),
+        datasets: [
+          { label: "Trái (°)", data: hist.map((p) => p.l_deg), borderColor: "#0284C7", tension: 0.25, pointRadius: 0 },
+          { label: "Phải (°)", data: hist.map((p) => p.r_deg), borderColor: "#10B981", tension: 0.25, pointRadius: 0 }
+        ]
+      },
+      options: { animation: false, responsive: true }
+    });
+    const durs = summary.per_rep_duration_s || [];
+    state.tempoChart = new window.Chart($("#tempoChart"), {
+      type: "bar",
+      data: {
+        labels: durs.map((_, i) => `Rep ${i + 1}`),
+        datasets: [{ label: "Giây/nhịp", data: durs, backgroundColor: "#0284C7" }]
+      },
+      options: { animation: false, responsive: true }
+    });
+  }
+
+  const res = await fetch("/api/tab3/set-summary", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify({ profile_id: state.profileId, set_summary: summary, cobb_max_deg: state.cobbMaxDeg })
+  });
+  const saved = await res.json();
+  state.hasCompletedScan = true;
+  $("#sumAdvisorText").textContent = saved.advisor?.advisor_summary_vi || summary.advisor_payload?.advisor_summary_vi || "";
+  await refreshProfile();
+}
+
+$("#btnCloseSetModal").addEventListener("click", () => $("#setSummaryModal").classList.add("is-hidden"));
+
+$("#t3QaForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (IS_STATIC_PAGES) { $("#t3QaAnswer").textContent = STATIC_BACKEND_NOTE_VI; return; }
+  const q = $("#t3QaInput").value.trim();
+  if (!q) return;
+  const res = await fetch("/api/advisor/qa", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question: q, cobb_max_deg: state.cobbMaxDeg })
+  });
+  const data = await res.json();
+  $("#t3QaAnswer").textContent = data.advisor?.advisor_summary_vi || data.query_safety?.guidance_vi || "";
+});
+
+// ==================== AUTH, PDF & ESCAPE KEY ====================
+$("#btnOpenAuth").addEventListener("click", () => $("#authModal").classList.remove("is-hidden"));
+$("#btnCloseAuthModal").addEventListener("click", () => $("#authModal").classList.add("is-hidden"));
+
+$("#authForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (IS_STATIC_PAGES) { $("#authFeedback").textContent = STATIC_BACKEND_NOTE_VI; return; }
+  const res = await fetch("/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: $("#authEmail").value, password: $("#authPassword").value, guest_profile_id: state.profileId })
+  });
+  const data = await res.json();
+  if (!res.ok) { $("#authFeedback").textContent = data.detail || "Lỗi đăng ký"; return; }
+  saveSession(data);
+  $("#authFeedback").textContent = "Đã đăng ký & đồng bộ phiên hiện tại.";
+  await refreshProfile();
+});
+
+$("#btnLoginSubmit").addEventListener("click", async () => {
+  if (IS_STATIC_PAGES) { $("#authFeedback").textContent = STATIC_BACKEND_NOTE_VI; return; }
+  const res = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: $("#authEmail").value, password: $("#authPassword").value })
+  });
+  const data = await res.json();
+  if (!res.ok) { $("#authFeedback").textContent = data.detail || "Sai thông tin đăng nhập"; return; }
+  saveSession(data);
+  $("#authFeedback").textContent = "Đăng nhập thành công.";
+  await refreshProfile();
+});
+
+$("#btnExportPdf").addEventListener("click", () => {
+  if (IS_STATIC_PAGES) { ensureStaticPagesBanner(); return; }
+  window.open(`/api/profile/report.pdf?profile_id=${encodeURIComponent(state.profileId)}`, "_blank");
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  closeWsMenu();
+  $("#articleModal").classList.add("is-hidden");
+  $("#setSummaryModal").classList.add("is-hidden");
+  $("#authModal").classList.add("is-hidden");
+});
+
+const isDebugMode = new URLSearchParams(window.location.search).get("debug") === "1";
+if (isDebugMode) {
+  $$(".dev-only-evidence").forEach((elNode) => elNode.classList.remove("is-hidden"));
+}
+
+renderArticleGrid();
+initPortalContent();
+initSession().catch(() => {});

@@ -3,6 +3,7 @@ import os
 import sys
 import time
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -166,6 +167,28 @@ class TestMediaPipeTasksRunner(unittest.TestCase):
         finally:
             runner.close()
         self.assertTrue(runner._closed)
+
+    def test_video_ignores_stale_timestamps_and_can_continue(self):
+        image = np.zeros((256, 256, 3), dtype=np.uint8)
+        with MediaPipeTasksRunner(self.MODEL, running_mode="VIDEO") as runner:
+            runner.process_video(image, 0, 33)
+            for stale in (float("nan"), -1, 12, 33.1):
+                self.assertIsNone(runner.process_video(image, 1, stale))
+            self.assertEqual(runner._last_video_timestamp_ms, 33)
+            runner.process_video(image, 2, 66)
+            self.assertEqual(runner._last_video_timestamp_ms, 66)
+
+    def test_explicit_cpu_budget_keeps_two_pose_full_options(self):
+        from mediapipe.tasks.python.vision import PoseLandmarker
+
+        with patch.object(PoseLandmarker, "create_from_options") as create:
+            with MediaPipeTasksRunner(self.MODEL, num_poses=2, cpu_threads=2):
+                options = create.call_args.args[0]
+                native = options.base_options.to_ctypes()
+                self.assertEqual(native.cpu_num_threads, 2)
+                self.assertTrue(native.cpu_use_xnnpack)
+                self.assertEqual(options.num_poses, 2)
+                self.assertEqual(options.base_options.model_asset_path, self.MODEL)
 
 
 

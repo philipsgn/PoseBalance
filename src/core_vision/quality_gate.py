@@ -46,6 +46,9 @@ class QualityGate:
         pose_frame: dict[str, Any] | None = None,
         domain: str = "webcam_pose",
         side_profile: bool = False,
+        *,
+        full_scan: bool = False,
+        scan_profile_side: str | None = None,
     ) -> QualityGateResult:
         domain = domain.lower()
         if domain not in self.DOMAINS:
@@ -63,8 +66,17 @@ class QualityGate:
         else:
             gray = frame
         gray = np.asarray(gray, dtype=np.uint8)
-        blur = float(cv2.Laplacian(gray, cv2.CV_64F).var())
-        mean_luma = float(np.mean(gray))
+        if full_scan and domain in ("webcam_pose", "gait_clip"):
+            # The 8-bit, ksize=1 Laplacian fits in signed 16 bits.
+            laplacian = cv2.Laplacian(gray, cv2.CV_16S)
+            _, spread = cv2.meanStdDev(laplacian)
+            blur = float(spread[0, 0] ** 2)
+            if abs(blur - self.blur_threshold) <= 1e-9:
+                blur = float(laplacian.var())
+            mean_luma = float(cv2.mean(gray)[0])
+        else:
+            blur = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+            mean_luma = float(np.mean(gray))
         visible_ratio = self._visible_ratio(pose_frame)
         reasons: list[str] = []
         active_blur_thr = self.xray_blur_threshold if domain == "xray_scan" else self.blur_threshold
@@ -92,8 +104,11 @@ class QualityGate:
                 )
                 if not vis_ok:
                     reasons.append("INSUFFICIENT_JOINT_VISIBILITY")
-            if pose_frame is not None and self._body_clipped(pose_frame):
+            if pose_frame is not None and not full_scan and self._body_clipped(pose_frame):
                 reasons.append("PARTIAL_BODY_CLIPPED")
+            if full_scan and pose_frame is not None:
+                reasons.extend(reason for reason in self._scan_framing_reasons(pose_frame, scan_profile_side)
+                               if reason not in reasons)
         accepted = not reasons
         score = max(0.0, min(1.0, 1.0 - len(reasons) / (4.0 if domain == "xray_scan" else 5.0)))
         return QualityGateResult(schema="QualityGateResult", domain=domain, accepted=accepted,
@@ -110,6 +125,26 @@ class QualityGate:
         side_profile: bool = False,
     ) -> QualityGateResult:
         return self.evaluate(image, pose_frame, domain, side_profile=side_profile)
+
+    @classmethod
+    def _scan_framing_reasons(cls, pose_frame: dict[str, Any], profile_side: str | None = None) -> list[str]:
+        points = {}
+        for kp in pose_frame.get("keypoints", []):
+            x, y = kp.get("x_norm", np.nan), kp.get("y_norm", np.nan)
+            if kp.get("confidence", 0.0) >= .5 and np.isfinite(x) and np.isfinite(y):
+                points[kp["name"]] = (x, y)
+        heads = {"nose", "left_ear", "right_ear"} & points.keys()
+        required = {"left": cls.LEFT_CHAIN, "right": cls.RIGHT_CHAIN}.get(profile_side, cls.CORE_JOINT_NAMES)
+        if not heads or not all(name in points for name in required):
+            return ["INSUFFICIENT_JOINT_VISIBILITY"]
+        xs, ys = zip(*points.values())
+        if min(xs) < .03 or max(xs) > .97 or min(ys) < .06 or max(ys) > .95:
+            return ["PARTIAL_BODY_CLIPPED"]
+        if max(ys) - min(ys) < .36:
+            return ["BODY_TOO_SMALL"]
+        if not .35 <= (min(xs) + max(xs)) / 2 <= .65:
+            return ["BODY_OFF_CENTER"]
+        return []
 
     @classmethod
     def _has_complete_unilateral_chain(cls, pose_frame: dict[str, Any]) -> bool:
@@ -148,6 +183,8 @@ class QualityGate:
             "PERSON_NOT_DETECTED": "đứng trọn người trong khung hình",
             "INSUFFICIENT_JOINT_VISIBILITY": "đứng thẳng và để lộ rõ vai, hông, gối, cổ chân",
             "PARTIAL_BODY_CLIPPED": "đưa toàn thân vào trong khung hình",
+            "BODY_TOO_SMALL": "tiến gần camera hơn, giữ đủ đầu và chân trong khung",
+            "BODY_OFF_CENTER": "đứng gần giữa khung hình",
             "LOW_DYNAMIC_RANGE": "chọn ảnh phim có đủ tương phản",
             "BORDER_CLIPPED": "chụp lại để thấy trọn vùng phim và các đường viền",
             "EXCESSIVE_GLARE": "tránh phản sáng trên phim",

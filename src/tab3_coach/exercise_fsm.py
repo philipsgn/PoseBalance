@@ -16,7 +16,7 @@ def _evaluate(exercise_id, a):
     else: checks=[mean(6,7)<120, abs(a[6]-a[7])<25, a[8]<46]
     return checks
 
-def evaluate_rep_correctness(exercise_id, angles_tx9, subtype=""):
+def evaluate_rep_correctness(exercise_id, angles_tx9, subtype="", *, lunge_extension_knees=None):
     values=np.asarray(angles_tx9,dtype=np.float32)
     if values.ndim==1: values=values[None,:]
     if values.ndim!=2 or values.shape[1]!=9: raise ValueError("angles_tx9 must have shape (T, 9) or (9,)")
@@ -44,7 +44,12 @@ def evaluate_rep_correctness(exercise_id, angles_tx9, subtype=""):
     elif e==5:
         knee_min=np.minimum(lk,rk)
         c1=bool(np.min(knee_min)<=102)
-        c2=bool(np.max(np.maximum(lk,rk))>=145)
+        extension_knees = values[:, 6:8]
+        if lunge_extension_knees is not None:
+            extension_knees = np.asarray(lunge_extension_knees, dtype=np.float32)
+            if extension_knees.shape != (len(values), 2) or not np.isfinite(extension_knees).all():
+                raise ValueError("Leg Lunge extension knees must be finite with shape (T, 2)")
+        c2=bool(np.max(extension_knees)>=145)
         c3=bool(np.max(tr)<22)
     else:
         knee=0.5*(lk+rk)

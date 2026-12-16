@@ -1,5 +1,69 @@
 # PoseBalance — Canonical Master Phase Plan (`Phase 0 → Phase 5`)
 
+Branch 5C latency tuning is stopped by decision at `55 ms` pacing, `MediaPipe Full (3 threads)`, and `640 px` max input (`Branch 5C OPEN` solely on the unmet `< 35 ms` / `p95 < 45 ms` Pass 1 gate). Functional live webcam checks on port 8765 closed Chrome five-step scan completion (`chrome_full_three_threads.json`), Edge stationary-warning + skip + Vietnamese TTS + PDF export (`edge_stationary_skip.pdf`), Edge 10/10 fallback Squats rep count (`edge_squats_worker_live_55.json`), and 7-fixture rear-bend negative rejection (`branch5c_contour_negative_recheck.json`). Camera-free verification additionally closed Nhánh 1 minimalist UI + 5-flow product regression (`tests/test_product_regression.py`), Nhánh 3 `PM_008` `c18` `28→29` cold-start ONNX audit (`results/2026-12-16/tab1_v2_live/squats_c18_rep29_audit.json`, `tests/test_tab3_c18_cadence_regression.py`, preserving unmodified FSM/thresholds), and local server Peak RSS (`results/2026-12-16/tab1_v2_live/webapp_memory_probe.json`: `410.680 MB` working set / `576.523 MB` commit with `MediaPipe Full 3-thread VIDEO` + all 3 production ONNX models). Browser-renderer soak RAM, live Tab 3 cross-cadence/worker-only repeatability and form ground-truth, real rear-bend clinical accuracy, and volunteer repeatability remain `UNVERIFIED`.
+
+Branch 5C capture-phase follow-up permits one rAF-aligned capture candidate and its paired replay instrumentation. Entry is the measured first-callback wait in the previous three sessions. Preserve the Full three-thread model, 640 px cap, one frame in flight, reference image alignment, the two-callback endpoint and the existing gate. Finish after three valid Edge comparisons. Keep the branch open when the unchanged gate is missed.
+
+The bounded capture-phase comparison is complete. rAF raised the end-to-end p95 in all six pairs, and the timer arms still missed the unchanged gate. Keep the default timer and Branch 5C open. No further capture-phase iterations are required for this decision.
+
+Branch 5C paint follow-up permits equivalent overlay batching, removal of redundant DOM updates and reuse of the MediaPipe RGB conversion buffer. Compare opt-in candidate and current build at 34 and 55 ms on the same local replay. Keep Full three threads, 640 px, image/pose pairing, gates and the second animation-frame endpoint. Exit requires focused parity checks, three balanced Edge comparisons and documentation verification.
+
+Three complete, balanced build comparisons missed the gate in every arm. The second animation callback followed the first by a median 16.60 ms, while browser UI work p95 was 0.60 ms. Maintain the existing measurement endpoint and keep Branch 5C open.
+
+Branch 5C replay entry is the proven MediaPipe/paint tail and the Tab 3 JPEG fallback. Permit only worker lifecycle, camera pacing, overlay rendering, local replay scripts and focused tests. Use three paired Edge replay sessions and direct Squats replay through the worker to check technical behavior. Require the unchanged webcam gate evidence for closure.
+
+The completed local Edge replay confirms Squats rep parity for one five-rep excerpt at both cadence settings with the worker. All six standing arms remain above the latency gate. Keep Branch 5C open; the replay adds no new live webcam acceptance evidence.
+
+Branch 5C capture optimization covers the webcam JPEG client, timing reports, Squats diagnostics, its WebSocket thread configuration and focused tests. Entry is the demonstrated capture/encode tail in Edge. Exit requires three foreground 34/55 ms comparisons and a live Squats check with Full three threads, the 640 px cap, one frame in flight and existing gate criteria. The worker candidate stays opt-in until verification.
+
+All three worker comparisons missed the unchanged webcam gate in both arms. Keep Branch 5C open and keep the worker opt-in. A live Edge Squats set counted all ten participant-confirmed reps at nominal 55 ms with canvas fallback. Worker-only and cross-cadence live rep parity remain UNVERIFIED. An acceptable latency result is still needed before promotion.
+
+Branch 5C follow-up allows conservative rear-bend input rejection, explicit side-view cues and matched debug 34/55 ms cadence measurements. The 640 px input, Full three-thread extractor, posture and motion requirements, Tab 3 safety and webcam latency gate remain fixed. Exit uses focused regressions, docs verification, and three real Edge repeats with rep evidence.
+
+Branch 5C remains open. All three scored Edge A/B sessions missed the unchanged webcam latency gate in both arms. The web Tab 3 ONNX and FSM counted 28 squat reps on c18 at full rate and at both 34 ms offsets, and 29 at both 55 ms offsets. The cached replay establishes a regression for that clip and live Tab 3 repeatability remains UNVERIFIED. A shared pacing change requires passing latency and rep evidence.
+
+Branch 5C permits an offline verifier for the existing Edge cadence JSON and host CPU samples. Verify the protocol and the measured rows before counting three distinct sessions toward exit.
+
+Branch 5C independent audit authorizes scoped corrections to rear-bend in-memory transport and UI interpretation, plus evidence for the existing Direction A pacing. The same camera and gate parameters apply. Verify Node, the six requested Python modules, and all documentation stages before proposing the repeated Edge acceptance run.
+
+Independent audit reproduced invalid contour acceptance and a cadence-related rep checkpoint flip on a synthetic angle trace. Keep Branch 5C open pending three foreground Edge sessions with actual camera negotiation, cadence, latency, RAM, and rep evidence. The rear-bend numeric output is experimental and its limitations remain UNVERIFIED on real rear-bend data.
+
+Branch 5C Direction A scope keeps MediaPipe Full (three threads), 1-frame-in-flight streaming, QualityGate, PostureScreeningFSM, and original standalone `< 35 ms` / `p95 < 45 ms` Pass 1 gates unchanged. Update `web/static/app.js` camera capture to `640×480` (`frameRate: { ideal: 20, max: 30 }`) and Tab 1 / Tab 3 WebSocket capture pacing from `34 ms` to `55 ms`, implement rule-based 2D back-contour asymmetry estimation (`src/tab1_gait/rear_bend_contour.py`, `POST /api/tab1/rear-bend`, geometric `0°/5°/10°/15°` unit tests, clinical Scoliometer correlation `UNVERIFIED`), bump cache-busters in `web/static/index.html`, and verify Node syntax, docs, and tests before measuring three repeat Edge laptop sessions.
+
+The Phase 5 Tab 1 Edge A/B is a debug-only, within-session comparison of the last two render paths. Entry is the elevated p95 in the instrumented runs. Keep the scan gates, model execution and measurement endpoint. Exit checks require per-arm and paired-block timings, posture quality and CPU-load accounting, plus Node and documentation verification.
+
+Tab 1 Edge paint follow-up allows changes to runner timing, WebSocket instrumentation, Tab 1 browser rendering and related regression tests. Entry is the 81.80 ms live Edge p95. Exit requires regression tests, documentation verification and repeat Edge webcam timings with the original estimator and unchanged gate. Rear-bend clinical verification requires a separate paired reference protocol. The browser photo remains a local visual observation.
+
+Two further Edge captures verified the expanded stage telemetry and both exceeded the original latency gate. Keep the phase gate open. The paired clinical rear-bend reference data remain unavailable.
+
+Phase 5 Tab 1 follow-up permits instrumentation and targeted optimizations of the existing WebSocket and browser paths. Preserve the 35/45 ms budgets, motion gate, selected model and side-bend geometry. Additional front/rear features are projected measures from existing landmarks. An optional rear-bend photo is visual only. Verify Tab 1 regressions and docs, then distinguish measured webcam evidence from tests.
+
+One real Chrome run completed Guided Scan v2 on port 8765. Median/p95 capture-to-UI proxy was 76.4/125.8 ms, above the existing webcam targets. A subsequent live Edge run (`edge_stationary_skip.json`, `edge_stationary_skip.pdf`) verified stationary rejection and skip/PDF export.
+
+The candidate optimizes quality statistics and eliminates the browser Blob-to-ArrayBuffer copy. The motion, hold and latency gates continue to use the existing thresholds. The instrumented real scan remains the exit evidence for the latency and skipped-gait branches.
+
+Allow local JSON timing downloads in debug mode during a scan and at its end. A partial report has diagnostic use and cannot establish a completed webcam run or a passed gate.
+
+The active follow-up permits Tab 1-only CPU thread tuning of the existing live extractor after replay parity checks. The selected model, landmark schema, gait/hold rules and both latency budgets are locked.
+
+Three threads are deployed locally after paired replay parity and complete Chrome scans. The measured webcam p95 still exceeds the locked limit. Subsequent Edge testing closed stationary rejection and skip/PDF (`edge_stationary_skip.pdf`).
+
+The remaining Tab 1 diagnostics cover overlay geometry on non-square mirrored frames and gait-buffer evidence. Both checks preserve the model, motion threshold and scan gates.
+
+Align the preliminary visual checklist with the webcam order by using the existing frontal pose illustration first and rear observations after it.
+
+Require explicit user arming at step 5 after the posture sequence. Allow skip while waiting or armed. Keep the 120-frame motion gate, scoring model, frame quality criteria and latency budget.
+
+The existing sound preview reports the selected browser voice and synthesis lifecycle so voice discovery, completed playback and physical audibility can be verified separately.
+
+The live Edge trial closed the stationary warning and exported skipped-gait PDF checks. The operator confirmed hearing Vietnamese on the laptop in Edge. The measured 81.80 ms p95 remains above the locked webcam budget.
+
+A four-thread replay candidate did not show a consistent improvement on identical inputs. Keep the three-thread production candidate and the existing webcam budget.
+
+
+Guided Scan v2 covers front standing, rear standing, side standing, side bend, and optional gait. Use a 3 s continuous stable hold, median/IQR from accepted frames, and a 1.75 s transition. Rear standing uses subject-anatomical lateral labels from the unmirrored frame; side bend stays at 90° camera view with 70–115° projected flexion. The webcam gait Motion Gate requires alternating leg motion and pelvis displacement before the frozen ST-GCN-lite can score. Skip stores posture metrics with explicit skipped gait status, with browser-local photo evidence and PDF support. Phase 5 entry is the existing guided scan. Scope is Tab 1 geometry/FSM/motion gate, WebSocket, browser summary, report persistence/PDF and focused tests. Exit requires Node syntax, Tab 1/Web/Advisor pytest and verify_docs for all stages.
+
+
 Phase 4 FT-1 acceptance is closed after private Kaggle full-cohort refit, seed-42 ONNX parity, three-session 1/2/4-thread laptop comparison and Cobb safety checks. One ORT thread was selected. Outer scoring/tuning remained disabled for the refit. The one-shot directional Cross-View benchmark reused rep-views, and c17→c18 paired CI includes zero. Phase 5 owns webcam→UI measurement and WebApp default integration; no WebApp code/default was changed here. [Execution evidence](../../results/2026-12-14/ft1_aspect_inner/deployment_refit/README.md)
 
 FT-1 deployment refit scope permits an all-subject private training-only notebook, an explicit local ONNX safety adapter, focused tests and laptop verification. Keep the existing full-cohort recipe, seeds 42/123/777, fixed deployment seed 42, 12 epochs, batch 512, both views and the 15-rep mask. Preserve the three fixed checkpoint sources and 25/40 Cobb safety logic. Verify the previously scored outer evidence by hash only. Publish local model artifacts only after parity, laptop latency and safety pass. Do not score outer again or switch the WebApp by default.
@@ -96,7 +160,8 @@ Leg Lunge extension follow-up is documented as a single validation proposal unde
 Phases 0–4 are frozen as **Baseline v1** (`Phase 0 DONE`, `Gate B DONE`, `Gate A PASS`, `Gate C CLOSED/PASS`, `Phase 4 BASELINE_FROZEN — Cross-View F1 OPEN`) to unblock **Phase 5 (`Web App First`)** end-to-end build & real-hardware measurement before executing the **Post-Baseline Finetune v2 Backlog (`FT-1..FT-4`)**.
 
 - **Branch 5A (`src/advisor/`) — `DONE`:** SQLite persistence (`ProfileStore`), cross-tab reconciliation, async Vietnamese template advisor (`AsyncAdvisorWorker`), `fpdf2` PDF export, `4/4` `tests/test_advisor.py` PASS.
-- **Branch 5B (`web/`) — `BUILT / MOCK-VERIFIED`:** FastAPI + `1-frame-in-flight` WebSockets (`/ws/tab1/posture`, `/ws/tab3/coach`), `web/content_hub.py` (`6` PRD/CONTEXT-grounded curated spine-health articles, verified `[1]–[6]` DOIs, PubMed live feed + 30-min cache & `curated_offline_fallback`), two-space **Warm Humanist Editorial** UI (`#portalView` `6` full-bleed bands up to `1680px` where Bands 1–5 focus 100% on daily spine health & research, with single-row Portal Header + light full-bleed crystal spine Hero backdrop `visual_hero_backdrop.webp` and centered 3-pillar middle strip, while `#secDemo` sits cleanly at bottom and `#btnEnterWorkspaceTop` sits in the top-right header; `#workspaceView` houses `#workspaceActions` and flat Drag & Drop Tabs 1–3), transparent `posebalance-logo.png`, `6` `.webp` editorial visuals, **Duotone Editorial Organic SVG** UI icons, and `10` overlap-free `480×480` `.webm` loops. Next step after passing mock tests & docs check: **Branch 5C** live laptop/browser latency & RAM profiling (`< 35 ms/frame` Pass 1, `<= 1,000 ms/image` Tab 2 upload).
+- **Branch 5B (`web/`) — `BUILT / MOCK-VERIFIED`:** FastAPI + `1-frame-in-flight` WebSockets (`/ws/tab1/posture`, `/ws/tab3/coach`), `web/content_hub.py` (`6` curated Vietnamese narrative articles with `0` reading-time badges & inline `sections[].image_url` photos + `4` curated Vietnamese `Tin tức Cột sống` briefs opening directly in `#articleModal` with bottom source verification links to `NIH MedlinePlus`/`SSR`/`Harvard Health`/`[1]–[6]` DOIs), `0` cartoons & `0` duplicate image references across `#portalView` and `#workspaceView`, two-space **Warm Humanist Editorial** UI, transparent `posebalance-logo.png`, **Duotone Editorial Organic SVG** UI icons, and `10` overlap-free `480×480` `.webm` loops (`10/10` Web & Advisor pytest PASS).
+- **Branch 5B Doc-Locked Minimalist Workspace & Guided 4-Step Webcam Scan Pipeline:** Preserves the 6-Band Editorial Portal + `#preScreenView` (`6`-step WebP wizard) and updates **`#workspaceView`** to a **Guided 4-Step Minimalist Equal-Height 3D + Aspect-Locked Scan Stage** (`body.in-workspace`: seamless soft Ice-Azure -> Mint gradient without hard horizontal divider lines, compact top-right `☰` Menu pill `#btnWsMenuToggle` -> `#wsMenuDropdown` with `← Trang chủ`, `#portalFooter` hidden outside Portal, result-gated `#workspaceFooterDock` hidden until real scan completion, dynamic `key:value` KPIs hidden until measured, **auto-start `getUserMedia`** with dynamic `videoWidth/videoHeight` aspect lock & `object-fit: cover`, **multi-cam `#t1FlipCamBtn`/`#t3FlipCamBtn`** auto-hidden on 1-cam laptops, permanently docked equal-height `248px` 3D reference `#t1RefFrame`/`#t3RefFrame` with equal-width `1 · 2 · 3 · 4` `.ref-step-bar` + `.is-done`, Tab 1 **icon-only monochrome `Quét` | `Tải lên`**, **Guided 4-Step Live Scan Pipeline** [`#t1GuideBanner` + `#t1HoldBar` directional cues `lùi ra / tiến gần / xích trái-phải → Đã khớp · Giữ yên 3s → auto 1→2→3→4`, optional `#t1VoiceToggle` `vi-VN` voice + chime, and auto-opening **`#t1ScanSummaryPanel`** upon 120-frame gait completion], Tab 2 `2`-step Upload→Analysis, Tab 3 `2`-step Setup→Smart Mirror, dev JSON gated behind `/?debug=1`, and `?v=` cache-busting) — followed by **Branch 5C** live laptop/browser latency & RAM profiling (`< 35 ms/frame` Pass 1, `<= 1,000 ms/image` Tab 2 upload).
 
 Phase 4 remains OPEN after the single raw-trunk replay. The candidate remains below the existing Cross-View rep Macro-F1 criterion and was not promoted for deployment. [Raw-trunk audit](../../../results/2026-12-13/nb4_13_12/raw_trunk_acceptance.md)
 
@@ -450,6 +515,14 @@ FT-1 deployment-refit verification (2026-12-15): private Kaggle refit completed 
 ---
 
 ## 6. Phase 5 — Unified Web Platform, Volunteer Validation & Optional `Gate D` (`ACTIVE — Web App First / Baseline v1`)
+
+Tab 1 webcam reliability maintenance uses the existing extractor, classifier and browser stack. Permitted scope is the Tab 1 QualityGate, geometry/FSM, gait input validation, WebSocket and browser presentation, and focused tests. Verify ordered holds, cooldown, frame-matched capture, audio fallback, Node syntax, Tab 1/Web pytest and the documentation gate. Hardware and measurement accuracy claims require separate webcam evidence.
+
+The Tab 1 webcam revision adds a continuous three-second hold with server framing checks, 1.75 s transitions, quality-gated gait capture, frozen summary measurements and annotated frame evidence. Browser guidance uses Vietnamese speech or a chime with on-screen instructions. Gate A/B thresholds and the Phase 5 webcam acceptance criteria retain their documented values.
+
+The Tab 1 hardware check allows a debug-only browser measurement from webcam frame sampling through the UI paint proxy. Report replay count, per-step completion, end-to-end median/p95 and the separate server timing. Real capture requires an operator at the laptop.
+
+The Tab 1 Step 3 repair covers posture FSM and QualityGate handling of the far-side joints occluded during the side bend. A complete visible chain must pass framing and stillness before the existing angle and duration gates complete.
 
 - **Entry Gate (2026-12-14 Web-App-First Baseline v1 Exception):** Phases `0–3` (`Gate B` `MediaPipe full_max640_p1`, `Gate A` `ST-GCN-lite`, `Gate C` `HRNet-W18 FP32` pooled p95 `478.42 ms` all / `481.58 ms` accepted) are `[PASS]`; Phase `4` FT-1 acceptance package is now **CLOSED**. The existing Tab 3 UI default remains NB4 ONNX pending Phase 5 explicit integration, timing and UI validation; this update does not modify that code or promote the refit artifact.
 - **Execution Order Inside Phase 5:**

@@ -30,9 +30,14 @@ def _resample(a, frames):
     lo=np.floor(ix).astype(int); hi=np.minimum(lo+1,len(a)-1); w=(ix-lo)[:,None,None]
     return (a[lo]*(1-w)+a[hi]*w).astype(np.float32)
 
-def preprocess_gait_sequence(sequence, frames=T):
-    """Return skeleton (3,T,17) and mean PAV ratios/degrees."""
+def preprocess_gait_sequence(sequence, frames=T, *, image_size=None):
+    """Return (3,T,17) and PAV. For normalized video xy, pass (width, height)."""
     a=pose_frames_to_array(sequence)
+    if image_size is not None:
+        size=np.asarray(image_size,dtype=np.float32)
+        if size.shape!=(2,) or not np.isfinite(size).all() or (size<=0).any():
+            raise ValueError("image_size must be a positive (width, height) pair")
+        a[...,:2]*=size
     if len(a)==0: a=np.zeros((1,17,3),np.float32)
     a=np.nan_to_num(a,nan=0,posinf=0,neginf=0).astype(np.float32)
     a[...,2]=np.clip(a[...,2],0,1)

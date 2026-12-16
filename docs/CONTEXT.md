@@ -1,4 +1,43 @@
+Phase 5 Tab 1 uses rule-based framing, stillness and step transitions for the five-step webcam scan. Guided Scan v2 adds rear standing, median/IQR posture measurements and a webcam gait motion check with an explicit skip. The summary pairs completed posture measurements with local browser images. Model softmax is shown as a score. Live accuracy, volunteer repeatability and rear-bend clinical validity remain UNVERIFIED for this revision.
 
+On 2026-12-16, real Chrome webcam runs (`chrome_full_three_threads.json`, `chrome_full_three_threads_repeat.json`) completed Guided Scan v2 (`CLASSIFIED`), and a live Edge run (`edge_stationary_skip.json`, `edge_stationary_skip.pdf`) verified stationary warning, explicit skip, Vietnamese voice output and exported PDF. Latency tuning is frozen at `55 ms` capture pacing, `MediaPipe Full (3 threads)`, `640 px` max input (`Branch 5C OPEN` solely on the unmet `< 35 ms` / `p95 < 45 ms` webcam gate). Nhánh 1 minimalist UI + 5-flow product regression (`tests/test_product_regression.py`), Nhánh 3 `PM_008` `c18` `28→29` cold-start ONNX audit (`results/2026-12-16/tab1_v2_live/squats_c18_rep29_audit.json`, `tests/test_tab3_c18_cadence_regression.py`), and local server Peak RSS (`results/2026-12-16/tab1_v2_live/webapp_memory_probe.json`: `410.680 MB` working set / `576.523 MB` commit with `MediaPipe Full 3-thread VIDEO` + all 3 production ONNX models) are recorded.
+
+Front and rear views report knee height difference and pelvis-to-ankle-midpoint offset in torso-length ratios. These projected measures are descriptive and leave the hold criteria intact. The shoulder-to-hip midpoint line estimates projected trunk inclination. The webcam geometry cannot measure vertebral curvature or rib prominence.
+
+The local AASCE labels refer to X-rays and have no paired rear-bend RGB images in this release. REHAB24-6 provides exercise motion-capture markers and joints but no paired clinical rib-prominence or Cobb labels. These sources are insufficient to verify clinical outputs from the Tab 1 rear-bend photo.
+
+Branch 5C audit reproduced false rear-bend contours on synthetic nuisance scenes and five frontal REHAB24-6 negative frames. The experimental estimator now requires a known horizontal reference and applies conservative contour rejection. Its photo route reads bounded raw image bodies in memory and does not add results to the profile or PDF. Rear-bend clinical accuracy remains UNVERIFIED.
+
+Branch 5C cadence reports count only distinct, complete Edge sessions with recorded camera settings and all eight measured blocks. Partial JSON remains available for diagnosis.
+
+Three complete 34/55 ms Edge comparisons were recorded at 640 × 480 and 20 FPS. Both arms missed the existing webcam latency gate in every session. Latency tuning was subsequently halted by decision, keeping `55 ms` pacing (`MediaPipe Full 3 threads`, `640 px` max input) frozen and Branch 5C `OPEN`; live Tab 3 cross-cadence repeatability and worker-only rep parity remain `UNVERIFIED`.
+
+Branch 5C profiles an opt-in JPEG worker candidate on the same camera and vision configuration. Browser timing and live Squats results determine whether to promote it.
+
+The latest Branch 5C technical replay uses only the existing REHAB24-6 recording on loopback. It checks the browser and inference pipeline without new participant capture.
+
+Branch 5C compares the opt-in paint and RGB preparation candidate with the current build using the same local replay and the frozen latency endpoint.
+
+The bounded capture-phase test compares current timer admission and rAF-aligned admission on the existing REHAB24-6 replay. The browser starts the latency clock at the original timer tick for both paths.
+
+The browser timing report records whether the scan finished. Partial timing snapshots support engineering analysis of webcam stalls.
+
+Tab 1 overlay projection has browser-script regression coverage in mirrored and unmirrored non-square frames. The anatomical limits of projected landmarks also apply to those overlay lines.
+
+Both Tab 1 instructions and the webcam scan start with a frontal view before moving to rear observation.
+
+The webcam waits for an explicit choice at the gait step. Users can begin gait capture or finish with posture results and an explicit skipped-gait status. A live Edge run verified the stationary warning, the skip status and the resulting PDF.
+
+On the test laptop, Edge exposed Microsoft Hoài My Online as a Vietnamese browser voice and the operator confirmed hearing Vietnamese through the laptop speaker. Chrome used the beep fallback during the measured trial.
+
+The four-logical-CPU replay audit retains the three-thread Tab 1 candidate: four threads did not consistently lower pose-stage p95.
+
+Phase 5 Tab 1 uses a three-thread CPU configuration for its live MediaPipe Full extractor after the local paired replay. This configuration retains one pose. The real Chrome scans completed five steps (`chrome_full_three_threads.json`), the subsequent Edge run verified stationary warnings, skipped-gait status and PDF export (`edge_stationary_skip.pdf`), and all live sessions exceeded the unchanged webcam latency gate (`Branch 5C OPEN`).
+
+
+Tab 1 hardware verification uses the local debug summary to collect capture-to-paint proxy timing and frame evidence captions.
+
+A real Chrome session reached the side bend and displayed the joint visibility rejection. The side bend (now Step 4) checks one complete visible side, and subsequent five-step Chrome scans completed Step 4 end-to-end (`chrome_full_three_threads.json`). Cross-session live repeatability and clinical accuracy remain UNVERIFIED.
 
 FT-1 deployment refit completed on private Kaggle: three locked fits (42/123/777), 5,952 steps and 3,042,756 samples each, 10 participants/130 views and 15 erroneous reps masked. Seed 42 ONNX parity passed at `2.2888e-5°`; 25° warning and 40° lockout passed. Laptop comparison selected one ORT thread (calibrator p95 `0.682/0.538/0.472 ms`; COCO17→FSM `0.841/0.598/0.549 ms`, 3 × 300 frames); two and four threads also passed. Phase 4 acceptance is CLOSED for the frozen FT-1 package. No outer labels were read/scored; the one-shot benchmark reuses rep-views and its c17→c18 paired CI includes zero. Phase 5 still owns webcam→UI measurement and WebApp default integration. [Deployment refit evidence](../results/2026-12-14/ft1_aspect_inner/deployment_refit/README.md)
 
@@ -229,7 +268,7 @@ Execution order is **Phase 1 (`Gate B`) → Phase 2 (`Gate A`) → Phase 3 (`Gat
 - **Gate B (`Phase 1` — Pose Extractor — `LOCKED: MediaPipe full_max640_p1`, Empirical Head-to-Head):** Measured 4-slice `REHAB24-6` CPU comparison (`splits/gate_b_comparison.json`, consecutive `65` `30fps` frames drop `5` warmup, `max_side=640`, across `clean_camera17` `PM_032`, `transposed_camera18` portrait `360×640` `PM_000`, `extra_person=3` `PM_024`, and `lights_on=0` `PM_001` on `4` logical cores; peak RSS `678.54 MB`):
   - **Pass 1 Winner (`mediapipe_full_max640_p1`, `num_poses=1`):** **`20.716 ms` mean [`48.271 FPS`], `20.032 ms` median, `28.347 ms` max p95 [`< 45 ms`], `1.0` detection [`240/240`], lowest RMS jitter `0.001796 -> 0.000705`, `rubric_pass = true`**. Sibling `mediapipe_lite_max640_p1` (`16.720 ms` mean / `15.178 ms` median / `23.709 ms` p95 / `59.809 FPS`, jitter `0.002458 -> 0.000779`, `rubric_pass = true`) serves as low-overhead fallback; `mediapipe_full_max640_p2` (`32.995 ms` mean / `32.728 ms` med / `42.679 ms` p95 [`30.307 FPS`], `num_poses=2 + PersonTracker`) handles Pass 2 multi-person `extra_person=3` extraction.
   - **Measured `RTMPose-t/s + YOLOX-tiny` (`onnxruntime==1.32.0`, Apache-2.0 official OpenMMLab ONNX weights `det_yolox_tiny.onnx` `20.28 MB`, `pose_rtmpose_t.onnx` `13.35 MB`, `pose_rtmpose_s.onnx` `21.89 MB`):** `K=1` detector stride failed (`rtmpose_t_det_k1`: `80.050 ms` mean [`12.492 FPS`]; `rtmpose_s_det_k1`: `80.211 ms` mean [`12.467 FPS`]); `K=5` stride reduced average (`rtmpose_t_det_k5`: `22.700 ms` mean / `10.596 ms` med [`44.053 FPS`]; `rtmpose_s_det_k5`: `25.582 ms` mean [`39.090 FPS`]) **but failed `p95 < 45 ms`** due to `YOLOX-tiny` detector-frame spikes (`94.970 ms` p95 for `-t`, `77.321 ms` p95 for `-s`) and ~3.6× higher raw jitter (`0.00646–0.00731`).
-  - **Remaining `UNVERIFIED`:** Interactive WebSocket E2E RAM/latency on `7.71 GB` host, Phase 5 `PAV` volunteer drift, and Phase 2 `Macro-F1` drop.
+  - **Remaining `UNVERIFIED`:** Browser-renderer RAM & multi-hour soak (`webapp_memory_probe.json` measured server-side FastAPI+MediaPipe+3-ONNX peak working set `410.680 MB`), unmet webcam Pass 1 `< 35 / 45 ms` latency gate (`Branch 5C OPEN` under halted tuning), Phase 5 `PAV` volunteer drift/repeatability, rear-bend clinical accuracy, and Phase 2 `Macro-F1` domain shift.
 - **Gate A (`Phase 2` — Tab 1):** ST-GCN-lite passed sequence-level quality and laptop Pass 2 requirements. See the latest run evidence above.
 - **Gate C (`Phase 3` — Tab 2):** Gate open. See the current NB3 and comparator status above.
 

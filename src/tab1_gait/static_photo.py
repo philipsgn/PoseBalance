@@ -42,7 +42,8 @@ def analyze_static_standing_photo(image: np.ndarray, view_mode: str = "static_ph
             if shoulders < .025 or hips < .015:
                 accepted = False
                 reasons.append("UNALIGNED_STANDING_POSE")
-    output = compute_static_posture_metrics(frame, input_mode=view_mode) if accepted else None
+    height, width = image.shape[:2]
+    output = compute_static_posture_metrics(frame, input_mode=view_mode, image_size=(width, height)) if accepted else None
     quality["accepted"] = accepted
     quality["rejection_reasons"] = reasons
     return {"accepted": accepted, "quality_gate": quality, "posture_output": output,

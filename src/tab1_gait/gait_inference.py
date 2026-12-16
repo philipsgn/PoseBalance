@@ -1,6 +1,7 @@
 """CPU ONNX gait classifier with selective abstention metadata."""
 from __future__ import annotations
 import numpy as np
+from .gait_preprocessor import pose_frames_to_array, preprocess_gait_sequence
 
 class GaitClassifierOnnx:
     CLASSES=("Negative","Neutral","Positive")
@@ -25,11 +26,46 @@ class GaitClassifierOnnx:
             feed[self.inputs[1].name]=pv
         raw=self.session.run(None,feed)[0]
         logits=np.asarray(raw,dtype=np.float64).reshape(-1,3)[0]
+        if not np.isfinite(logits).all():
+            return self._retake("NONFINITE_MODEL_OUTPUT")
         logits-=np.max(logits); probs=np.exp(logits); probs/=probs.sum()
         entropy=float(-np.sum(probs*np.log(np.maximum(probs,1e-12))))
         idx=int(np.argmax(probs)); accepted=float(probs[idx])>=self.confidence_threshold and entropy<=self.entropy_threshold
         output={"schema":"GaitScreeningOutput","model":self.model_name,"backbone_candidate":self.backbone_candidate,"sequence_frames":int(x.shape[-2]),"mean_shd_norm":float((pav or {}).get("shd_norm",0)),"mean_phd_norm":float((pav or {}).get("phd_norm",0)),"mean_trunk_tilt_deg":float((pav or {}).get("trunk_tilt_deg",0)),"unit_policy":"normalized_ratio_and_degrees_only","predicted_class":self.CLASSES[idx] if accepted else None,"probabilities":dict(zip(self.CLASSES,map(float,probs))),"selective_prediction":{"accepted":accepted,"confidence":float(probs[idx]),"entropy":entropy},"disclaimer":"Non-invasive screening indicator only; clinical exam required for diagnosis."}
         return output
+
+    def predict_clip(self, frames, *, image_size):
+        """Validate captured COCO-17 frames before submitting a clip to ONNX."""
+        frames = tuple(frames)
+        observed = [frame for frame in frames if frame is not None]
+        if not observed:
+            return self._retake("NO_POSE")
+        try:
+            timestamps = np.asarray([frame.get("timestamp_ms", np.nan) for frame in observed], dtype=float)
+        except (TypeError, ValueError):
+            return self._retake("INVALID_TIMESTAMPS")
+        if not np.isfinite(timestamps).all() or (timestamps < 0).any() or (np.diff(timestamps) <= 0).any():
+            return self._retake("INVALID_TIMESTAMPS")
+        pose_frames = [frame if frame is not None else {"keypoints": []} for frame in frames]
+        array = pose_frames_to_array(pose_frames)
+        anchors = array[:, [5, 6, 11, 12], :]
+        midpoint_delta = anchors[:, :2, :2].mean(axis=1) - anchors[:, 2:, :2].mean(axis=1)
+        torso_length = np.linalg.norm(midpoint_delta, axis=1)
+        valid = (np.isfinite(anchors).all(axis=(1, 2)) & (anchors[:, :, 2] > 0).all(axis=1)
+                 & (torso_length > 1e-6))
+        if not valid.any():
+            return self._retake("MISSING_TORSO_ANCHORS")
+        skeleton, pav = preprocess_gait_sequence(array, image_size=image_size)
+        return self.predict(skeleton, pav)
+
+    def _retake(self, reason):
+        return {"schema": "GaitScreeningOutput", "model": self.model_name, "backbone_candidate": self.backbone_candidate,
+                "sequence_frames": 0, "mean_shd_norm": None, "mean_phd_norm": None, "mean_trunk_tilt_deg": None,
+                "unit_policy": "normalized_ratio_and_degrees_only", "predicted_class": None, "probabilities": None,
+                "selective_prediction": {"accepted": False, "confidence": None, "entropy": None, "reason": reason},
+                "user_prompt_vi": "Hãy quay lại đoạn đi bộ với toàn thân trong khung hình.",
+                "disclaimer": "Non-invasive screening indicator only; clinical exam required for diagnosis."}
+
     __call__=predict
     def close(self):
         self.session=None

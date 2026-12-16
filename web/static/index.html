@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PoseBalance — Cổng Kiến thức & Sàng lọc Cột sống</title>
+  <link rel="icon" type="image/png" href="/assets/posebalance-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=20261216_23">
+  <script src="/vendor/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <div class="disclaimer-bar" role="banner">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    <span>Hỗ trợ sàng lọc, bác sĩ xác nhận kết quả cuối cùng. Công cụ KHÔNG thay thế chẩn đoán y khoa.</span>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button id="btnBrandHome" class="brand-group" type="button" aria-label="Về trang chủ PoseBalance">
+        <img class="brand-logo-img" src="/assets/posebalance-logo.png" alt="Logo PoseBalance" width="40" height="40">
+        <div>
+          <h1 class="brand-title">PoseBalance</h1>
+          <p class="brand-sub">Spine Health &amp; Mobility</p>
+        </div>
+      </button>
+
+      <div class="nav-group">
+        <nav id="portalNav" class="portal-links" aria-label="Điều hướng cổng kiến thức">
+          <a class="nav-link" href="#secExplore">Cẩm nang</a>
+          <a class="nav-link" href="#secNews">Tin tức</a>
+          <a class="nav-link" href="#secFaq">Hỏi đáp</a>
+          <a class="nav-link" href="#secResearch">Nghiên cứu</a>
+        </nav>
+
+        <nav id="workspaceNav" class="ws-menu-wrap is-hidden" aria-label="Điều hướng công cụ PoseBalance">
+          <button id="btnWsMenuToggle" class="ws-menu-pill" type="button" aria-expanded="false" aria-controls="wsMenuDropdown">
+            <span id="wsActiveTabLabel">1. Sàng lọc tư thế</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="6" x2="20" y2="6"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="18" x2="20" y2="18"/>
+            </svg>
+          </button>
+          <div id="wsMenuDropdown" class="ws-menu-dropdown is-hidden" role="tablist" aria-label="Công cụ AI PoseBalance">
+            <button id="btnBackToPortal" class="btn btn-ghost ws-menu-back" type="button">← Trang chủ</button>
+            <button class="tab-btn is-active" role="tab" aria-selected="true" data-tab="tab1" type="button">
+              <svg class="art-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <ellipse cx="13.5" cy="15" rx="6" ry="5.5" fill="#22D3EE" fill-opacity="0.28"/>
+                <circle cx="11.5" cy="6.5" r="2.8" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M5.5 20c.8-3.8 3-5.8 6-5.8s5.2 2 6 5.8M7 11.8c2.8 1.2 6.2 1.2 9 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <span>1. Sàng lọc tư thế</span>
+            </button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab2" type="button">
+              <svg class="art-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="6.5" y="4.5" width="12.5" height="16.5" rx="3" fill="#22D3EE" fill-opacity="0.25"/>
+                <rect x="4.5" y="3" width="13" height="17.5" rx="2.8" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M11 6.8c1.6 1.8-.8 3.6.2 5.4.8 1.4 0 3.2-.6 4.8M8.8 9.2h4.4M8.5 13.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <span>2. Soi phim X-Quang</span>
+            </button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab3" type="button">
+              <svg class="art-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="14" cy="11" r="6.5" fill="#86B89A" fill-opacity="0.34"/>
+                <path d="M5 10.5c2.2 3.2 5 4.8 7 4.8s4.8-1.6 7-4.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                <circle cx="12" cy="7.5" r="2.3" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M9.5 20l2.5-4.8 2.5 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>3. Tập phục hồi</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <div class="header-actions">
+        <button id="btnEnterWorkspaceTop" class="btn btn-primary" type="button">
+          <svg class="art-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="13.5" cy="12" r="7" fill="#22D3EE" fill-opacity="0.32"/>
+            <path d="M5 12h12m0 0-4.2-4.2M17 12l-4.2 4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M19 5.5c.8 1.3 1.4 1.9 2.5 2.5-1.1.6-1.7 1.2-2.5 2.5-.8-1.3-1.4-1.9-2.5-2.5 1.1-.6 1.7-1.2 2.5-2.5z" fill="#ECFEFF"/>
+          </svg>
+          <span>Sàng lọc</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== SPACE 1: FULL-BLEED EDITORIAL PORTAL ==================== -->
+  <main id="portalView" class="portal-main">
+    <!-- BAND 1: LIGHT FULL-BLEED BACKDROP HERO — FOCUS 100% ON SPINE HEALTH + MIDDLE 3 PILLARS -->
+    <section class="band band-hero">
+      <div class="hero-top-stage">
+        <div class="band-inner hero-showcase-top">
+          <div class="hero-copy-block">
+            <span class="kicker">Sức khỏe cột sống người trẻ</span>
+            <h2 class="hero-title">Cột sống vững, hơi thở sâu, cơ thể linh hoạt.</h2>
+            <p class="hero-lead">
+              Học tập, làm việc dài giờ và thói quen sai tư thế dễ tạo áp lực lệch lên cột sống người trẻ.
+              Hiểu đúng về trục cơ thể giúp chủ động phòng ngừa lệch tư thế, tránh lời khuyên sai lệch và thăm khám chuyên khoa kịp thời.
+            </p>
+            <div class="hero-cta-row">
+              <a class="btn btn-primary btn-lg" href="#secExplore">Đọc Cẩm nang cột sống</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-pillars-band">
+        <div class="band-inner hero-pillars-inner">
+          <div class="hero-pillars-middle" aria-label="Ba trụ cột chăm sóc cột sống">
+            <div class="pillar-item">
+              <svg class="art-icon pillar-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="13.5" cy="12" r="7" fill="#CFE6D8"/>
+                <path d="M12 4.5v15M8.5 7.5c2 1.2 5 1.2 7 0M8 12.2c2.4 1.3 5.6 1.3 8 0M8.8 16.8c2 1 4.4 1 6.4 0" stroke="#0F2942" stroke-width="1.75" stroke-linecap="round"/>
+              </svg>
+              <h3>Hô hấp &amp; Lồng ngực</h3>
+              <p>Trục cột sống cân đối tạo không gian giãn nở tự nhiên cho phổi và giữ thể lực bền bỉ.</p>
+            </div>
+            <div class="pillar-item">
+              <svg class="art-icon pillar-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <ellipse cx="14" cy="13.5" rx="6.5" ry="6" fill="#BAE6FD"/>
+                <circle cx="11.5" cy="6.5" r="2.4" stroke="#0F2942" stroke-width="1.75"/>
+                <path d="M6.2 19.8c.7-3.4 2.5-5.2 5.3-5.2s4.6 1.8 5.3 5.2M7 11.8c2.6 1 5.8 1 8.4 0" stroke="#0F2942" stroke-width="1.75" stroke-linecap="round"/>
+              </svg>
+              <h3>Tư thế Học tập</h3>
+              <p>Nhận biết sớm thói quen lệch vai, đeo cặp một bên và cúi cổ khi dùng màn hình lâu.</p>
+            </div>
+            <div class="pillar-item">
+              <svg class="art-icon pillar-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="13.5" cy="11.5" r="6.5" fill="#CFE6D8"/>
+                <path d="M5 10.2c2.2 3.1 4.8 4.6 7 4.6s4.8-1.5 7-4.6" stroke="#0891B2" stroke-width="1.9" stroke-linecap="round"/>
+                <circle cx="12" cy="7.4" r="2.1" stroke="#0F2942" stroke-width="1.75"/>
+                <path d="M9.6 19.6l2.4-4.6 2.4 4.6" stroke="#0F2942" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <h3>Kỷ luật Vận động</h3>
+              <p>Rèn luyện đối xứng nhẹ nhàng hằng ngày, tránh tự tập vặn xoắn sâu chưa qua chỉ định.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BAND 2: CRISP WHITE KNOWLEDGE STORIES (#FFFFFF) -->
+    <section id="secExplore" class="band band-explore">
+      <div class="band-inner">
+        <div class="section-head">
+          <div>
+            <span class="kicker">Cộng đồng Sức khỏe Cột sống</span>
+            <h2>Cẩm nang Sức khỏe Cột sống</h2>
+            <p>Những câu chuyện thực tế giúp học sinh, sinh viên hiểu đúng về trục cột sống trước khi thăm khám chuyên khoa.</p>
+          </div>
+        </div>
+        <div id="articlesGrid" class="articles-grid"></div>
+        <nav id="articlesPagination" class="pagination-bar" aria-label="Phân trang cẩm nang"></nav>
+      </div>
+    </section>
+
+    <!-- BAND 3: MIST TEAL CLINICAL NEWS (#EDF4F6) -->
+    <section id="secNews" class="band band-news">
+      <div class="band-inner">
+        <div class="news-split-head">
+          <div class="section-head" style="margin-bottom:0;">
+            <div>
+              <span class="kicker">Tin tức Cột sống</span>
+              <h2>Tin nghiên cứu &amp; Cập nhật Cột sống</h2>
+              <p id="newsDisclaimer">Tổng hợp chứng cứ y khoa và phục hồi chức năng cập nhật — chọn bản tin để xem chi tiết.</p>
+            </div>
+          </div>
+          <img src="/assets/visual_news_clinical.webp" alt="Minh họa chứng cứ lâm sàng Tin tức Cột sống và nhịp cơ sinh học" class="news-accent-img">
+        </div>
+        <div id="newsGrid" class="news-grid"></div>
+      </div>
+    </section>
+
+    <!-- BAND 4: WARM STONE FAQ, GROUNDED RAG Q&A & SPECIALIST REFERRAL (#F4F1EA) -->
+    <section id="secFaq" class="band band-faq">
+      <div class="band-inner">
+        <div class="section-head">
+          <div>
+            <span class="kicker">An toàn &amp; Tư vấn Tri thức</span>
+            <h2>Hỏi đáp &amp; Điều hướng Chuyên khoa</h2>
+            <p>Minh bạch giới hạn phần mềm, tra cứu trực tiếp từ kho kiến thức y khoa chuẩn hóa và thời điểm cần gặp bác sĩ.</p>
+          </div>
+        </div>
+        <div class="info-split">
+          <div id="faqList" class="faq-list"></div>
+
+          <aside class="referral-block">
+            <img src="/assets/visual_referral_specialist.webp" alt="Sơ đồ ngưỡng an toàn góc Cobb và điều hướng Chuyên khoa Chấn thương Chỉnh hình" class="referral-visual-img">
+            <h3>Khi nào bạn nên đi khám trực tiếp?</h3>
+            <p>Phần mềm chỉ hỗ trợ theo dõi ban đầu. Hãy mang phim X-Quang gốc và báo cáo PDF đến <strong>Chuyên khoa Chấn thương Chỉnh hình</strong> hoặc <strong>Bệnh viện Phục hồi chức năng</strong> khi:</p>
+            <ul>
+              <li>Vai hoặc hông mất cân đối rõ khi đứng thẳng tự nhiên.</li>
+              <li>Phim toàn trục ghi nhận góc Cobb ước lượng từ 25° trở lên.</li>
+              <li>Có đau lưng kéo dài, tê lan hoặc hạn chế hô hấp khi vận động.</li>
+            </ul>
+            <p class="helper-text" style="margin-bottom:0;">
+              <strong>Lưu ý chuẩn bị:</strong> Mang theo phim X-Quang toàn trục gốc và tránh tự tập các động tác vặn xoắn mạnh trong lúc chờ bác sĩ thăm khám.
+            </p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- BAND 5: DEEP NAVY CONTRAST RESEARCH (#0F2942) RIGHT ABOVE DEMO -->
+    <section id="secResearch" class="band band-research">
+      <div class="band-inner research-layout">
+        <div class="research-aside">
+          <div class="section-head" style="margin-bottom:18px;">
+            <div>
+              <span class="kicker" style="color:#38BDF8;">Cơ sở học thuật</span>
+              <h2>Nghiên cứu Khoa học Xác thực</h2>
+              <p>Mọi thuật toán trong PoseBalance đều tham chiếu 6 công trình bình duyệt kèm liên kết DOI gốc.</p>
+            </div>
+          </div>
+          <img src="/assets/visual_research.webp" alt="Mô hình hiệu chỉnh cơ sinh học cột sống 3D" class="research-visual-img">
+        </div>
+        <div id="researchGrid" class="research-grid"></div>
+      </div>
+    </section>
+
+    <!-- BAND 6: CRISP WHITE DEDICATED DEMO SECTION (#FFFFFF) AT BOTTOM OF PAGE -->
+    <section id="secDemo" class="band band-demo">
+      <div class="band-inner demo-grid">
+        <div>
+          <span class="kicker">Công cụ hỗ trợ AI</span>
+          <h2>Sàng lọc tư thế &amp; phục hồi ngay trên Laptop</h2>
+          <p class="hero-lead">
+            Chạy trực tiếp trên trình duyệt — hỗ trợ sàng lọc nhanh, không thay thế chẩn đoán y khoa.
+          </p>
+          <div class="hero-cta-row">
+            <button id="btnHeroStartAi" class="btn btn-primary btn-lg" type="button">Bắt đầu sàng lọc</button>
+          </div>
+          <div class="hero-trust-row">
+            <span class="trust-item">
+              <svg class="art-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4.5 13.5c0-4.8 4.2-8.5 9.5-8.5 3.6 0 6 2.1 6 5.5 0 4.8-4.2 9-9.5 9-3.6 0-6-2.4-6-6z" fill="#CFE6D8"/>
+                <path d="M8 12.6l2.8 2.8 5.7-6.4" stroke="#0F2942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Không cần đăng nhập
+            </span>
+            <span class="trust-item">
+              <svg class="art-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 11.5c0-4.4 3.6-7.5 8.5-7.5 3.8 0 6.5 2.4 6.5 6.2 0 4.6-4.2 8.8-9 8.8-3.6 0-6-2.7-6-7.5z" fill="#BAE6FD"/>
+                <path d="M8 12.6l2.8 2.8 5.7-6.4" stroke="#0F2942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Tự động che PII 4 góc phim
+            </span>
+            <span class="trust-item">
+              <svg class="art-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4.5 13c0-4.6 4.4-8.2 9.4-8.2 3.8 0 6.1 2.2 6.1 5.6 0 4.8-4.3 9.1-9.5 9.1-3.6 0-6-2.6-6-6.5z" fill="#CFE6D8"/>
+                <path d="M8 12.6l2.8 2.8 5.7-6.4" stroke="#0F2942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Khóa an toàn khi Cobb &gt;= 40°
+            </span>
+          </div>
+        </div>
+
+        <div class="quick-index" aria-label="Chọn nhanh công cụ Demo AI">
+          <button class="quick-row" data-launch-tab="tab1" type="button">
+            <span class="quick-num mono">01</span>
+            <div>
+              <div class="quick-head-row">
+                <svg class="art-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="14.5" cy="13.5" r="6.5" fill="#CFE6D8"/>
+                  <circle cx="11" cy="6.2" r="2.4" stroke="#0F2942" stroke-width="1.75"/>
+                  <path d="M6 19.8c.7-3.4 2.5-5.2 5-5.2s4.3 1.8 5 5.2M6.8 11.4c2.6 1 5.8 1 8.4 0" stroke="#0F2942" stroke-width="1.75" stroke-linecap="round"/>
+                </svg>
+                <h3>Sàng lọc Tư thế &amp; Dáng đi</h3>
+              </div>
+              <p>Quét Webcam 5 bước hoặc tải ảnh, clip đi bộ 5–10s.</p>
+            </div>
+            <svg class="quick-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m0 0-4.5-4.5M18 12l-4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+
+          <button class="quick-row" data-launch-tab="tab2" type="button">
+            <span class="quick-num mono">02</span>
+            <div>
+              <div class="quick-head-row">
+                <svg class="art-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="7" y="5" width="12" height="15.5" rx="3" fill="#BAE6FD"/>
+                  <rect x="4.5" y="3.2" width="12.5" height="16.8" rx="2.6" stroke="#0F2942" stroke-width="1.75"/>
+                  <path d="M10.8 7c1.4 1.6-.6 3.3.2 5 .7 1.3-.1 3-.6 4.4M8.5 9.5h4.6M8.2 13.5h5" stroke="#0891B2" stroke-width="1.65" stroke-linecap="round"/>
+                </svg>
+                <h3>Soi phim X-Quang &amp; Bảo vệ PII</h3>
+              </div>
+              <p>Tự động che PII 4 viền, lọc phim và đo góc Cobb tham khảo.</p>
+            </div>
+            <svg class="quick-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m0 0-4.5-4.5M18 12l-4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+
+          <button class="quick-row" data-launch-tab="tab3" type="button">
+            <span class="quick-num mono">03</span>
+            <div>
+              <div class="quick-head-row">
+                <svg class="art-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="14" cy="11" r="6.5" fill="#CFE6D8"/>
+                  <path d="M5 9.8c2.2 3.2 5 4.8 7 4.8s4.8-1.6 7-4.8" stroke="#0891B2" stroke-width="1.9" stroke-linecap="round"/>
+                  <circle cx="12" cy="7.2" r="2.2" stroke="#0F2942" stroke-width="1.75"/>
+                  <path d="M9.5 19.8l2.5-4.8 2.5 4.8" stroke="#0F2942" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <h3>Gương tập Phục hồi Hằng ngày</h3>
+              </div>
+              <p>6 bài đối xứng kèm mẫu 3D, đếm nhịp và khóa an toàn &gt;= 40°.</p>
+            </div>
+            <svg class="quick-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m0 0-4.5-4.5M18 12l-4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="portalFooter" class="site-footer">
+    <span><strong>PoseBalance</strong> · Nền tảng hỗ trợ sàng lọc cột sống &amp; vận động phục hồi</span>
+    <span>Hỗ trợ sàng lọc, bác sĩ xác nhận kết quả cuối cùng.</span>
+  </footer>
+
+  <!-- ==================== PRE-SCREENING VISUAL ORIENTATION WIZARD ==================== -->
+  <section id="preScreenView" class="prescreen-view is-hidden" aria-label="Kiểm tra trực quan sơ bộ">
+    <div class="prescreen-shell">
+      <div class="prescreen-topbar">
+        <button id="btnPreScreenBackHome" class="btn btn-ghost" type="button">← Trang chủ</button>
+        <span id="preScreenProgressText" class="prescreen-step-badge">Bước 1 / 6</span>
+        <button id="btnPreScreenSkip" class="prescreen-skip-btn" type="button">Bỏ qua</button>
+      </div>
+      <div class="prescreen-progress" aria-hidden="true">
+        <div id="preScreenProgressFill" class="prescreen-progress-fill" style="width:16.7%"></div>
+      </div>
+
+      <div id="preScreenStepCard" class="prescreen-stage">
+        <p id="preScreenPostureCue" class="prescreen-cue"></p>
+        <h2 id="preScreenQuestion" class="prescreen-question"></h2>
+        <div id="preScreenVisual" class="prescreen-visual" aria-hidden="true"></div>
+        <div id="preScreenChoices" class="prescreen-choices"></div>
+        <div class="prescreen-nav-foot">
+          <button id="btnPreScreenPrev" class="btn btn-ghost is-hidden" type="button">← Bước trước</button>
+        </div>
+      </div>
+
+      <div id="preScreenResult" class="prescreen-stage prescreen-result is-hidden" aria-live="polite">
+        <span class="kicker">Định hướng Sàng lọc Ban đầu</span>
+        <div id="preScreenGauge" class="prescreen-gauge" aria-hidden="true"></div>
+        <h2 id="preScreenLevel" class="prescreen-question" style="margin-bottom:10px;"></h2>
+        <p id="preScreenSummaryText" class="prescreen-summary"></p>
+        <div class="prescreen-result-actions">
+          <button id="btnPreScreenLaunch" class="btn btn-primary btn-lg" type="button"></button>
+          <button id="btnPreScreenAltTab1" class="text-link is-hidden" type="button">Hoặc đo kiểm tra qua Camera (Tab 1) →</button>
+          <button id="btnPreScreenRestart" class="btn btn-ghost" type="button">Thực hiện lại từ đầu</button>
+        </div>
+        <p class="prescreen-disclaimer">
+          Hỗ trợ sàng lọc, bác sĩ xác nhận kết quả cuối cùng. Phần trả lời chỉ giúp chọn công cụ phù hợp, không lưu thành điểm chẩn đoán AI.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SPACE 2: FOCUS-FIRST CINEMA + MINT WORKSPACE ==================== -->
+  <div id="workspaceView" class="is-hidden">
+    <main class="workspace">
+      <!-- TAB 1: 2-MODE (SCAN 5-10S | UPLOAD PHOTO/CLIP) -->
+      <section id="tab1" class="tab-panel is-active" role="tabpanel">
+        <div class="panel-header panel-header-compact panel-header-end">
+          <div id="t1ModeTabs" class="ws-mode-tabs" role="tablist" aria-label="Chọn chế độ sàng lọc Tab 1">
+            <button class="ws-mode-tab is-active" data-t1-mode="scan" role="tab" aria-selected="true" type="button" title="Quét trực tiếp" aria-label="Quét trực tiếp">
+              <svg class="mode-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
+                <line x1="7" y1="12" x2="17" y2="12"/>
+              </svg>
+            </button>
+            <button class="ws-mode-tab" data-t1-mode="upload" role="tab" aria-selected="false" type="button" title="Tải ảnh hoặc video" aria-label="Tải lên">
+              <svg class="mode-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode 1: Equal-Height Closable 3D + Aspect-Locked Scan Stage -->
+        <div id="t1ModeWebcam" class="ws-mode-panel">
+          <div id="t1ScanGrid" class="scan-split-grid">
+            <aside id="t1RefFrame" class="ref-3d-frame" aria-label="Động tác mẫu 3D">
+              <div class="ref-step-bar" role="group" aria-label="Chọn bước Quét 5–10s">
+                <button class="ref-step-btn is-active" data-t1-step="1" type="button" title="Bước 1: Chính diện 0°" aria-label="Bước 1: Chính diện">1</button>
+                <button class="ref-step-btn" data-t1-step="2" type="button" aria-label="Bước 2: Quay lưng 180°">2</button>
+                <button class="ref-step-btn" data-t1-step="3" type="button" aria-label="Bước 3: Quay ngang">3</button>
+                <button class="ref-step-btn" data-t1-step="4" type="button" aria-label="Bước 4: Cúi vừa phải">4</button>
+                <button class="ref-step-btn" data-t1-step="5" type="button" aria-label="Bước 5: Đi bộ">5</button>
+              </div>
+              <div class="ref-3d-head">
+                <span id="t1CamDegBadge" class="ref-pill">Chính diện · 0°</span>
+                <button id="t1RefCloseBtn" class="ref-close-btn is-hidden" type="button" title="Ẩn khung mẫu 3D" aria-label="Ẩn khung mẫu 3D">×</button>
+              </div>
+              <div class="ref-3d-video">
+                <video id="t1AnatomyVideo" src="/assets/anatomy_loops/tab1_step1_frontal.webm" autoplay loop muted playsinline></video>
+              </div>
+              <p id="t1RearReference" class="is-hidden">Đứng quay lưng lại camera, nhìn thẳng về phía trước.</p>
+              <p id="t1AnatomyHint" class="ref-hint">Quét 5–10s · cách 1.8–2.5m</p>
+            </aside>
+
+            <div id="t1CamStage" class="cam-scan-frame">
+              <video id="t1WebcamVideo" autoplay playsinline muted class="hidden-video"></video>
+              <canvas id="t1OverlayCanvas" width="640" height="480" class="live-canvas"></canvas>
+              <div class="scan-corners" aria-hidden="true"></div>
+
+              <div class="cinema-hud-top">
+                <div class="cinema-hud-cluster">
+                  <button id="t1RefOpenBtn" class="cinema-icon-btn ref-open-btn is-hidden" type="button" title="Hiện lại mẫu 3D">Mẫu 3D</button>
+                  <div class="cinema-pill">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <span id="t1FsmState">Sẵn sàng</span>
+                    <span class="hud-sep is-hidden">·</span>
+                    <span id="t1LatencyHud" class="mono is-hidden">0 ms</span>
+                  </div>
+                </div>
+                <div class="cinema-hud-cluster">
+                  <button id="t1VoiceToggle" class="cinema-icon-btn cinema-voice-btn" type="button" aria-pressed="true" title="Tắt/bật giọng nói hướng dẫn" aria-label="Tắt hoặc bật giọng nói hướng dẫn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                    </svg>
+                  </button>
+                  <button id="t1FlipCamBtn" class="cinema-icon-btn is-hidden" type="button" title="Chuyển camera trước hoặc camera sau">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5l2-2h2l2 2h5a2 2 0 0 1 2 2v4"/>
+                      <path d="M17 17v4h4"/><path d="M21 17a4 4 0 0 0-7.5-1.5"/>
+                    </svg>
+                    <span>Cam trước</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="t1GuideBanner" class="live-guide-banner is-adjust" aria-live="polite">
+                <span id="t1GuideText" class="live-guide-text">Đưa toàn thân vào khung hình</span>
+                <div id="t1HoldBar" class="live-hold-bar" aria-hidden="true">
+                  <div id="t1HoldFill" class="live-hold-fill"></div>
+                </div>
+              </div>
+              <div id="t1RetakeBanner" class="retake-toast is-hidden">Lùi ra sau để đưa toàn thân vào khung hình</div>
+
+              <div id="t1CamOverlay" class="cinema-cam-overlay">
+                <p id="t1CamOverlayMsg">Cho phép quyền Camera để tự động quét tư thế 5–10 giây.</p>
+                <button id="t1CamToggle" class="btn btn-primary" type="button">Bật Camera</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cinema-hud-cluster t1-audio-tools">
+            <button id="t1TestAudio" class="cinema-icon-btn" type="button">Thử âm thanh</button>
+            <span id="t1AudioStatus" role="status"></span>
+            <button id="t1TimingDownloadLive" class="cinema-icon-btn is-hidden" type="button" disabled>Tải số đo đến hiện tại</button>
+            <span id="t1RenderAbStatus" class="is-hidden" role="status"></span>
+          </div>
+
+          <div id="t1KpiStrip" class="metrics-row cinema-kpis is-hidden">
+            <div class="kpi-flat is-hidden" data-kpi="shd"><span>Cân bằng vai</span><strong id="t1Shd" class="mono"></strong></div>
+            <div class="kpi-flat is-hidden" data-kpi="phd"><span>Cân bằng hông</span><strong id="t1Phd" class="mono"></strong></div>
+            <div class="kpi-flat is-hidden" data-kpi="tilt"><span>Nghiêng thân</span><strong id="t1Tilt" class="mono"></strong></div>
+            <div class="kpi-flat is-hidden" data-kpi="cva"><span>Góc cổ / Cúi gập</span><strong id="t1Cva" class="mono"></strong></div>
+          </div>
+
+          <div id="t1GaitActions" class="scan-summary-actions is-hidden">
+            <button id="t1StartGait" class="btn btn-primary" type="button">Bắt đầu thu dáng đi</button>
+            <button id="t1SkipGait" class="btn btn-secondary" type="button">Phòng hẹp · Bỏ qua Dáng đi</button>
+            <button id="t1GoClip" class="btn btn-ghost" type="button">Tải clip đi bộ 5–10s</button>
+          </div>
+          <section id="t1ScanSummaryPanel" class="scan-summary-panel is-hidden" aria-label="Bảng kết quả tổng hợp sàng lọc tư thế và dáng đi">
+            <div class="scan-summary-head">
+              <div>
+                <span class="ref-pill">Sàng lọc Tab 1</span>
+                <h3>Kết quả quét</h3>
+              </div>
+              <p class="helper-text">Kết quả hỗ trợ sàng lọc, không thay thế chẩn đoán bác sĩ</p>
+            </div>
+            <div class="scan-summary-grid">
+              <div class="sum-card"><span>Vai chính diện (SHD)</span><strong id="t1SumShd" class="mono">--</strong></div>
+              <div class="sum-card"><span>Hông chính diện (PHD)</span><strong id="t1SumPhd" class="mono">--</strong></div>
+              <div class="sum-card"><span>Nghiêng thân</span><strong id="t1SumTilt" class="mono">--°</strong></div>
+              <div class="sum-card"><span>Góc cổ (CVA)</span><strong id="t1SumCva" class="mono">--°</strong></div>
+            </div>
+            <div class="scan-summary-grid">
+              <div class="sum-card"><span>Vai quay lưng (SHD)</span><strong id="t1SumRearShd">—</strong></div>
+              <div class="sum-card"><span>Hông quay lưng (PHD)</span><strong id="t1SumRearPhd">—</strong></div>
+              <div class="sum-card"><span>Nghiêng thân quay lưng</span><strong id="t1SumRearTilt">—</strong></div>
+              <div class="sum-card"><span>Góc cúi nhìn nghiêng</span><strong id="t1SumBend">—</strong></div>
+            </div>
+            <p id="t1SumAlignment" class="helper-text"></p>
+            <p id="t1SumStability" class="helper-text"></p>
+            <p class="helper-text">Bảng dùng trung vị trong 3 giây. Ảnh ghi số đo của khung ảnh được lưu.</p>
+            <p class="helper-text">Đường nối tâm vai–hông cho biết trục thân chiếu 2D. Ảnh quay lưng cho phép quan sát hai bên vai và eo. Muốn xem vùng lưng hoặc sườn có gồ một bên khi cúi, cần góc nhìn từ sau. Luồng này đo góc cúi từ bên cạnh.</p>
+            <div class="scan-summary-gait">
+              <div class="sum-gait-row">
+                <span class="sum-gait-k">Phân tích dáng đi</span>
+                <div class="sum-gait-v">
+                  <strong id="t1SumGaitLabel">--</strong>
+                  <span id="t1SumGaitConf" class="sum-conf"></span>
+                </div>
+              </div>
+              <p id="t1SumAdvice" class="result-note"></p>
+            </div>
+            <div id="t1EvidenceGallery" class="t1-evidence-gallery" aria-label="Ảnh đối chiếu từng bước"></div>
+            <details>
+              <summary>Đo độ lệch đường viền lưng 2D (Ảnh cúi nhìn từ sau)</summary>
+              <p class="helper-text">Phép đo thử nghiệm trên đường viền ảnh 2D. Chưa kiểm chứng độ chính xác trên ảnh người thật. Tóc, quần áo, nền và camera nghiêng có thể làm sai kết quả. Ảnh được gửi tới máy chủ PoseBalance để xử lý trong bộ nhớ. Kết quả không đo độ gồ sườn hay độ vẹo cột sống và không đưa vào PDF.</p>
+              <label for="t1RearBendPhoto">Ảnh cúi nhìn từ sau</label>
+              <input id="t1RearBendPhoto" type="file" accept="image/*">
+              <div id="t1RearBendResult" class="result-note is-hidden"></div>
+              <img id="t1RearBendPreview" class="is-hidden" alt="Ảnh cúi nhìn từ sau để quan sát" style="max-width:100%;max-height:28rem;object-fit:contain">
+            </details>
+            <details id="t1TimingDetails" class="is-hidden">
+              <summary>Đo thời gian webcam</summary>
+              <button id="t1TimingDownloadFinal" class="btn btn-secondary" type="button">Tải báo cáo thời gian</button>
+              <pre id="t1TimingReport" style="max-height: 24rem; overflow: auto;"></pre>
+            </details>
+            <dialog id="t1EvidenceDialog" class="t1-evidence-dialog" aria-label="Ảnh đo phóng to">
+              <form method="dialog"><button type="submit" class="btn btn-secondary">Đóng ảnh</button></form>
+              <img alt="">
+            </dialog>
+            <div class="scan-summary-actions">
+              <button id="t1RescanBtn" class="btn btn-secondary" type="button">Quét lại từ Bước 1</button>
+              <button id="t1GotoXrayBtn" class="btn btn-primary" type="button">Chuyển sang Soi X-Quang</button>
+              <button id="t1SummaryGoClip" class="btn btn-ghost" type="button">Tải clip đi bộ 5–10s</button>
+              <button id="t1SummaryPdfBtn" class="btn btn-ghost" type="button">Xuất PDF</button>
+            </div>
+            <p id="t1SaveNotice" class="helper-text" role="status"></p>
+          </section>
+        </div>
+
+        <!-- Mode 2: Dedicated Upload Mode (Photo + Walking Clip + Capture Guide) -->
+        <div id="t1ModeUpload" class="ws-mode-panel is-hidden">
+          <div class="upload-split-grid">
+            <aside class="ws-pane upload-guide-pane" aria-label="Hướng dẫn ghi hình chuẩn">
+              <div class="pane-head">
+                <h3>Hướng dẫn ghi hình chuẩn</h3>
+                <span class="ref-pill">Tối ưu 2D</span>
+              </div>
+              <ol id="t1GuidePhoto" class="guide-steps">
+                <li><strong>Khoảng cách:</strong> Đứng cách máy 2.0–2.5m, lấy trọn từ đầu đến gót chân.</li>
+                <li><strong>Góc máy:</strong> Đặt camera thẳng ngang tầm thắt lưng, giữ máy không nghiêng.</li>
+                <li><strong>Ánh sáng &amp; trang phục:</strong> Nền sáng rõ, mặc áo ôm gọn thấy rõ đường vai – hông.</li>
+              </ol>
+              <ol id="t1GuideClip" class="guide-steps is-hidden">
+                <li><strong>Thời lượng 5–10 giây:</strong> Đi bộ tự nhiên hướng thẳng về camera hoặc ra xa.</li>
+                <li><strong>Toàn thân trong khung:</strong> Không cắt mất bàn chân hoặc phần đỉnh đầu.</li>
+                <li><strong>Khung hình sạch:</strong> Chỉ một người trong khung, ánh sáng đều, không rung lắc.</li>
+              </ol>
+            </aside>
+
+            <div class="ws-pane">
+              <div class="pane-head">
+                <div class="ws-mode-tabs ws-submode-tabs" role="tablist" aria-label="Chọn loại tệp tải lên">
+                  <button id="t1UploadTabPhoto" class="ws-mode-tab is-active" data-t1-upload="photo" role="tab" aria-selected="true" type="button">
+                    <svg class="mode-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="16" rx="2"/>
+                      <circle cx="8.5" cy="9.5" r="1.5"/>
+                      <path d="M21 16l-5-5L5 20"/>
+                    </svg>
+                    <span>Ảnh đứng tĩnh</span>
+                  </button>
+                  <button id="t1UploadTabClip" class="ws-mode-tab" data-t1-upload="clip" role="tab" aria-selected="false" type="button">
+                    <svg class="mode-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="2" y="6" width="14" height="12" rx="2"/>
+                      <polygon points="22 8 16 12 22 16 22 8"/>
+                    </svg>
+                    <span>Video đi bộ 5–10s</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="t1UploadPhotoPane">
+                <form id="t1PhotoForm" class="stack-form">
+                  <label class="field-label" for="t1PhotoView">Góc chụp</label>
+                  <select id="t1PhotoView" class="input-ctrl">
+                    <option value="static_photo_rear">Chụp từ sau lưng (Rear view)</option>
+                    <option value="static_photo_front">Chụp chính diện (Front view)</option>
+                  </select>
+                  <label class="dropzone" id="t1PhotoDropzone" for="t1PhotoInput">
+                    <input id="t1PhotoInput" type="file" accept="image/*" class="sr-file-input" required>
+                    <svg class="art-icon art-icon-lg" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                      <rect x="6" y="7" width="21" height="19" rx="5" fill="#D1FAE5"/>
+                      <rect x="4" y="5" width="21" height="19" rx="4.5" stroke="#0F172A" stroke-width="2"/>
+                      <circle cx="11" cy="11.5" r="2.2" fill="#0284C7"/>
+                      <path d="M5.5 21l5.2-5.2a1.8 1.8 0 0 1 2.5 0l3.8 3.8 2.4-2.2a1.6 1.6 0 0 1 2.2 0l3.2 3.4" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span class="dropzone-title">Kéo thả ảnh hoặc bấm để chọn</span>
+                    <span id="t1PhotoDropMeta" class="dropzone-meta">JPG, PNG chụp toàn thân đủ sáng</span>
+                    <img id="t1PhotoThumb" class="dropzone-thumb is-hidden" alt="Xem trước ảnh đứng tĩnh">
+                  </label>
+                  <button class="btn btn-primary" type="submit">Đo cân bằng từ ảnh tĩnh</button>
+                </form>
+                <div id="t1PhotoResult" class="result-note">Chưa tải ảnh đứng tĩnh.</div>
+              </div>
+
+              <div id="t1UploadClipPane" class="is-hidden">
+                <form id="t1ClipForm" class="stack-form">
+                  <label class="dropzone" id="t1ClipDropzone" for="t1ClipInput">
+                    <input id="t1ClipInput" type="file" accept="video/*" class="sr-file-input" required>
+                    <svg class="art-icon art-icon-lg" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                      <rect x="6" y="7" width="22" height="19" rx="5.5" fill="#E0F2FE"/>
+                      <rect x="4" y="5.5" width="21" height="19" rx="5" stroke="#0F172A" stroke-width="2"/>
+                      <path d="M12.5 11.2l7.2 4.3-7.2 4.3v-8.6z" fill="#0284C7" stroke="#0F172A" stroke-width="1.8" stroke-linejoin="round"/>
+                    </svg>
+                    <span class="dropzone-title">Chọn hoặc kéo thả clip MP4 / WebM</span>
+                    <span id="t1ClipDropMeta" class="dropzone-meta">Quay trọn người đi bộ 5–10 giây</span>
+                  </label>
+                  <button class="btn btn-primary" type="submit">Phân tích clip dáng đi</button>
+                </form>
+                <div id="t1ClipResult" class="result-note">Chưa tải clip đi bộ.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <details class="evidence-row ws-shared-evidence dev-only-evidence is-hidden">
+          <summary>Thông số gốc (SHD_norm, Gait Gate A)</summary>
+          <pre id="t1EvidenceJson" class="json-box">Chưa có dữ liệu phiên.</pre>
+        </details>
+      </section>
+
+      <!-- TAB 2: 2-STEP CLINICAL X-RAY FLOW -->
+      <section id="tab2" class="tab-panel" role="tabpanel">
+        <div class="panel-header panel-header-compact panel-header-end">
+          <div id="t2StepTabs" class="ws-stepper" role="tablist" aria-label="Tiến trình soi phim X-Quang">
+            <button class="ws-step-pill is-active" data-t2-step="upload" role="tab" aria-selected="true" type="button">
+              <span class="step-idx">1</span>
+              <span>Tải phim &amp; Che PII</span>
+            </button>
+            <span class="step-arrow" aria-hidden="true">→</span>
+            <button class="ws-step-pill" data-t2-step="result" role="tab" aria-selected="false" type="button">
+              <span class="step-idx">2</span>
+              <span>Kết quả 68 mốc &amp; Góc Cobb</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 1: X-Ray Upload & Privacy Config -->
+        <div id="t2StepUpload" class="ws-centered-stage">
+          <div class="ws-pane">
+            <div class="pane-head">
+              <h3>Tải phim &amp; Che thông tin cá nhân</h3>
+              <span class="status-inline">Phim AP toàn trục</span>
+            </div>
+            <form id="t2XrayForm" class="stack-form">
+              <label class="dropzone" id="t2XrayDropzone" for="t2XrayInput">
+                <input id="t2XrayInput" type="file" accept="image/*" class="sr-file-input" required>
+                <svg class="art-icon art-icon-lg" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <rect x="9" y="5" width="16" height="22" rx="4" fill="#E0F2FE"/>
+                  <rect x="6" y="3.5" width="17" height="23" rx="3.5" stroke="#0F172A" stroke-width="2"/>
+                  <path d="M14.5 7.5c2 2.2-1 4.8.4 7.2 1.2 2-.2 4.4-.9 6.5M11.2 11h6.6M10.8 16.5h7.4" stroke="#0284C7" stroke-width="1.9" stroke-linecap="round"/>
+                </svg>
+                <span class="dropzone-title">Kéo thả phim X-Quang hoặc bấm để chọn</span>
+                <span id="t2XrayDropMeta" class="dropzone-meta">Ưu tiên phim toàn trục gốc · Ảnh chụp màn hình chỉ mô phỏng kỹ thuật</span>
+              </label>
+              <label class="checkbox-row"><input id="t2PiiToggle" type="checkbox" checked> Tự che thông tin 4 viền (Auto-PII)</label>
+              <label class="checkbox-row"><input id="t2ClaheToggle" type="checkbox" checked> Cân bằng tương phản (ảnh chụp màn hình)</label>
+              <button class="btn btn-primary btn-lg" type="submit">Phân tích phim X-Quang →</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Step 2: 68-Landmark Viewer & Cobb Analysis -->
+        <div id="t2StepResult" class="is-hidden">
+          <div class="ws-subtoolbar">
+            <button id="btnT2BackUpload" class="btn btn-ghost" type="button">← Tải phim khác</button>
+            <div class="toolbar">
+              <button id="t2ClearBoxes" class="btn btn-secondary btn-sm" type="button">Xóa vùng che (<span id="t2ManualCount">0</span>)</button>
+              <button id="btnT2Reanalyze" class="btn btn-primary btn-sm" type="button">Phân tích lại</button>
+            </div>
+          </div>
+
+          <div class="xray-grid">
+            <div class="ws-pane">
+              <div class="pane-head">
+                <h3>Kết quả hình học</h3>
+                <span class="status-inline">Bước 2 / 2</span>
+              </div>
+              <div class="metrics-row metrics-2col">
+                <div class="kpi-flat"><span>Phạm vi phim</span><strong id="t2ScopeBadge">--</strong></div>
+                <div class="kpi-flat"><span>Số đốt sống</span><strong id="t2VertebraeCount" class="mono">--</strong></div>
+                <div class="kpi-flat"><span>Góc Cobb tối đa</span><strong id="t2CobbMax" class="mono">--°</strong></div>
+                <div class="kpi-flat"><span>Hướng lồi AP</span><strong id="t2Convexity">--</strong></div>
+              </div>
+              <div id="t2NoticeBox" class="alert-box is-hidden"></div>
+              <div id="t2AdvisorText" class="result-note">Tải phim AP ở Bước 1 để xem góc Cobb và khuyến cáo.</div>
+              <details class="evidence-row dev-only-evidence is-hidden">
+                <summary>Thông số gốc (HRNet-W18 FP32)</summary>
+                <pre id="t2EvidenceJson" class="json-box">Chưa có kết quả phân tích X-Quang.</pre>
+              </details>
+            </div>
+
+            <div class="ws-pane">
+              <div class="pane-head">
+                <h3>Khung phim đã che PII · 68 mốc</h3>
+                <span id="t2PiiMeta" class="status-inline">Chờ phim</span>
+              </div>
+              <div class="xray-canvas-wrap">
+                <canvas id="t2XrayCanvas" width="520" height="720" class="live-canvas"></canvas>
+              </div>
+              <p class="helper-text">Kéo chuột trực tiếp trên phim để che thêm vùng PII rồi bấm Phân tích lại.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 2-STEP SETUP -> FOCUS CINEMA SMART MIRROR + FLOATING 3D PiP -->
+      <section id="tab3" class="tab-panel" role="tabpanel">
+        <div class="panel-header panel-header-compact panel-header-end">
+          <div id="t3StepTabs" class="ws-stepper" role="tablist" aria-label="Tiến trình tập phục hồi">
+            <button class="ws-step-pill is-active" data-t3-step="setup" role="tab" aria-selected="true" type="button">
+              <span class="step-idx">1</span>
+              <span>Chọn bài tập</span>
+            </button>
+            <span class="step-arrow" aria-hidden="true">→</span>
+            <button class="ws-step-pill" data-t3-step="mirror" role="tab" aria-selected="false" type="button">
+              <span class="step-idx">2</span>
+              <span>Gương tập trực tiếp</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="t3SafetyBanner" class="safety-banner safety-unscreened safety-banner-compact">
+          <strong>Chưa có phim X-Quang toàn trục:</strong> Chế độ bình thường kèm khuyến cáo tránh tự tập Yoga vặn xoắn sâu.
+        </div>
+
+        <!-- Step 1: Exercise Config & Safety Q&A -->
+        <div id="t3StepSetup" class="t3-setup-grid">
+          <div class="ws-pane">
+            <div class="pane-head">
+              <h3>Bước 1 · Bài tập &amp; Góc quay</h3>
+              <span class="status-inline">6 bài đối xứng</span>
+            </div>
+            <div class="stack-form">
+              <label class="field-label" for="t3ExerciseSelect">Chọn bài tập đối xứng</label>
+              <select id="t3ExerciseSelect" class="input-ctrl" aria-label="Chọn bài tập phục hồi">
+                <option value="2" selected>Arm V-W (0° Chính diện)</option>
+                <option value="1">Arm Abduction (0° Chính diện)</option>
+                <option value="6">Squats (0° Chính diện)</option>
+                <option value="5">Leg Lunge (0° Chính diện)</option>
+                <option value="4">Leg Abduction (0° Chính diện)</option>
+                <option value="3">Elevated Push-ups (90° Nghiêng)</option>
+              </select>
+
+              <label class="toggle-check" title="Đối chiếu trực tiếp Raw 2D và Calibrated ONNX">
+                <input id="t3CalibToggle" type="checkbox" checked>
+                <span id="t3CalibLabel">Hiệu chỉnh góc 2D→3D</span>
+              </label>
+
+              <p class="helper-text">Đứng cách camera 2.0–2.5m đủ sáng toàn thân. Giơ một tay cao 2 giây để tự kết thúc hiệp.</p>
+              <button id="btnT3StartMirror" class="btn btn-primary btn-lg" type="button">Mở Gương tập ngay →</button>
+            </div>
+          </div>
+
+          <div class="ws-pane">
+            <div class="pane-head">
+              <h3>Hỏi đáp an toàn vận động</h3>
+              <span class="status-inline">Kiểm tra an toàn</span>
+            </div>
+            <form id="t3QaForm" class="stack-form">
+              <input id="t3QaInput" type="text" class="input-ctrl" placeholder="VD: Có nên tập Yoga vặn xoắn hay nắn chỉnh?" required>
+              <button class="btn btn-secondary" type="submit">Kiểm tra lời khuyên an toàn</button>
+            </form>
+            <div id="t3QaAnswer" class="result-note">Tự động chặn bài tập xoay vặn sâu và khuyến cáo thăm khám chuyên khoa.</div>
+          </div>
+        </div>
+
+        <!-- Step 2: 30/70 Precision Split Smart Mirror -->
+        <div id="t3StepMirror" class="is-hidden">
+          <div class="scan-split-grid" id="t3MirrorGrid">
+            <aside id="t3RefFrame" class="ref-3d-frame" aria-label="Động tác mẫu và kiểm tra tư thế">
+              <div class="ref-3d-head">
+                <button id="btnT3BackSetup" class="btn-link-sm" type="button">← Đổi bài</button>
+                <div class="ref-head-right">
+                  <span id="t3CamDegBadge" class="ref-pill">0° Chính diện</span>
+                  <button id="t3RefCloseBtn" class="ref-close-btn is-hidden" type="button" title="Ẩn khung mẫu 3D" aria-label="Ẩn khung mẫu 3D">×</button>
+                </div>
+              </div>
+              <div class="ref-3d-video">
+                <video id="t3AnatomyVideo" src="/assets/anatomy_loops/arm_v_w.webm" autoplay loop muted playsinline></video>
+              </div>
+              <div class="ref-cp-head">
+                <span>Tiêu chí động tác</span>
+                <strong id="t3AngleReadout" class="mono"></strong>
+              </div>
+              <ul id="t3CheckpointList" class="checkpoint-list checkpoint-list-compact">
+                <li class="cp-item cp-gray"><span class="cp-num">1</span><span>Chờ khung hình hợp lệ</span></li>
+                <li class="cp-item cp-gray"><span class="cp-num">2</span><span>Kiểm tra đối xứng hai bên</span></li>
+                <li class="cp-item cp-gray"><span class="cp-num">3</span><span>Giữ trục thân ổn định</span></li>
+              </ul>
+            </aside>
+
+            <div id="t3CamStage" class="cam-scan-frame">
+              <video id="t3WebcamVideo" autoplay playsinline muted class="hidden-video"></video>
+              <canvas id="t3OverlayCanvas" width="640" height="480" class="live-canvas"></canvas>
+              <div class="scan-corners" aria-hidden="true"></div>
+
+              <div class="cinema-hud-top">
+                <div class="cinema-hud-cluster">
+                  <button id="t3RefOpenBtn" class="cinema-icon-btn ref-open-btn is-hidden" type="button" title="Hiện lại mẫu 3D">Mẫu 3D</button>
+                  <div class="cinema-pill">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <span id="t3ModeBadge">Calibrated 2D→3D</span>
+                    <span class="hud-sep is-hidden">·</span>
+                    <span id="t3LatencyHud" class="mono is-hidden">0 ms</span>
+                  </div>
+                </div>
+                <div class="cinema-hud-cluster">
+                  <button id="t3FlipCamBtn" class="cinema-icon-btn is-hidden" type="button" title="Chuyển camera trước hoặc camera sau">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5l2-2h2l2 2h5a2 2 0 0 1 2 2v4"/>
+                      <path d="M17 17v4h4"/><path d="M21 17a4 4 0 0 0-7.5-1.5"/>
+                    </svg>
+                    <span>Cam trước</span>
+                  </button>
+                  <button id="t3FinishSetBtn" class="btn btn-primary btn-sm" type="button" disabled>Kết thúc hiệp</button>
+                </div>
+              </div>
+
+              <div id="t3RetakeBanner" class="retake-toast is-hidden">Lùi ra sau để đưa toàn thân vào khung hình</div>
+              <div id="t3LockedOverlay" class="lockout-overlay is-hidden">
+                <h3>ĐÃ KHÓA HƯỚNG DẪN TẬP TẠI NHÀ</h3>
+                <p>Góc Cobb ước lượng &gt;= 40°. Hãy ngưng tự tập/nắn chỉnh và đến ngay chuyên khoa Chấn thương Chỉnh hình.</p>
+              </div>
+
+              <div class="rep-pill">
+                <strong id="t3RepCounter" class="mono">Rep 0/10 · đúng 0 · sai 0</strong>
+                <button id="t3DebugRepDownload" class="btn btn-secondary is-hidden" type="button" disabled>Tải số đo rep</button>
+                <span class="hud-sep">·</span>
+                <span id="t3FsmBadge">Sẵn sàng</span>
+              </div>
+
+              <div id="t3CamOverlay" class="cinema-cam-overlay">
+                <p id="t3CamOverlayMsg">Cho phép quyền Camera để tự động mở gương tập.</p>
+                <button id="t3CamToggle" class="btn btn-primary" type="button">Bật Gương tập</button>
+              </div>
+            </div>
+          </div>
+
+          <details class="evidence-row ws-shared-evidence dev-only-evidence is-hidden">
+            <summary>Thông số gốc (ExerciseCoach &amp; Calibrator)</summary>
+            <pre id="t3EvidenceJson" class="json-box">Chưa có khung hình nào được xử lý.</pre>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <!-- Result-Gated Bottom Completion & Export Dock (Reveals only after valid scan/analysis) -->
+    <footer id="workspaceFooterDock" class="workspace-footer-dock is-hidden" aria-label="Tổng hợp hồ sơ &amp; xuất báo cáo">
+      <div class="dock-inner">
+        <div class="dock-statuses">
+          <span class="dock-chip is-hidden" data-dock="tab1">
+            <span class="dock-k">Tư thế:</span>
+            <strong id="profTab1Summary"></strong>
+          </span>
+          <span class="dock-chip is-hidden" data-dock="tab2">
+            <span class="dock-k">X-Quang:</span>
+            <strong id="profTab2Summary"></strong>
+          </span>
+          <span class="dock-chip dock-chip-mint is-hidden" data-dock="recon">
+            <span class="dock-k">Đối chiếu:</span>
+            <strong id="profReconState"></strong>
+          </span>
+          <details class="dock-info is-hidden" data-dock="recon">
+            <summary>Chi tiết đối chiếu</summary>
+            <p id="profReconNote"></p>
+          </details>
+        </div>
+
+        <div id="workspaceActions" class="workspace-actions">
+          <span id="sessionPill" class="session-label">Phiên cá nhân</span>
+          <button id="btnOpenAuth" class="btn btn-secondary btn-sm" type="button">Lưu hồ sơ</button>
+          <button id="btnExportPdf" class="btn btn-primary btn-sm" type="button">Xuất PDF</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Article Reader Modal (Medical News Today DNA) -->
+  <div id="articleModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="artModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span id="artModalCat" class="kicker" style="margin-bottom:4px;">Kiến thức</span>
+          <h2 id="artModalTitle">Tiêu đề bài viết</h2>
+        </div>
+        <button id="btnCloseArticleModal" class="btn btn-secondary" type="button">Đóng</button>
+      </div>
+      <div class="article-body">
+        <div id="artModalMeta" class="article-trust-meta"></div>
+        <img id="artModalImg" class="article-modal-img is-hidden" alt="">
+        <div class="takeaways-box">
+          <h4>Điểm chính cần nhớ</h4>
+          <ul id="artModalTakeaways"></ul>
+        </div>
+        <div id="artModalSections"></div>
+        <div id="artModalSourceBox" class="article-source-verify is-hidden">
+          <a id="artModalSourceLink" class="text-link" href="#" target="_blank" rel="noopener noreferrer">Xem nguồn chính thống để kiểm chứng ↗</a>
+        </div>
+        <div class="article-cta-bar">
+          <span style="font-size:13px; color:var(--muted);">Thông tin chỉ hỗ trợ nâng cao nhận thức y khoa, không thay thế thăm khám và chẩn đoán trực tiếp từ bác sĩ.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Post-Set Summary Modal -->
+  <div id="setSummaryModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="setModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="setModalTitle">Tổng kết Hiệp tập Cơ sinh học</h2>
+        <button id="btnCloseSetModal" class="btn btn-secondary" type="button">Đóng</button>
+      </div>
+      <div class="summary-kpis">
+        <div class="kpi-box"><span>Tổng số nhịp</span><strong id="sumReps" class="mono">0</strong></div>
+        <div class="kpi-box"><span>Đỉnh Trái / Phải</span><strong id="sumPeaks" class="mono">--° / --°</strong></div>
+        <div class="kpi-box"><span>Độ lệch 2 bên</span><strong id="sumAsym" class="mono">--%</strong></div>
+        <div class="kpi-box"><span>Tốc độ / Suy giảm</span><strong id="sumTempo" class="mono">-- s · --%</strong></div>
+      </div>
+      <div class="charts-grid">
+        <div class="chart-box">
+          <h4>Sóng biên độ khớp Trái vs Phải (10–15 Hz)</h4>
+          <canvas id="waveformChart"></canvas>
+        </div>
+        <div class="chart-box">
+          <h4>Thời gian hoàn thành từng nhịp (sec/rep)</h4>
+          <canvas id="tempoChart"></canvas>
+        </div>
+      </div>
+      <div class="advisor-box">
+        <h4>Nhận xét tổng hợp tiếng Việt</h4>
+        <p id="sumAdvisorText">Đang tổng hợp nhận xét tiếng Việt...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Optional Auth Modal -->
+  <div id="authModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h2 id="authModalTitle">Lưu hồ sơ dài hạn (Tùy chọn)</h2>
+        <button id="btnCloseAuthModal" class="btn btn-secondary" type="button">Đóng</button>
+      </div>
+      <p class="helper-text">Bạn đã có thể sử dụng ngay toàn bộ công cụ với phiên cá nhân tự động. Đăng ký hoặc đăng nhập nếu muốn đồng bộ lịch sử giữa các lần mở lại.</p>
+      <form id="authForm" class="stack-form" style="margin-top:12px;">
+        <label class="field-label" for="authEmail">Email</label>
+        <input id="authEmail" type="email" class="input-ctrl" required>
+        <label class="field-label" for="authPassword">Mật khẩu (&gt;= 6 ký tự)</label>
+        <input id="authPassword" type="password" minlength="6" class="input-ctrl" required>
+        <div class="btn-row">
+          <button id="btnLoginSubmit" class="btn btn-secondary" type="button">Đăng nhập</button>
+          <button id="btnRegisterSubmit" class="btn btn-primary" type="submit">Đăng ký &amp; Gắn phiên này</button>
+        </div>
+      </form>
+      <p id="authFeedback" class="result-note"></p>
+    </div>
+  </div>
+
+  <script type="module" src="/static/app.js?v=20261216_32"></script>
+</body>
+</html>
