@@ -1,5 +1,7 @@
 # Technical Architecture & Interface Contracts — PoseBalance
 
+Direction 1 audit repairs preserve FT-1 safety context at reset. Fallback WebSockets share the NB4 ONNX session and own their causal buffers. The registry caches failed FT-1 loads until restart and reports FT-1 ready only after both sessions load. Tab 1 uses a finite positive temperature only for explicit promotion with a matching model_sha256. Tab 2 endplate_lines_norm retains its field name and carries the two vertebral midlines used to compute Main Cobb. Confidence statistics are diagnostic. The 97-image holdout uses unrounded mean confidence, average ranks and uniform selection within tied groups.
+
 Tab 1 Step 3 requests a side view and explains when the pose detector is missing the far-side landmarks. Step 4 guides the user to keep the near shoulder, hip, knee and ankle visible. The rear-bend upload uses two user-selected points on a known horizontal scene line. It rejects a missing reference or roll beyond 2° and corrects the projected contour for smaller measured roll. The contour checks reject suspicious border backgrounds, displaced regions and hair-like central peaks. Validation on rear-bend images of people remains UNVERIFIED.
 
 The Tab 1 cadence diagnostic uses eight fixed five-second blocks across 34 and 55 ms. Both arms use the optimized renderer, MediaPipe Full with three threads, the 640 px input cap and the same two-animation-frame timing endpoint. It records actual capture spacing and excludes the first 900 ms of each block from the comparison. The standing comparison is narrower than full webcam acceptance.
@@ -302,8 +304,8 @@ PoseBalance/
 ├── web/                            # [BUILT Phase 5B] FastAPI + WebSocket + Hybrid Portal & Flat Editorial UI
 │   ├── app.py                      # HTTP routes (Auth/Profile/PDF, Tab1/2/3, /api/content/{portal,news})
 │   ├── content_hub.py              # Curated Vietnamese articles, verified [1]-[6] DOIs & PubMed TTL cache/offline fallback
-│   ├── model_registry.py           # Lazy ONNX Runtime + SQLite + AsyncAdvisorWorker container
-│   ├── routes_ws.py                # /ws/tab1/posture & /ws/tab3/coach real-time 1-frame-in-flight streams
+│   ├── model_registry.py           # Lazy ONNX Runtime (FT-1 + NB4 edge fallback + Tab1 calibration config) + SQLite + AsyncAdvisorWorker container
+│   ├── routes_ws.py                # /ws/tab1/posture & /ws/tab3/coach (Ft1WebCoachAdapter + edge padding) real-time 1-frame-in-flight streams
 │   └── static/                     # Zero-build Vanilla HTML/CSS/ES Modules + vendored Chart.js 4.4.7 + PNG/WebP/WebM assets
 │       └── assets/                 # posebalance-logo.png, visual_{hero,posture,xray,research,rehab}.webp, anatomy_loops/*.webm
 └── tests/                          # [BUILT Phases 1-5] test_core_vision.py, test_quality_gate.py, test_tab1-3_*.py, test_advisor.py, test_web_api.py

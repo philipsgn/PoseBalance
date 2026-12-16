@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 from src.core_vision.quality_gate import QualityGate
-from .cobb_solver import compute_cobb_output, regional_tilt_deg
+from .cobb_solver import VERTEBRA_NAMES, compute_cobb_output, regional_tilt_deg
 from .pii_redactor import redact_border_pii
 from .scope_gatekeeper import FilmScopeStatus, evaluate_film_scope
 
@@ -140,6 +140,30 @@ class XRayLandmarkOnnx:
         return self.predict(image)
 
 
+def _summarize_vertebra_uncertainty(conf_68: np.ndarray) -> dict[str, Any]:
+    scores = np.asarray(conf_68, dtype=np.float64).reshape(17, 4)
+    items = []
+    for idx, name in enumerate(VERTEBRA_NAMES):
+        row = scores[idx]
+        min_c = float(np.min(row))
+        mean_c = float(np.mean(row))
+        items.append(
+            {
+                "name": name,
+                "index": idx,
+                "min_conf": round(min_c, 4),
+                "mean_conf": round(mean_c, 4),
+                "uncertainty": round(max(0.0, 1.0 - min_c), 4),
+                "low_confidence": bool(min_c < 0.70),
+            }
+        )
+    return {
+        "vertebra_uncertainty": items,
+        "mean_landmark_confidence": round(float(np.mean(scores)), 4),
+        "min_landmark_confidence": round(float(np.min(scores)), 4),
+    }
+
+
 def _empty_contract(pii: dict[str, Any], status: str, warning: str | None, prompt: str, *, quality_gate: dict | None = None) -> dict:
     return {"schema":"XRayCobbOutput","model":"tab2_xray_68lm.onnx",
         "pii_redaction_applied":bool(pii.get("pii_redaction_applied",False)),"redacted_regions_count":int(pii.get("redacted_regions_count",0)),
@@ -147,6 +171,7 @@ def _empty_contract(pii: dict[str, Any], status: str, warning: str | None, promp
         "regional_tilt_deg":None,"forward_to_tab3":False,
         "cobb_angles_deg":{"proximal_thoracic":None,"main_thoracic":None,"thoracolumbar_lumbar":None,"cobb_max":None},
         "convexity_direction":None,"csvl_apex_offset_norm":None,"convexity_arrow_vector":None,
+        "vertebra_uncertainty":[],"mean_landmark_confidence":None,"min_landmark_confidence":None,
         "technical_simulation_notice":"Technical Cobb estimate only; phone-captured inputs not clinically validated.",
         "warnings":[warning] if warning else [],"user_prompt_vi":prompt,"quality_gate":quality_gate}
 
@@ -166,6 +191,7 @@ def analyze_xray(image: np.ndarray, apply_clahe: bool = True, apply_pii_redactio
         work=apply_clahe_xray(work)
     runner=model or XRayLandmarkOnnx()
     xy,conf=runner.predict(work)
+    uncertainty_meta=_summarize_vertebra_uncertainty(conf)
     scope=evaluate_film_scope(xy,conf)
     status=scope["film_scope_status"]
     status_value=getattr(status,"value",status)
@@ -180,6 +206,7 @@ def analyze_xray(image: np.ndarray, apply_clahe: bool = True, apply_pii_redactio
         result=compute_cobb_output(xy,work.shape[1],work.shape[0],status,
                                    vertebra_indices=scope["valid_vertebra_indices"])
         result.update({"model":"tab2_xray_68lm.onnx","pii_redaction_applied":bool(pii.get("pii_redaction_applied",False)),"redacted_regions_count":int(pii.get("redacted_regions_count",0)),"technical_simulation_notice":"Technical Cobb estimate only; phone-captured inputs not clinically validated.","warnings":[],"quality_gate":gate_dict,"regional_tilt_deg":None})
+    result.update(uncertainty_meta)
     result.update(detected_vertebrae_count=scope["detected_vertebrae_count"],
                   landmarks_68_present=scope["detected_vertebrae_count"]==17,
                   forward_to_tab3=scope["forward_to_tab3"])

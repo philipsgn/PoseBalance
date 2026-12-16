@@ -19,6 +19,7 @@ from src.tab3_coach import (
     EXERCISE_META,
     AngleCalibratorOnnx,
     ExerciseCoach,
+    Ft1WebCoachAdapter,
     WorkoutSetTracker,
     angles_to_dict,
     coco17_joint_confidences_to_angles9,
@@ -248,10 +249,32 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
     film_scope_status = "FULL_SPINE_OK"
     use_calibrator = True
 
-    calibrator: AngleCalibratorOnnx = registry.get_calibrator_model()
-    calibrator.reset()
-    coach = ExerciseCoach(exercise_id, target_reps=target_reps, cobb_deg=cobb_deg, film_scope_status=film_scope_status)
+    ft1_sessions = registry.get_ft1_sessions()
+    calibrator: AngleCalibratorOnnx | None = (
+        None if ft1_sessions is not None else registry.create_calibrator_for_connection()
+    )
+    ft1_adapter: Ft1WebCoachAdapter | None = None
+    coach: ExerciseCoach
+    if ft1_sessions is not None:
+        ft1_adapter = Ft1WebCoachAdapter(
+            ft1_sessions[0],
+            ft1_sessions[1],
+            exercise_id,
+            dimensions=(640, 480),
+            target_reps=target_reps,
+            cobb_deg=cobb_deg,
+            film_scope_status=film_scope_status,
+            pad_mode="edge",
+        )
+        coach = ft1_adapter.coach
+    else:
+        assert calibrator is not None
+        calibrator.reset()
+        coach = ExerciseCoach(exercise_id, target_reps=target_reps, cobb_deg=cobb_deg, film_scope_status=film_scope_status)
     tracker = WorkoutSetTracker(sample_hz=12.0)
+
+    def _badge_text() -> str:
+        return "FT-1 Pixel-Metric ONNX · 1-thread CPU" if ft1_adapter is not None else "Baseline v1 · Cross-View đang tối ưu"
 
     frame_idx = 0
     last_ts_ms = 0.0
@@ -259,9 +282,23 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
     rep_start_s: float | None = None
 
     def _reset_session() -> None:
-        nonlocal coach, tracker, prev_rep_count, rep_start_s
-        calibrator.reset()
-        coach = ExerciseCoach(exercise_id, target_reps=target_reps, cobb_deg=cobb_deg, film_scope_status=film_scope_status)
+        nonlocal ft1_adapter, coach, tracker, prev_rep_count, rep_start_s
+        if ft1_sessions is not None:
+            ft1_adapter = Ft1WebCoachAdapter(
+                ft1_sessions[0],
+                ft1_sessions[1],
+                exercise_id,
+                dimensions=(640, 480),
+                target_reps=target_reps,
+                cobb_deg=cobb_deg,
+                film_scope_status=film_scope_status,
+                pad_mode="edge",
+            )
+            coach = ft1_adapter.coach
+        else:
+            assert calibrator is not None
+            calibrator.reset()
+            coach = ExerciseCoach(exercise_id, target_reps=target_reps, cobb_deg=cobb_deg, film_scope_status=film_scope_status)
         tracker = WorkoutSetTracker(sample_hz=12.0)
         prev_rep_count = 0
         rep_start_s = None
@@ -296,7 +333,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                             "recommended_camera_deg": meta["recommended_camera_deg"],
                             "safety": coach.safety,
                             "use_calibrator": use_calibrator,
-                            "baseline_badge": "Baseline v1 · Cross-View đang tối ưu",
+                            "baseline_badge": _badge_text(),
                         }
                     )
                 elif mtype == "finish_set":
@@ -309,7 +346,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                             "type": "set_summary",
                             "set_summary": summary,
                             "use_calibrator": use_calibrator,
-                            "baseline_badge": "Baseline v1 · Cross-View đang tối ưu",
+                            "baseline_badge": _badge_text(),
                         }
                     )
                 continue
@@ -344,21 +381,39 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                         "trigger_finish": False,
                         "latency_ms": round(latency_ms, 3),
                         "use_calibrator": use_calibrator,
-                        "baseline_badge": "Baseline v1 · Cross-View đang tối ưu",
+                        "baseline_badge": _badge_text(),
                     }
                 )
                 continue
 
             joints = _pose_frame_to_joints17(pose_frame)
-            raw_angles9 = compute_angles_coco17(joints[None, ...])[0]
-            conf9 = coco17_joint_confidences_to_angles9(joints)
-            calibrated_angles9, calib_meta = calibrator.predict_step(raw_angles9, conf9, exercise_id=exercise_id)
-            active_angles = calibrated_angles9 if (use_calibrator and not calib_meta.get("passthrough", False)) else raw_angles9
+            if ft1_adapter is not None:
+                h_img, w_img = bgr.shape[:2]
+                raw_angles9, calibrated_angles9, coach_out = ft1_adapter.update(
+                    joints,
+                    use_calibrator=use_calibrator,
+                    valid=True,
+                    latency_ms=0.0,
+                    dimensions=(float(w_img), float(h_img)),
+                )
+                active_angles = calibrated_angles9 if use_calibrator else raw_angles9
+                latency_ms = (perf_counter_ns() - t0) / 1e6
+                coach_out["latency_ms"] = float(latency_ms)
+                coach_out["observable_2d_angle_deg"] = float(raw_angles9[_EXERCISE_ANGLE_PAIR[exercise_id][0]])
+                coach_out["calibrated_3d_angle_deg"] = (
+                    float(calibrated_angles9[_EXERCISE_ANGLE_PAIR[exercise_id][0]]) if use_calibrator else None
+                )
+            else:
+                raw_angles9 = compute_angles_coco17(joints[None, ...])[0]
+                conf9 = coco17_joint_confidences_to_angles9(joints)
+                assert calibrator is not None
+                calibrated_angles9, calib_meta = calibrator.predict_step(raw_angles9, conf9, exercise_id=exercise_id)
+                active_angles = calibrated_angles9 if (use_calibrator and not calib_meta.get("passthrough", False)) else raw_angles9
 
-            latency_ms = (perf_counter_ns() - t0) / 1e6
-            coach_out = coach.update(active_angles, latency_ms=latency_ms)
-            coach_out["observable_2d_angle_deg"] = float(raw_angles9[_EXERCISE_ANGLE_PAIR[exercise_id][0]])
-            coach_out["calibrated_3d_angle_deg"] = float(calibrated_angles9[_EXERCISE_ANGLE_PAIR[exercise_id][0]]) if not calib_meta.get("passthrough", False) else None
+                latency_ms = (perf_counter_ns() - t0) / 1e6
+                coach_out = coach.update(active_angles, latency_ms=latency_ms)
+                coach_out["observable_2d_angle_deg"] = float(raw_angles9[_EXERCISE_ANGLE_PAIR[exercise_id][0]])
+                coach_out["calibrated_3d_angle_deg"] = float(calibrated_angles9[_EXERCISE_ANGLE_PAIR[exercise_id][0]]) if not calib_meta.get("passthrough", False) else None
 
             if coach.state != "IDLE" and rep_start_s is None:
                 rep_start_s = t_sec
@@ -420,7 +475,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                     "set_summary": set_summary,
                     "latency_ms": round(latency_ms, 3),
                     "use_calibrator": use_calibrator,
-                    "baseline_badge": "Baseline v1 · Cross-View đang tối ưu",
+                    "baseline_badge": _badge_text(),
                 }
             )
     except WebSocketDisconnect:

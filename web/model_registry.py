@@ -1,6 +1,10 @@
 """Lazy model and persistence registry for PoseBalance Web Platform (Baseline v1)."""
 from __future__ import annotations
 
+from hashlib import sha256
+import json
+import logging
+import math
 import os
 from pathlib import Path
 from typing import Any
@@ -11,6 +15,7 @@ from src.tab2_xray import XRayLandmarkOnnx
 from src.tab3_coach import AngleCalibratorOnnx
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+LOGGER = logging.getLogger(__name__)
 
 
 def _pick_first_existing(candidates: list[Path]) -> Path:
@@ -22,8 +27,11 @@ def _pick_first_existing(candidates: list[Path]) -> Path:
 
 def resolve_baseline_v1_paths() -> dict[str, Path]:
     tab1_env = os.getenv("POSEBALANCE_TAB1_ONNX")
+    tab1_calib_env = os.getenv("POSEBALANCE_TAB1_CALIB_JSON")
     tab2_env = os.getenv("POSEBALANCE_TAB2_ONNX")
     tab3_env = os.getenv("POSEBALANCE_TAB3_ONNX")
+    ft1_geom_env = os.getenv("POSEBALANCE_TAB3_FT1_GEOM_ONNX")
+    ft1_res_env = os.getenv("POSEBALANCE_TAB3_FT1_RESIDUAL_ONNX")
     db_env = os.getenv("POSEBALANCE_DB_PATH")
 
     tab1_path = (
@@ -56,11 +64,47 @@ def resolve_baseline_v1_paths() -> dict[str, Path]:
             ]
         )
     )
+    tab3_ft1_geom = (
+        Path(ft1_geom_env)
+        if ft1_geom_env
+        else _pick_first_existing(
+            [
+                REPO_ROOT / "results" / "2026-12-14" / "ft1_aspect_ratio" / "locked_geometry.onnx",
+                REPO_ROOT / "models" / "locked_geometry.onnx",
+            ]
+        )
+    )
+    tab3_ft1_res = (
+        Path(ft1_res_env)
+        if ft1_res_env
+        else _pick_first_existing(
+            [
+                REPO_ROOT
+                / "results"
+                / "2026-12-14"
+                / "ft1_aspect_inner"
+                / "deployment_refit"
+                / "kaggle_output_download"
+                / "ft1_deployment_refit"
+                / "export"
+                / "tab3_ft1_residual.onnx",
+                REPO_ROOT / "models" / "tab3_ft1_residual.onnx",
+            ]
+        )
+    )
+    tab1_calib_path = (
+        Path(tab1_calib_env)
+        if tab1_calib_env
+        else (REPO_ROOT / "splits" / "tab1_calibration_config.json")
+    )
     db_path = Path(db_env) if db_env else (REPO_ROOT / "exports" / "posebalance.db")
     return {
         "tab1_gait": tab1_path,
+        "tab1_calibration": tab1_calib_path,
         "tab2_xray": tab2_path,
         "tab3_calibrator": tab3_path,
+        "tab3_ft1_geometry": tab3_ft1_geom,
+        "tab3_ft1_residual": tab3_ft1_res,
         "db_path": db_path,
     }
 
@@ -86,14 +130,33 @@ class ModelRegistry:
         self._gait_model = gait_model
         self._xray_model = xray_model
         self._calibrator_model = calibrator_model
+        self._custom_calibrator_injected = calibrator_model is not None
+        self._ft1_sessions: tuple[Any, Any] | None = None
+        self._ft1_load_failed = False
         self.static_pose_extractor = static_pose_extractor
         self.video_pose_factory = video_pose_factory
+
+    def _resolve_tab1_temperature(self) -> float:
+        try:
+            cfg = json.loads(self.paths["tab1_calibration"].read_text(encoding="utf-8"))
+            if not isinstance(cfg, dict) or cfg.get("promotion_passed") is not True:
+                return 1.0
+            val = float(cfg["temperature"])
+            expected = cfg.get("model_sha256")
+            if math.isfinite(val) and val > 0.0 and isinstance(expected, str):
+                digest = sha256(self.paths["tab1_gait"].read_bytes()).hexdigest()
+                if digest == expected.strip().lower():
+                    return val
+        except (OSError, KeyError, TypeError, ValueError, OverflowError):
+            pass
+        return 1.0
 
     def get_gait_model(self) -> GaitClassifierOnnx:
         if self._gait_model is None:
             self._gait_model = GaitClassifierOnnx(
                 model_path=self.paths["tab1_gait"],
                 backbone_candidate="ST-GCN-lite",
+                temperature=self._resolve_tab1_temperature(),
             )
         return self._gait_model
 
@@ -107,16 +170,56 @@ class ModelRegistry:
             self._calibrator_model = AngleCalibratorOnnx(
                 model_path=self.paths["tab3_calibrator"],
                 allow_passthrough=True,
+                pad_mode="edge",
             )
         return self._calibrator_model
 
+    def create_calibrator_for_connection(self) -> AngleCalibratorOnnx:
+        calibrator = self.get_calibrator_model()
+        return calibrator.new_stream() if isinstance(calibrator, AngleCalibratorOnnx) else calibrator
+
+    def get_ft1_sessions(self) -> tuple[Any, Any] | None:
+        if self._custom_calibrator_injected or self._ft1_load_failed:
+            return None
+        if self._ft1_sessions is not None:
+            return self._ft1_sessions
+        geom_path = self.paths["tab3_ft1_geometry"]
+        resid_path = self.paths["tab3_ft1_residual"]
+        if not (geom_path.is_file() and resid_path.is_file()):
+            return None
+        import onnxruntime as ort
+
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = 1
+        opts.inter_op_num_threads = 1
+        opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        opts.add_session_config_entry("session.inter_op.allow_spinning", "0")
+        try:
+            geom_sess = ort.InferenceSession(str(geom_path), sess_options=opts, providers=["CPUExecutionProvider"])
+            resid_sess = ort.InferenceSession(str(resid_path), sess_options=opts, providers=["CPUExecutionProvider"])
+        except Exception:
+            self._ft1_load_failed = True
+            LOGGER.warning("FT-1 session load failed; using NB4 fallback", exc_info=True)
+            return None
+        self._ft1_sessions = (geom_sess, resid_sess)
+        return self._ft1_sessions
+
     def health_summary(self) -> dict[str, Any]:
+        ft1_ready = self.get_ft1_sessions() is not None
+        tab1_temp = (
+            float(getattr(self._gait_model, "temperature", 1.0))
+            if self._gait_model is not None
+            else self._resolve_tab1_temperature()
+        )
         return {
             "tab1_gait": {
                 "path": str(self.paths["tab1_gait"]),
                 "available": self._gait_model is not None or self.paths["tab1_gait"].is_file(),
                 "backbone": "ST-GCN-lite",
                 "gate_status": "PASS",
+                "temperature": tab1_temp,
+                "temperature_calibrated": abs(tab1_temp - 1.0) > 1e-6,
             },
             "tab2_xray": {
                 "path": str(self.paths["tab2_xray"]),
@@ -125,9 +228,11 @@ class ModelRegistry:
                 "gate_status": "CLOSED_PASS",
             },
             "tab3_calibrator": {
-                "path": str(self.paths["tab3_calibrator"]),
-                "available": self._calibrator_model is not None or self.paths["tab3_calibrator"].is_file(),
-                "backbone": "Residual MLP",
-                "gate_status": "BASELINE_FROZEN_CROSS_VIEW_OPEN",
+                "path": str(self.paths["tab3_ft1_residual"] if ft1_ready else self.paths["tab3_calibrator"]),
+                "available": ft1_ready or self._calibrator_model is not None or self.paths["tab3_calibrator"].is_file(),
+                "backbone": "FT-1 Pixel-Metric Residual MLP" if ft1_ready else "Residual MLP",
+                "gate_status": "FT1_CLOSED_PASS" if ft1_ready else "BASELINE_FROZEN_CROSS_VIEW_OPEN",
+                "ft1_available": ft1_ready,
+                "runtime_mode": "FT-1" if ft1_ready else "Baseline v1",
             },
         }

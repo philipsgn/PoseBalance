@@ -3,6 +3,13 @@ from .angles_2d import ANGLE_NAMES, EXERCISE_META, angles_to_dict, compute_angle
 from .exercise_fsm import ExerciseCoach, ExerciseFSM, evaluate_rep_correctness
 from .safety_guardrails import check_user_query_safety, evaluate_cobb_safety
 from .set_analytics import WorkoutSetTracker
-from .calibrator import AngleCalibratorOnnx, coco17_joint_confidences_to_angles9
+from .calibrator import AngleCalibratorOnnx, build_calibrator_window, coco17_joint_confidences_to_angles9
+from .ft1_checkpoint_onnx import Ft1CheckpointOnnx, Ft1WebCoachAdapter, score_ft1_rep
 
-__all__ = ["ANGLE_NAMES", "EXERCISE_META", "angles_to_dict", "compute_angles_coco17", "compute_angles_rehab2d", "compute_angles_rehab3d", "ExerciseCoach", "ExerciseFSM", "evaluate_rep_correctness", "check_user_query_safety", "evaluate_cobb_safety", "WorkoutSetTracker", "AngleCalibratorOnnx", "coco17_joint_confidences_to_angles9"]
+__all__ = [
+    "ANGLE_NAMES", "EXERCISE_META", "angles_to_dict", "compute_angles_coco17", "compute_angles_rehab2d",
+    "compute_angles_rehab3d", "ExerciseCoach", "ExerciseFSM", "evaluate_rep_correctness",
+    "check_user_query_safety", "evaluate_cobb_safety", "WorkoutSetTracker", "AngleCalibratorOnnx",
+    "build_calibrator_window", "coco17_joint_confidences_to_angles9", "Ft1CheckpointOnnx",
+    "Ft1WebCoachAdapter", "score_ft1_rep",
+]

@@ -2455,6 +2455,48 @@ function renderXrayOverlay(data) {
     ctx.lineWidth = 2;
     for (const [x, y, w, h] of state.manualBoxes) ctx.strokeRect(x, y, w, h);
 
+    if (typeof data.csvl_x_norm === "number") {
+      const cx = data.csvl_x_norm * canvas.width;
+      ctx.save();
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.85)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(cx, 12);
+      ctx.lineTo(cx, canvas.height - 12);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(226, 232, 240, 0.92)";
+      ctx.font = "600 12px sans-serif";
+      ctx.fillText("CSVL (L5)", Math.min(canvas.width - 70, cx + 6), 24);
+      ctx.restore();
+    }
+
+    const endplates = data.endplate_lines_norm;
+    if (endplates?.utv && endplates?.ltv) {
+      const drawMidline = (seg, label) => {
+        const [x0, y0, x1, y1] = [seg[0] * canvas.width, seg[1] * canvas.height, seg[2] * canvas.width, seg[3] * canvas.height];
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const pad = 0.65;
+        ctx.save();
+        ctx.strokeStyle = "#F59E0B";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x0 - dx * pad, y0 - dy * pad);
+        ctx.lineTo(x1 + dx * pad, y1 + dy * pad);
+        ctx.stroke();
+        ctx.fillStyle = "#F59E0B";
+        ctx.font = "bold 13px sans-serif";
+        const tx = Math.min(canvas.width - 76, Math.max(8, x1 + dx * pad + 6));
+        const ty = Math.min(canvas.height - 8, Math.max(16, y1 + dy * pad));
+        ctx.fillText(label, tx, ty);
+        ctx.restore();
+      };
+      drawMidline(endplates.utv, data.utv_label ? `Trục giữa UTV (${data.utv_label})` : "Trục giữa UTV");
+      drawMidline(endplates.ltv, data.ltv_label ? `Trục giữa LTV (${data.ltv_label})` : "Trục giữa LTV");
+    }
+
     if (Array.isArray(data.landmarks_norm)) {
       for (let i = 0; i < data.landmarks_norm.length; i++) {
         const [xn, yn, conf] = data.landmarks_norm[i];
@@ -2476,8 +2518,9 @@ function renderXrayOverlay(data) {
       ctx.lineTo(x2, y2);
       ctx.stroke();
       ctx.fillStyle = "#10B981";
-      ctx.font = "bold 18px sans-serif";
-      ctx.fillText(data.convexity_direction || "", Math.min(canvas.width - 110, Math.max(12, x2 + 8)), y2);
+      ctx.font = "bold 16px sans-serif";
+      const apexTag = data.apex_label ? `${data.convexity_direction || ""} (${data.apex_label})` : (data.convexity_direction || "");
+      ctx.fillText(apexTag, Math.min(canvas.width - 130, Math.max(12, x2 + 8)), y2);
     }
   };
   img.src = data.redacted_preview_data_url;
@@ -2505,7 +2548,9 @@ $("#t2XrayForm").addEventListener("submit", async (e) => {
     ? `${Number(cobbMax).toFixed(1)}°`
     : (data.regional_tilt_deg != null ? `Nghiêng vùng ${Number(data.regional_tilt_deg).toFixed(1)}°` : "--");
   $("#t2Convexity").textContent = data.convexity_direction || "--";
-  $("#t2PiiMeta").textContent = data.pii_redaction_applied ? `Đã che ${data.redacted_regions_count} vùng PII` : "Tắt che PII";
+  const piiBase = data.pii_redaction_applied ? `Đã che ${data.redacted_regions_count} vùng PII` : "Tắt che PII";
+  const confMeta = data.mean_landmark_confidence != null ? ` · Độ tin cậy mốc ${(Number(data.mean_landmark_confidence) * 100).toFixed(1)}%` : "";
+  $("#t2PiiMeta").textContent = `${piiBase}${confMeta}`;
 
   const notice = $("#t2NoticeBox");
   if (data.film_scope_status !== "FULL_SPINE_OK") {
