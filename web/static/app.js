@@ -2550,7 +2550,11 @@ $("#t2XrayForm").addEventListener("submit", async (e) => {
   $("#t2Convexity").textContent = data.convexity_direction || "--";
   const piiBase = data.pii_redaction_applied ? `Đã che ${data.redacted_regions_count} vùng PII` : "Tắt che PII";
   const confMeta = data.mean_landmark_confidence != null ? ` · Độ tin cậy mốc ${(Number(data.mean_landmark_confidence) * 100).toFixed(1)}%` : "";
-  $("#t2PiiMeta").textContent = `${piiBase}${confMeta}`;
+  const ttaStd = data.cobb_uncertainty_deg?.tta_cobb_std_deg;
+  const ttaMeta = ttaStd !== null && ttaStd !== undefined && ttaStd !== "" && Number.isFinite(Number(ttaStd))
+    ? ` · Độ bất định TTA ±${Number(ttaStd).toFixed(1)}°`
+    : "";
+  $("#t2PiiMeta").textContent = `${piiBase}${confMeta}${ttaMeta}`;
 
   const notice = $("#t2NoticeBox");
   if (data.film_scope_status !== "FULL_SPINE_OK") {

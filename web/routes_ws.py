@@ -17,14 +17,13 @@ from src.tab1_gait.gait_motion_gate import has_walking_motion
 from src.tab3_coach import (
     ANGLE_NAMES,
     EXERCISE_META,
-    AngleCalibratorOnnx,
     ExerciseCoach,
-    Ft1WebCoachAdapter,
     WorkoutSetTracker,
     angles_to_dict,
     coco17_joint_confidences_to_angles9,
     compute_angles_coco17,
 )
+from src.tab3_coach.web_runtime import Ft1WebCoachAdapter, WebAngleCalibratorOnnx
 from src.tab1_gait.gait_preprocessor import pose_frames_to_array
 
 router = APIRouter()
@@ -250,7 +249,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
     use_calibrator = True
 
     ft1_sessions = registry.get_ft1_sessions()
-    calibrator: AngleCalibratorOnnx | None = (
+    calibrator: WebAngleCalibratorOnnx | None = (
         None if ft1_sessions is not None else registry.create_calibrator_for_connection()
     )
     ft1_adapter: Ft1WebCoachAdapter | None = None

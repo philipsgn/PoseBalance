@@ -10,10 +10,16 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from scripts.analyze_tab1_prior_shift import saerens_em_adapt
 from scripts.evaluate_tab2_risk_coverage import _spearman_corr, _tie_aurc
 from src.tab1_gait.gait_inference import GaitClassifierOnnx
-from src.tab2_xray.cobb_solver import VERTEBRA_NAMES, compute_cobb_output
-from src.tab2_xray.landmark_inference import analyze_xray
+from src.tab2_xray.cobb_solver import VERTEBRA_NAMES, compute_cobb_output, propagate_cobb_uncertainty
+from src.tab2_xray.landmark_inference import (
+    XRayLandmarkOnnx,
+    analyze_xray,
+    estimate_xray_tta_uncertainty,
+    unflip_xray_landmarks,
+)
 from src.tab3_coach import (
     AngleCalibratorOnnx,
     ExerciseCoach,
@@ -21,6 +27,7 @@ from src.tab3_coach import (
     Ft1WebCoachAdapter,
     build_calibrator_window,
 )
+from src.tab3_coach.calibrator import build_calibrator_window as build_frozen_window
 from web.app import create_app
 from web.model_registry import ModelRegistry
 
@@ -28,7 +35,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 TAB1_CFG = REPO_ROOT / "splits/tab1_calibration_config.json"
 TAB1_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab1_calibration_report.json"
 TAB2_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab2_risk_coverage_report.json"
+TAB1_SHIFT_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab1_prior_shift_analysis.json"
 TAB3_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab3_ft1_coldstart_audit.json"
+
+
+def _read_local_report(path: Path) -> dict:
+    if not path.is_file():
+        pytest.skip(f"Local ignored artifact unavailable: {path.relative_to(REPO_ROOT)}")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_calibrator_window_edge_vs_zero_padding() -> None:
@@ -38,6 +52,7 @@ def test_calibrator_window_edge_vs_zero_padding() -> None:
     w_zero = build_calibrator_window(angles, confs, exercise_id=6, window_size=21, pad_mode="zero")
     w_edge = build_calibrator_window(angles, confs, exercise_id=6, window_size=21, pad_mode="edge")
 
+    np.testing.assert_array_equal(w_zero, build_frozen_window(angles, confs, 6))
     assert w_zero.shape == (1, 21, 24)
     assert np.allclose(w_zero[0, :20, :18], 0.0)
     assert np.allclose(w_zero[0, :20, 18 + 5], 1.0)
@@ -48,6 +63,8 @@ def test_calibrator_window_edge_vs_zero_padding() -> None:
     # Full history produces identical tensors under both pad modes
     full_a = np.tile(angles, (21, 1))
     full_c = np.ones_like(full_a)
+    np.testing.assert_array_equal(build_calibrator_window(full_a, full_c, 6), build_frozen_window(full_a, full_c, 6))
+    np.testing.assert_array_equal(build_calibrator_window([], None, 6, pad_mode="edge"), build_frozen_window([], None, 6))
     assert np.allclose(
         build_calibrator_window(full_a, full_c, 6, pad_mode="zero"),
         build_calibrator_window(full_a, full_c, 6, pad_mode="edge"),
@@ -88,6 +105,11 @@ def test_ft1_web_coach_adapter_pixel_checkpoint_and_edge_padding() -> None:
     adapter = Ft1WebCoachAdapter(geom, resid, exercise_id=6, dimensions=(640, 480), pad_mode="edge")
 
     dummy_pose = np.ones((17, 3), dtype=np.float32) * 0.5
+    zero_resid = _ResidSession()
+    zero_stream = Ft1CheckpointOnnx(_GeomSession(seq), zero_resid, 6, (640, 480))
+    zero_stream.step(dummy_pose)
+    np.testing.assert_array_equal(zero_resid.windows[0], build_frozen_window([seq[0]], [[0.5] * 9], 6))
+
     out = {}
     for _ in seq:
         _, _, out = adapter.update(dummy_pose, use_calibrator=True, dimensions=(640, 480))
@@ -180,8 +202,7 @@ def test_tab2_explainable_geometry_and_per_vertebra_uncertainty() -> None:
     assert res["endplate_lines_norm"] is not None
 
 
-@pytest.mark.skipif(not TAB1_CFG.is_file() or not TAB1_REP.is_file(), reason="Tab 1 calibration artifacts not generated")
-def test_tab1_calibration_artifacts_and_registry(tmp_path: Path) -> None:
+def test_tab1_calibration_config_and_registry(tmp_path: Path) -> None:
     cfg = json.loads(TAB1_CFG.read_text(encoding="utf-8"))
     assert cfg["gate_status"] == "HOLD_RAW_T1_DUE_TO_PRIOR_SHIFT"
     assert cfg["promotion_passed"] is False
@@ -198,9 +219,16 @@ def test_tab1_calibration_artifacts_and_registry(tmp_path: Path) -> None:
     assert summary["tab1_gait"]["temperature_calibrated"] is False
 
 
-@pytest.mark.skipif(not TAB3_REP.is_file(), reason="Tab 3 FT-1 coldstart audit JSON not generated")
+def test_tab1_local_calibration_report_matches_config() -> None:
+    report = _read_local_report(TAB1_REP)
+    config = json.loads(TAB1_CFG.read_text(encoding="utf-8"))
+    assert report["onnx_sha256"] == config["model_sha256"]
+    assert report["active_temperature"] == config["temperature"]
+    assert report["gate_status"] == config["gate_status"]
+
+
 def test_tab3_ft1_coldstart_audit_eliminates_spurious_rep() -> None:
-    rep = json.loads(TAB3_REP.read_text(encoding="utf-8"))
+    rep = _read_local_report(TAB3_REP)
     for key in ("period_None_phase_0", "period_34_phase_0", "period_55_phase_0", "period_55_phase_27"):
         arm = rep["cadence_comparison"][key]
         assert arm["nb4_edge_pad"]["spurious_pre_105_rep"] is False
@@ -209,9 +237,8 @@ def test_tab3_ft1_coldstart_audit_eliminates_spurious_rep() -> None:
         assert arm["ft1_edge_pad"]["total_reps"] == 28
 
 
-@pytest.mark.skipif(not TAB2_REP.is_file(), reason="Tab 2 97-holdout Risk-Coverage report not generated")
 def test_tab2_risk_coverage_report_integrity() -> None:
-    rep = json.loads(TAB2_REP.read_text(encoding="utf-8"))
+    rep = _read_local_report(TAB2_REP)
     assert rep["holdout_count"] == 97
     assert len(rep["risk_coverage_curve"]) == 7
     assert rep["risk_coverage_curve"][-1]["n_scans"] == 97
@@ -350,3 +377,230 @@ def test_spearman_and_aurc_are_tie_aware():
     bounds = _tie_aurc([group], "error", 5)
     assert bounds == _tie_aurc([group[::-1]], "error", 5)
     assert bounds["best_tie_order"] < bounds["expected"] == 5 < bounds["worst_tie_order"]
+
+
+def test_unflip_matches_continuous_reflection_and_preserves_cobb() -> None:
+    width, height = 240.0, 480.0
+    pts = np.zeros((17, 4, 2), dtype=np.float32)
+    for i in range(17):
+        cy = 40.0 + i * 24.0
+        tilt = np.sin(i * 0.35) * 4.0
+        cx = 120.0 + np.sin(i * 0.28) * 18.0
+        pts[i, 0] = [cx - 14.0, cy - 5.0 - tilt]
+        pts[i, 1] = [cx + 14.0, cy - 5.0 + tilt]
+        pts[i, 2] = [cx - 14.0, cy + 5.0 - tilt]
+        pts[i, 3] = [cx + 14.0, cy + 5.0 + tilt]
+    xy = pts.reshape(68, 2)
+    flipped = unflip_xray_landmarks(xy, width)
+    tl, tr, bl, br = pts.transpose(1, 0, 2)
+    expected = np.stack((tr, tl, br, bl), axis=1)
+    expected[..., 0] = width - expected[..., 0]
+    np.testing.assert_allclose(flipped, expected.reshape(68, 2), atol=1e-5)
+
+    orig_cobb = compute_cobb_output(xy, width=width, height=height)
+    flip_cobb = compute_cobb_output(flipped, width=width, height=height)
+    assert flip_cobb["cobb_angles_deg"]["main_thoracic"] == pytest.approx(
+        orig_cobb["cobb_angles_deg"]["main_thoracic"], abs=1e-4
+    )
+    assert flip_cobb["convexity_direction"] != orig_cobb["convexity_direction"]
+
+
+def test_decode_outputs_with_uncertainty_heatmap_4d_and_non4d() -> None:
+    runner = XRayLandmarkOnnx(infer_callable=lambda t: (np.zeros((1, 68, 2), dtype=np.float32), np.ones((1, 68), dtype=np.float32)))
+    h_hm, w_hm = 32, 16
+    yy, xx = np.mgrid[0:h_hm, 0:w_hm]
+    peaked = np.zeros((1, 68, h_hm, w_hm), dtype=np.float32)
+    flat = np.zeros((1, 68, h_hm, w_hm), dtype=np.float32)
+    for idx in range(68):
+        cy = 4.0 + (idx / 68.0) * 24.0
+        cx = 8.0
+        d2 = (xx - cx) ** 2 + (yy - cy) ** 2
+        peaked[0, idx] = 12.0 * np.exp(-d2 / 0.8)
+        flat[0, idx] = 2.0 * np.exp(-d2 / 18.0)
+
+    xy_p, conf_p = runner.decode_outputs(peaked)
+    xy_p2, conf_p2, meta_p = runner.decode_outputs_with_uncertainty(peaked)
+    xy_f, _, meta_f = runner.decode_outputs_with_uncertainty(flat)
+
+    np.testing.assert_array_equal(xy_p, xy_p2)
+    np.testing.assert_array_equal(conf_p, conf_p2)
+    assert meta_p is not None and meta_p["source"] == "heatmap_4d"
+    assert meta_f is not None and meta_f["source"] == "heatmap_4d"
+    assert float(np.mean(meta_f["entropy_norm"])) > float(np.mean(meta_p["entropy_norm"]))
+    assert float(np.mean(meta_f["spatial_std_norm"])) > float(np.mean(meta_p["spatial_std_norm"]))
+
+    _, _, meta_non4d = runner.decode_outputs_with_uncertainty(
+        {"landmarks_norm": np.zeros((1, 68, 2), dtype=np.float32), "confidences": np.ones((1, 68), dtype=np.float32)}
+    )
+    assert meta_non4d is None
+
+
+@pytest.fixture
+def cobb_landmarks() -> np.ndarray:
+    xy = np.zeros((17, 4, 2), dtype=np.float32)
+    for i in range(17):
+        cy = 40.0 + i * 24.0
+        cx = 128.0 + np.sin(i * 0.25) * 14.0
+        xy[i, 0] = [cx - 14.0, cy - 5.0]
+        xy[i, 1] = [cx + 14.0, cy - 5.0]
+        xy[i, 2] = [cx - 14.0, cy + 5.0]
+        xy[i, 3] = [cx + 14.0, cy + 5.0]
+    return xy.reshape(68, 2)
+
+
+def test_propagate_cobb_uncertainty_deterministic_monotone_and_fast(cobb_landmarks) -> None:
+    import time
+
+    cov_small = np.tile([1e-5, 0.0, 1e-5], (68, 1)).astype(np.float32)
+    cov_large = 4.0 * cov_small
+
+    t0 = time.perf_counter()
+    out1 = propagate_cobb_uncertainty(cobb_landmarks, cov_small, 256.0, 512.0, n_samples=128, seed=42)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    out2 = propagate_cobb_uncertainty(cobb_landmarks, cov_small, 256.0, 512.0, n_samples=128, seed=42)
+    out_big = propagate_cobb_uncertainty(cobb_landmarks, cov_large, 256.0, 512.0, n_samples=128, seed=42)
+
+    assert out1 == out2
+    assert np.isfinite(out1["main_cobb_std_deg"]) and out1["main_cobb_std_deg"] > 0.0
+    assert out_big["main_cobb_std_deg"] > out1["main_cobb_std_deg"]
+    assert elapsed_ms < 25.0
+
+
+def test_propagate_cobb_uncertainty_zero_covariance(cobb_landmarks) -> None:
+    out = propagate_cobb_uncertainty(cobb_landmarks, np.zeros((68, 3)), 256.0, 512.0)
+    assert out["main_cobb_std_deg"] == out["fixed_pair_std_deg"] == out["main_cobb_1_96_std_deg"] == 0.0
+
+
+@pytest.mark.parametrize("rho", [-1.0, 1.0])
+def test_propagate_cobb_uncertainty_singular_covariance(cobb_landmarks, rho) -> None:
+    cov = np.tile([1e-5, rho * 1e-5, 1e-5], (68, 1))
+    cov[0] = (0.0, 0.0, 1e-5)
+    cov[1] = (1e-5, 0.0, 0.0)
+    cov[2] = (0.0, 0.0, 0.0)
+    result = propagate_cobb_uncertainty(cobb_landmarks, cov, 256.0, 512.0)
+    assert np.isfinite(result["main_cobb_std_deg"])
+    assert np.isfinite(result["fixed_pair_std_deg"])
+    assert result["main_cobb_1_96_std_deg"] == pytest.approx(1.96 * result["main_cobb_std_deg"], abs=0.00015)
+
+
+def test_propagate_cobb_uncertainty_requires_l5(cobb_landmarks) -> None:
+    with pytest.raises(ValueError, match="L5 anchor"):
+        propagate_cobb_uncertainty(cobb_landmarks, np.zeros((68, 3)), 256.0, 512.0, vertebra_indices=[0, 1, 2])
+
+
+def test_estimate_xray_tta_uncertainty_and_analyze_xray_opt_in() -> None:
+    img = np.full((256, 128), 110, dtype=np.uint8)
+    for r in range(30, 220, 12):
+        img[r : r + 4, 48:80] = 175
+    base = np.zeros((17, 4, 2), dtype=np.float32)
+    for i in range(17):
+        cy = 24.0 + i * 12.0
+        tilt = (i - 8) * 0.4
+        base[i, 0] = [48.0, cy - 3.0 - tilt]
+        base[i, 1] = [80.0, cy - 3.0 + tilt]
+        base[i, 2] = [48.0, cy + 3.0 - tilt]
+        base[i, 3] = [80.0, cy + 3.0 + tilt]
+    xy68 = base.reshape(68, 2)
+    conf68 = np.full(68, 0.99, dtype=np.float32)
+
+    class _SymmetricMock:
+        def predict(self, image: np.ndarray):
+            if abs(float(np.mean(image)) - float(np.mean(img))) > 1e-3:
+                return xy68.copy(), conf68
+            # Flip test check: detect mirror via left-right edge marker we set below
+            if float(image[0, 0]) > 200.0:
+                return unflip_xray_landmarks(xy68, float(image.shape[1])), conf68
+            return xy68.copy(), conf68
+
+    img[0, 127] = 250  # flips to img[0, 0] == 250 under cv2.flip(..., 1)
+    sym_res = estimate_xray_tta_uncertainty(img, _SymmetricMock(), xy_orig=xy68, conf_orig=conf68)
+    assert sym_res["mean_flip_disagreement_norm"] == pytest.approx(0.0, abs=1e-6)
+    assert sym_res["tta_cobb_std_deg"] == pytest.approx(0.0, abs=1e-4)
+
+    class _PerturbedMock:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def predict(self, image: np.ndarray):
+            self.calls += 1
+            out = xy68.copy()
+            if self.calls == 1:
+                unflipped = unflip_xray_landmarks(out, float(image.shape[1]))
+                unflipped[1, 1] += 4.5  # tilt top-right corner of T1 -> changes Cobb angle
+                return unflipped, conf68
+            out[1, 1] -= float(self.calls) * 2.5
+            return out, conf68
+
+    pert_res = estimate_xray_tta_uncertainty(img, _PerturbedMock(), xy_orig=xy68, conf_orig=conf68)
+    assert pert_res["mean_flip_disagreement_norm"] > 0.0
+    assert pert_res["tta_cobb_std_deg"] > 0.0
+    assert pert_res["tta_cobb_1_96_std_deg"] == pytest.approx(1.96 * pert_res["tta_cobb_std_deg"], abs=0.00015)
+    assert "main_cobb_ci95_halfwidth_deg" not in pert_res
+    assert len(pert_res["per_vertebra_flip_disagreement_norm"]) == 17
+
+    class _DummyPassModel:
+        def predict(self, image: np.ndarray):
+            return xy68.copy(), conf68
+
+    img_tex = img.copy()
+    img_tex[::4, ::4] = 40
+    out_default = analyze_xray(img_tex, apply_clahe=False, apply_pii_redaction=False, model=_DummyPassModel())
+    out_tta = analyze_xray(
+        img_tex, apply_clahe=False, apply_pii_redaction=False, model=_DummyPassModel(), enable_tta_uncertainty=True
+    )
+    assert out_default["cobb_uncertainty_deg"] is None
+    assert out_tta["cobb_uncertainty_deg"] is not None
+    assert out_tta["cobb_uncertainty_deg"]["method"] == "tta_flip_gamma_4pass"
+
+
+def test_saerens_em_recovers_synthetic_label_shift_without_labels() -> None:
+    rng = np.random.default_rng(7)
+    pi_s = np.array([0.8, 0.1, 0.1], dtype=np.float64)
+    pi_t_true = np.array([0.25, 0.20, 0.55], dtype=np.float64)
+    means = np.array([[-2.2, 0.0], [0.0, 2.2], [2.2, 0.0]], dtype=np.float64)
+
+    # Generate Bayes-optimal source posteriors on target features drawn from pi_t_true
+    n = 3000
+    y_t = rng.choice(3, size=n, p=pi_t_true)
+    x_t = means[y_t] + rng.normal(scale=0.85, size=(n, 2))
+    # Exact Gaussian log-density + log source prior -> calibrated source posterior P_s(y|x)
+    log_num = -0.5 * np.sum((x_t[:, None, :] - means[None, :, :]) ** 2, axis=-1) / (0.85 ** 2) + np.log(pi_s)[None, :]
+    log_num -= log_num.max(axis=1, keepdims=True)
+    probs_s = np.exp(log_num)
+    probs_s /= probs_s.sum(axis=1, keepdims=True)
+
+    _, pi_t_est, iters = saerens_em_adapt(probs_s, pi_s, max_iter=200, tol=1e-7)
+    assert iters >= 1
+    assert float(np.sum(np.abs(pi_t_est - pi_t_true))) < 0.05
+
+
+def test_tab2_tta_report_integrity() -> None:
+    tab2 = _read_local_report(TAB2_REP)
+    comparators = tab2["uncertainty_comparators"]
+    expected_comps = {
+        "confidence_uncertainty",
+        "tta_flip_disagreement_norm",
+        "tta_flip_cobb_diff_deg",
+        "tta_spatial_std_norm",
+        "tta_cobb_std_deg",
+    }
+    assert set(comparators.keys()) == expected_comps
+    assert comparators["tta_cobb_std_deg"]["spearman_vs_main_cobb_err"] > comparators["confidence_uncertainty"]["spearman_vs_main_cobb_err"]
+    assert "tta_interval_calibration" in tab2
+    assert 0.0 <= tab2["tta_interval_calibration"]["within_1_96_mc_std_rate"] <= 1.0
+
+
+def test_tab1_prior_shift_report_integrity() -> None:
+    shift = _read_local_report(TAB1_SHIFT_REP)
+    cfg = json.loads(TAB1_CFG.read_text(encoding="utf-8"))
+    assert shift["model_sha256"] == cfg["model_sha256"]
+    assert shift["split_integrity"]["val_test_overlap"] == 0
+    assert shift["runtime_calibration_gate_status"] == "HOLD_RAW_T1_DUE_TO_PRIOR_SHIFT"
+    assert set(shift["test_set_methods"].keys()) == {
+        "raw_T1",
+        "val_temp_scaled",
+        "raw_T1_plus_unsupervised_saerens_em",
+        "val_temp_scaled_plus_unsupervised_saerens_em",
+        "oracle_prior_shift_bound",
+    }
+    assert shift["test_set_methods"]["oracle_prior_shift_bound"]["deployment_status"] == "ORACLE_DIAGNOSTIC_ONLY_NEVER_DEPLOY"

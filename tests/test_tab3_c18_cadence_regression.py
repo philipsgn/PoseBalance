@@ -10,11 +10,11 @@ import numpy as np
 import pytest
 
 from src.tab3_coach import (
-    AngleCalibratorOnnx,
     ExerciseCoach,
     coco17_joint_confidences_to_angles9,
     compute_angles_coco17,
 )
+from src.tab3_coach.calibrator import AngleCalibratorOnnx
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CACHE_ZIP = REPO_ROOT / "results/2026-12-12/nb1/rehab24_gate_b_cache.zip"

@@ -24,7 +24,7 @@ def coco17_joint_confidences_to_angles9(kpts_17x3):
     return np.asarray(result, dtype=np.float32)
 
 
-def build_calibrator_window(angles_hist, conf_hist, exercise_id, window_size=WINDOW_SIZE, *, pad_mode="zero"):
+def build_calibrator_window(angles_hist, conf_hist, exercise_id, window_size=WINDOW_SIZE):
     """Build left-padded, current-inclusive (1,W,24) features from history."""
     a = np.asarray(angles_hist, dtype=np.float32).reshape(-1, 9)
     c = np.ones_like(a) if conf_hist is None else np.asarray(conf_hist, dtype=np.float32).reshape(-1, 9)
@@ -32,8 +32,6 @@ def build_calibrator_window(angles_hist, conf_hist, exercise_id, window_size=WIN
         raise ValueError("history lengths must match and window_size must be positive")
     if not 1 <= int(exercise_id) <= 6:
         raise ValueError("exercise_id must be in 1..6")
-    if pad_mode not in {"zero", "edge"}:
-        raise ValueError("pad_mode must be 'zero' or 'edge'")
     a, c = a[-window_size:], c[-window_size:]
     features = np.zeros((window_size, INPUT_DIM), dtype=np.float32)
     start = window_size - len(a)
@@ -42,19 +40,13 @@ def build_calibrator_window(angles_hist, conf_hist, exercise_id, window_size=WIN
     features[start:, 18 + int(exercise_id) - 1] = 1.0
     if start:
         features[:start, 18 + int(exercise_id) - 1] = 1.0
-        if pad_mode == "edge" and len(a) > 0:
-            features[:start, :9] = features[start, :9]
-            features[:start, 9:18] = features[start, 9:18]
     return features[None, ...]
 
 
 class AngleCalibratorOnnx:
     def __init__(self, model_path="models/tab3_angle_calib.onnx", *, window_size=21,
-                 session=None, infer_callable=None, allow_passthrough=True, pad_mode="zero"):
-        if pad_mode not in {"zero", "edge"}:
-            raise ValueError("pad_mode must be 'zero' or 'edge'")
+                 session=None, infer_callable=None, allow_passthrough=True):
         self.window_size = int(window_size)
-        self.pad_mode = str(pad_mode)
         self._session = session
         self._infer = infer_callable
         self._input_name = None
@@ -62,8 +54,8 @@ class AngleCalibratorOnnx:
         self._conf_buffer = deque(maxlen=self.window_size)
         self.passthrough = False
         if self._session is None and self._infer is None:
-            path = Path(model_path) if model_path is not None else None
-            if path is not None and path.is_file():
+            path = Path(model_path)
+            if path.is_file():
                 try:
                     import onnxruntime as ort
                 except ImportError as exc:
@@ -75,14 +67,6 @@ class AngleCalibratorOnnx:
             else:
                 raise FileNotFoundError(path)
 
-    def new_stream(self):
-        """Share the inference engine and configuration with a fresh causal window."""
-        stream = AngleCalibratorOnnx(window_size=self.window_size, session=self._session,
-                                     infer_callable=self._infer, pad_mode=self.pad_mode,
-                                     model_path=None)
-        stream._input_name = self._input_name
-        return stream
-
     def reset(self):
         self._buffer.clear()
         self._conf_buffer.clear()
@@ -92,9 +76,7 @@ class AngleCalibratorOnnx:
         c = np.ones(9, np.float32) if conf_9 is None else np.asarray(conf_9, dtype=np.float32).reshape(9)
         self._buffer.append(a.copy())
         self._conf_buffer.append(c.copy())
-        x = build_calibrator_window(
-            list(self._buffer), list(self._conf_buffer), exercise_id, self.window_size, pad_mode=self.pad_mode
-        )
+        x = build_calibrator_window(list(self._buffer), list(self._conf_buffer), exercise_id, self.window_size)
         residual = np.zeros(9, dtype=np.float32)
         if self._infer is not None:
             residual = np.asarray(self._infer(x), dtype=np.float32).reshape(-1, 9)[0]

@@ -7,6 +7,7 @@ from itertools import groupby
 import json
 from pathlib import Path
 import sys
+import time
 from typing import Any
 
 import cv2
@@ -18,7 +19,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from scripts.train_tab2_cloud import ROOT as AASCE_ROOT, SPLIT_PATH, load_aasce
 from src.tab2_xray.cobb_solver import compute_cobb_output
-from src.tab2_xray.landmark_inference import XRayLandmarkOnnx, apply_clahe_xray
+from src.tab2_xray.landmark_inference import XRayLandmarkOnnx, apply_clahe_xray, estimate_xray_tta_uncertainty
 from src.tab2_xray.scope_gatekeeper import FilmScopeStatus, evaluate_film_scope
 
 DEFAULT_MODEL = REPO_ROOT / "models/tab2_xray_68lm.onnx"
@@ -76,12 +77,55 @@ def _tie_aurc(groups: list[list[dict[str, Any]]], key: str, digits: int) -> dict
     }
 
 
+def _evaluate_uncertainty_comparator(rows: list[dict[str, Any]], score_key: str) -> dict[str, Any]:
+    """Evaluate tie-aware Risk-Coverage and Spearman correlation ascending by uncertainty."""
+    ordered = sorted(rows, key=lambda r: float(r[score_key]))
+    groups = [list(group) for _, group in groupby(ordered, key=lambda r: float(r[score_key]))]
+    tied_groups = [group for group in groups if len(group) > 1]
+
+    def subset_at(target_q: float) -> dict[str, Any]:
+        k = max(1, int(round(target_q * len(ordered))))
+        weights: list[float] = []
+        remaining = k
+        for group in groups:
+            if not remaining:
+                break
+            take = min(remaining, len(group))
+            weights.extend([take / len(group)] * len(group))
+            remaining -= take
+        return _summarize_subset(ordered[: len(weights)], weights)
+
+    aurc_main = _tie_aurc(groups, "main_cobb_abs_err_deg", 4)
+    aurc_nme = _tie_aurc(groups, "nme", 6)
+    vals = np.array([float(r[score_key]) for r in rows], dtype=np.float64)
+    err_main = np.array([float(r["main_cobb_abs_err_deg"]) for r in rows], dtype=np.float64)
+    err_nme = np.array([float(r["nme"]) for r in rows], dtype=np.float64)
+    rho_main = _spearman_corr(vals, err_main)
+    rho_nme = _spearman_corr(vals, err_nme)
+    cov80 = subset_at(0.80)
+    cov95 = subset_at(0.95)
+    return {
+        "tied_scans_count": int(sum(map(len, tied_groups))),
+        "tied_group_count": int(len(tied_groups)),
+        "unique_score_count": int(len(groups)),
+        "spearman_vs_main_cobb_err": round(rho_main, 4) if rho_main is not None else None,
+        "spearman_vs_nme": round(rho_nme, 4) if rho_nme is not None else None,
+        "aurc_main_cobb_mae_50_to_100_deg": aurc_main,
+        "aurc_nme_50_to_100": aurc_nme,
+        "coverage_80_main_cobb_mae_deg": cov80["main_cobb_mae_deg"],
+        "coverage_80_convexity_acc_pct": cov80["convexity_acc_pct"],
+        "coverage_95_main_cobb_mae_deg": cov95["main_cobb_mae_deg"],
+        "coverage_95_convexity_acc_pct": cov95["convexity_acc_pct"],
+    }
+
+
 def evaluate_holdout(model_path: Path, out_path: Path) -> dict[str, Any]:
     bundle = load_aasce(AASCE_ROOT, SPLIT_PATH)
     holdout_set = set(bundle["holdout"])
     runner = XRayLandmarkOnnx(model_path=model_path)
 
     rows: list[dict[str, Any]] = []
+    tta_extra_ms_list: list[float] = []
     for idx, fname in enumerate(bundle["filenames"]):
         if fname not in holdout_set:
             continue
@@ -111,10 +155,21 @@ def evaluate_holdout(model_path: Path, out_path: Path) -> dict[str, Any]:
         t_vec = np.array([gt_main, gt_pt, gt_tl], dtype=np.float64)
         smape = float(np.mean(np.abs(p_vec - t_vec) / (np.abs(p_vec) + np.abs(t_vec) + 1e-6)) * 100.0)
 
+        t0 = time.perf_counter()
+        tta = estimate_xray_tta_uncertainty(work, runner, xy_orig=xy_px, conf_orig=conf)
+        tta_extra_ms_list.append((time.perf_counter() - t0) * 1000.0)
+
+        mean_conf = float(np.mean(conf, dtype=np.float64))
         rows.append(
             {
                 "filename": str(fname),
-                "mean_landmark_confidence": float(np.mean(conf, dtype=np.float64)),
+                "mean_landmark_confidence": mean_conf,
+                "confidence_uncertainty": float(1.0 - mean_conf),
+                "tta_flip_disagreement_norm": float(tta["mean_flip_disagreement_norm"]),
+                "tta_flip_cobb_diff_deg": float(tta["flip_cobb_diff_deg"]),
+                "tta_spatial_std_norm": float(tta["mean_tta_spatial_std_norm"]),
+                "tta_cobb_std_deg": float(tta["tta_cobb_std_deg"]),
+                "cobb_mc_std_deg": float(tta["cobb_mc_std_deg"]),
                 "min_landmark_confidence": round(float(np.min(conf)), 6),
                 "detected_vertebrae_count": int(scope["detected_vertebrae_count"]),
                 "full_spine_ok": bool(full_spine_ok),
@@ -168,6 +223,35 @@ def evaluate_holdout(model_path: Path, out_path: Path) -> dict[str, Any]:
     rho_main = _spearman_corr(unc, err_main)
     rho_nme = _spearman_corr(unc, err_nme)
 
+    comparators = {
+        key: _evaluate_uncertainty_comparator(rows, key)
+        for key in (
+            "confidence_uncertainty",
+            "tta_flip_disagreement_norm",
+            "tta_flip_cobb_diff_deg",
+            "tta_spatial_std_norm",
+            "tta_cobb_std_deg",
+        )
+    }
+
+    tta_std_arr = np.array([r["tta_cobb_std_deg"] for r in rows], dtype=np.float64)
+    mc_std_arr = np.array([r["cobb_mc_std_deg"] for r in rows], dtype=np.float64)
+    tta_extra_arr = np.array(tta_extra_ms_list, dtype=np.float64)
+    tta_interval_calibration = {
+        "within_1_00_tta_std_rate": round(float(np.mean(err_main <= tta_std_arr)), 4),
+        "within_1_96_tta_std_rate": round(float(np.mean(err_main <= 1.96 * tta_std_arr)), 4),
+        "within_1_00_mc_std_rate": round(float(np.mean(err_main <= mc_std_arr)), 4),
+        "within_1_96_mc_std_rate": round(float(np.mean(err_main <= 1.96 * mc_std_arr)), 4),
+        "median_tta_cobb_std_deg": round(float(np.median(tta_std_arr)), 4),
+        "mean_tta_cobb_std_deg": round(float(np.mean(tta_std_arr)), 4),
+        "median_cobb_mc_std_deg": round(float(np.median(mc_std_arr)), 4),
+        "mean_flip_disagreement_norm": round(float(np.mean([r["tta_flip_disagreement_norm"] for r in rows])), 6),
+        "mean_flip_cobb_diff_deg": round(float(np.mean([r["tta_flip_cobb_diff_deg"] for r in rows])), 4),
+        "tta_extra_ms_mean": round(float(np.mean(tta_extra_arr)), 2),
+        "tta_extra_ms_p95": round(float(np.percentile(tta_extra_arr, 95)), 2),
+        "diagnostic_note": "Empirical TTA dispersion across 3 extra passes (hflip, gamma 0.85, gamma 1.15) on frozen HRNet-W18 ONNX; evaluated diagnostics-only without holdout fitting.",
+    }
+
     report = {
         "schema": "Tab2RiskCoverageReport",
         "protocol": "Frozen AASCE 384/97 Holdout (clean clinical images, apply_clahe=True matching train_tab2_cloud & WebApp default, apply_pii_redaction=False)",
@@ -179,7 +263,7 @@ def evaluate_holdout(model_path: Path, out_path: Path) -> dict[str, Any]:
         "tied_confidence_group_count": len(tied_groups),
         "unique_confidence_count": len(groups),
         "confidence_range": [ordered[-1]["mean_landmark_confidence"], ordered[0]["mean_landmark_confidence"]],
-        "tie_handling": "Rank unrounded float64 mean confidence; use average ranks for Spearman and uniform selection within ties for expected risk. Integrate over 50–100% coverage on the empirical prefix grid with linear interpolation at 50%. Bounds sort tied cases by ascending/descending error for each metric separately.",
+        "tie_handling": "Rank unrounded float64 scores; use average ranks for Spearman and uniform selection within ties for expected risk. Integrate over 50–100% coverage on the empirical prefix grid with linear interpolation at 50%. Bounds sort tied cases by ascending/descending error for each metric separately.",
         "aurc_main_cobb_mae_50_to_100_deg": aurc_main_cobb["expected"],
         "aurc_main_cobb_mae_tie_bounds_deg": aurc_main_cobb,
         "aurc_nme_50_to_100": aurc_nme["expected"],
@@ -187,7 +271,9 @@ def evaluate_holdout(model_path: Path, out_path: Path) -> dict[str, Any]:
         "uncertainty_spearman_vs_main_cobb_err": round(rho_main, 4) if rho_main is not None else None,
         "uncertainty_spearman_vs_nme": round(rho_nme, 4) if rho_nme is not None else None,
         "risk_coverage_curve": rc_curve,
-        "scope_note": "Clean 97-image internal holdout; phone recapture remains a technical simulation. Sigmoid(peak) confidence saturates near 1.0. The holdout does not establish the benefit of selection by this confidence score.",
+        "uncertainty_comparators": comparators,
+        "tta_interval_calibration": tta_interval_calibration,
+        "scope_note": "Clean 97-image internal holdout; phone recapture remains a technical simulation. Sigmoid(peak) confidence saturates near 1.0, motivating non-saturated 4-pass TTA geometric equivariance/photometric comparators without modifying frozen Gate C ONNX.",
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")

@@ -12,7 +12,7 @@ from typing import Any
 from src.advisor import AsyncAdvisorWorker, ProfileStore
 from src.tab1_gait import GaitClassifierOnnx
 from src.tab2_xray import XRayLandmarkOnnx
-from src.tab3_coach import AngleCalibratorOnnx
+from src.tab3_coach.web_runtime import WebAngleCalibratorOnnx
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LOGGER = logging.getLogger(__name__)
@@ -165,18 +165,18 @@ class ModelRegistry:
             self._xray_model = XRayLandmarkOnnx(model_path=self.paths["tab2_xray"])
         return self._xray_model
 
-    def get_calibrator_model(self) -> AngleCalibratorOnnx:
+    def get_calibrator_model(self) -> WebAngleCalibratorOnnx:
         if self._calibrator_model is None:
-            self._calibrator_model = AngleCalibratorOnnx(
+            self._calibrator_model = WebAngleCalibratorOnnx(
                 model_path=self.paths["tab3_calibrator"],
                 allow_passthrough=True,
                 pad_mode="edge",
             )
         return self._calibrator_model
 
-    def create_calibrator_for_connection(self) -> AngleCalibratorOnnx:
+    def create_calibrator_for_connection(self) -> WebAngleCalibratorOnnx:
         calibrator = self.get_calibrator_model()
-        return calibrator.new_stream() if isinstance(calibrator, AngleCalibratorOnnx) else calibrator
+        return calibrator.new_stream() if isinstance(calibrator, WebAngleCalibratorOnnx) else calibrator
 
     def get_ft1_sessions(self) -> tuple[Any, Any] | None:
         if self._custom_calibrator_injected or self._ft1_load_failed:

@@ -85,4 +85,93 @@ def compute_cobb_output(landmarks,width=None,height=None,film_scope_status="FULL
       "utv_label":VERTEBRA_NAMES[pos1],"ltv_label":VERTEBRA_NAMES[pos2],"apex_label":VERTEBRA_NAMES[apex_idx],
       "csvl_x_norm":csvl_x_norm,"endplate_lines_norm":endplate_lines_norm}
 
+
+def propagate_cobb_uncertainty(
+    landmarks,
+    spatial_cov_norm_68,
+    width: float,
+    height: float,
+    *,
+    vertebra_indices=None,
+    n_samples: int = 128,
+    seed: int = 42,
+) -> dict[str, float | int | str]:
+    """Estimate Main Cobb SD by sampling independent landmarks with 2D covariance.
+
+    main_cobb_1_96_std_deg is a diagnostic dispersion of 1.96 × SD.
+    It does not represent a calibrated 95% interval.
+    """
+    w_f, h_f = float(width), float(height)
+    if not np.isfinite([w_f, h_f]).all() or w_f <= 0.0 or h_f <= 0.0:
+        raise ValueError("width and height must be finite and positive")
+    n = int(n_samples)
+    if n < 2:
+        raise ValueError("n_samples must be at least 2")
+
+    ids = list(range(17)) if vertebra_indices is None else sorted(set(map(int, vertebra_indices)))
+    if len(ids) < 2 or 16 not in ids:
+        raise ValueError("Cobb measurement requires two vertebrae and the L5 anchor")
+
+    base = _points(landmarks, w_f, h_f, vertebra_indices=ids)
+    cov = np.asarray(spatial_cov_norm_68, dtype=np.float64).reshape(68, 3)
+    if not np.isfinite(cov).all():
+        raise ValueError("spatial_cov_norm_68 must contain only finite values")
+
+    # Factor each PSD block, preserving zero variance and rank-one covariance.
+    sx = np.sqrt(np.maximum(cov[:, 0], 0.0))
+    sy = np.sqrt(np.maximum(cov[:, 2], 0.0))
+    scale_xy = sx * sy
+    rho = np.divide(
+        np.clip(cov[:, 1], -scale_xy, scale_xy),
+        scale_xy,
+        out=np.zeros_like(scale_xy),
+        where=scale_xy > 0.0,
+    )
+    l00 = sx * w_f
+    l10 = rho * sy * h_f
+    l11 = np.sqrt(np.maximum(1.0 - rho ** 2, 0.0)) * sy * h_f
+
+    rng = np.random.default_rng(int(seed))
+    z = rng.standard_normal((n, 68, 2))
+    dx = z[:, :, 0] * l00[None, :]
+    dy = z[:, :, 0] * l10[None, :] + z[:, :, 1] * l11[None, :]
+    pts = base[None, :, :] + np.stack((dx, dy), axis=-1)
+
+    q = pts.reshape(n, 17, 4, 2)[:, ids, :, :]
+    v = 0.5 * (q[:, :, 1, :] + q[:, :, 3, :]) - 0.5 * (q[:, :, 0, :] + q[:, :, 2, :])
+    i_idx, j_idx = np.triu_indices(len(ids), k=1)
+    va = v[:, i_idx, :]
+    vb = v[:, j_idx, :]
+    dot = np.abs(np.sum(va * vb, axis=-1))
+    norms = np.linalg.norm(va, axis=-1) * np.linalg.norm(vb, axis=-1) + 1e-12
+    angles = np.degrees(np.arccos(np.clip(dot / norms, -1.0, 1.0)))
+    main_samples = np.max(angles, axis=1)
+
+    v_base = _midline_vectors(base)[ids]
+    va_b = v_base[i_idx]
+    vb_b = v_base[j_idx]
+    base_angles = np.degrees(
+        np.arccos(
+            np.clip(
+                np.abs(np.sum(va_b * vb_b, axis=-1))
+                / (np.linalg.norm(va_b, axis=-1) * np.linalg.norm(vb_b, axis=-1) + 1e-12),
+                -1.0,
+                1.0,
+            )
+        )
+    )
+    best_pair = int(np.argmax(base_angles))
+    fixed_samples = angles[:, best_pair]
+
+    std_all = float(np.std(main_samples, ddof=1))
+    std_fixed = float(np.std(fixed_samples, ddof=1))
+    return {
+        "main_cobb_std_deg": round(std_all, 4),
+        "main_cobb_1_96_std_deg": round(1.96 * std_all, 4),
+        "fixed_pair_std_deg": round(std_fixed, 4),
+        "n_samples": n,
+        "method": "spatial_covariance_mc",
+    }
+
+
 solve_cobb=compute_cobb_output
