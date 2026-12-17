@@ -43,6 +43,81 @@ GT_REPORT = SPRINT / "tab3_rep_gt_130views.json"
 CAL_REPORT = SPRINT / "tab1_calibration_v2_diagnostic.json"
 CAUSE_REPORT = SPRINT / "tab3_rep_root_cause_p0.json"
 FSM_ABLATION = SPRINT.parent / "phase7c/fsm_ablation_130views.json"
+W_ABLATION = SPRINT.parent / "phase7c/ex2_decoupled_w_ablation.json"
+
+
+@pytest.mark.skipif(not W_ABLATION.is_file(), reason="Local decoupled W replay absent")
+def test_phase7c2_report():
+    from scripts.evaluate_tab3_phase7c2_ex2_decoupled_w import B0, DWELL, WIN, gate, p0
+
+    report = json.loads(W_ABLATION.read_text(encoding="utf8"))
+    assert report["event_parity"] and report["checkpoint_2_3_parity"]
+    assert len(report["views"]) == 1170 and report["mask_per_camera"] == 15
+    for mode in (DWELL, WIN):
+        assert gate(report["results"][p0.FT], mode) == report["gates"][mode]
+        for stream in p0.STREAMS:
+            for cadence in p0.PERIODS:
+                summary = report["results"][stream][cadence]
+                assert summary["overall"][mode]["GT"] == 2114
+                assert len(summary["Ex2"]["person"]) == 9
+                for i in range(1, 7):
+                    ex = summary[f"Ex{i}"]
+                    s = ex["overall"][mode]
+                    assert sum(s[k] for k in ("TP", "FP", "TN", "FN")) == s["matched"]
+                    assert sum(t[mode]["matched"] for t in ex["recording"].values()) == s["matched"]
+                    assert all(s[k] == ex["overall"][B0][k] for k in ("predicted", "missed", "extra", "MAE"))
+                    if i != 2:
+                        assert not any(s["delta"].values())
+
+
+@pytest.mark.parametrize("period,limit", [(None, 30), (34, 29), (55, 18)])
+def test_phase7c2_W_boundaries_and_pixel_c3(period, limit):
+    from scripts.evaluate_tab3_phase7c2_ex2_decoupled_w import B0, DWELL, WIN, p0, replay
+
+    def run(seq, pixel_tilt=5, active_tilt=5):
+        pixel = np.stack([_trial_frame(e, pixel_tilt) for e in seq])
+        integrated = np.stack([_trial_frame(e, active_tilt) for e in seq])
+        return replay(2, integrated, pixel, np.arange(len(seq)), p0.FT, period)
+
+    assert not any(run([85, 99, 100, 125, 145, 99] * 20).values())
+    for events in run([85]*120+[155, 85]).values():
+        assert len(events) == 1 and events[0]["correctness"] == 1
+    variants = run([85, 99, 155, 99], active_tilt=30)
+    for mode in (DWELL, WIN):
+        event = variants[mode][0]
+        assert (event["lo"], event["hi"]) == (1, 4)
+        assert event["checks"] == [True, True, True]
+        assert variants[B0][0]["checks"] == [False, True, True]
+        assert run([85, 99, 155, 99], pixel_tilt=30)[mode][0]["checks"] == [True, True, False]
+        assert not run([95, 99, 155, 99])[mode][0]["checks"][0]
+        assert not run([85, 100, 99, 155, 99])[mode][0]["checks"][0]
+        assert not run([85, 155, 85, 99, 155, 99])[mode][1]["checks"][0]
+    long = run([85]+[99]*limit+[155, 99])
+    assert long[DWELL][0]["correctness"] == 1 and long[WIN][0]["correctness"] == 0
+    assert run([85]+[99]*(limit-1)+[155, 99])[WIN][0]["correctness"] == 1
+    x = np.stack([_trial_frame(e, 30 if e == 125 else 5) for e in [85, 125, 85, 155, 85]])
+    for events in replay(2, x, x, np.arange(5), p0.FT, period).values():
+        assert len(events) == 1 and events[0]["lo"] == 2 and events[0]["correctness"] == 1
+
+
+@pytest.mark.parametrize("windowed", [False, True])
+def test_phase7c2_W_reset_and_safety(windowed):
+    from scripts.evaluate_tab3_phase7c2_ex2_decoupled_w import WMinimum
+
+    tracker = WMinimum(34, windowed)
+    for kwargs in ({"locked": True}, {"exercise": 5}):
+        tracker.feed(85, "ECCENTRIC")
+        tracker.feed(90, "ECCENTRIC", **kwargs)
+        assert tracker._ex2_w_min_elbow is None
+    for cobb, scope in [(40, "FULL_SPINE_OK"), (45, "FULL_SPINE_OK"), (None, "CHEST_INCOMPLETE")]:
+        adapter = Ft1WebCoachAdapter(None, None, 2, cobb_deg=cobb, film_scope_status=scope)
+        tracker.feed(85, "ECCENTRIC")
+        adapter.reset()
+        tracker.reset()
+        assert tracker._ex2_w_min_elbow is None
+        assert adapter.coach.safety["exercise_locked" if cobb else "forward_blocked"]
+        for e in [85, 155, 85]:
+            assert adapter.coach.update(_trial_frame(e))["total_reps"] == 0
 
 
 def _trial_frame(elbow=85, tilt=5, knees=(175, 175)):

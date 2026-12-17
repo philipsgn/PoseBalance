@@ -1,5 +1,9 @@
 Phase 5 Tab 1 uses rule-based framing, stillness and step transitions for the five-step webcam scan. Guided Scan v2 adds rear standing, median/IQR posture measurements and a webcam gait motion check with an explicit skip. The summary pairs completed posture measurements with local browser images. Model softmax is shown as a score. Live accuracy, volunteer repeatability and rear-bend clinical validity remain UNVERIFIED for this revision.
 
+**Phase 7c-2c · CPU DONE / HOLD B0** — Ex2 dwell and one-second win give identical matched FT-1 changes at all cadences. B0 → both form percentages 52.19 → 58.61 / 50.39 → 58.10 / 53.08 → 58.46 (native / 34 / 55 ms). FP 49 → 130 / 55 → 131 / 84 → 133, specificity 77.10 → 39.25 / 74.30 → 38.79 / 60.75 → 37.85. No event, IoU, C2/C3 or other exercise drift. No runtime edit. Phase 7d proposed only. Branch 5C OPEN, solo n = 1, subject generalization and clinical validity UNVERIFIED.
+
+At 34 ms, 7/9 recorded people improved, one tied and one worsened. PM_110 fell from 54.55% to 20.45%. A positive is a rep marked correct.
+
 **Phase 7c verification scope** — Root discovery included downloaded repositories and dependency suites under results/ (193 collection errors). Configure pytest.ini with testpaths = tests for the 32 project modules. Verify with python -m pytest --basetemp=.pytest_cache/phase7c. No downloaded files removed.
 
 **Phase 7c · CPU ablations DONE / HOLD B0** — 130 views, 2114 clean view-reps per cadence, 3 streams, 1-thread ORT. At 34 ms, FT-1 Ex5 MAE 5.944 → 4.111 with deepest knee (5/8 people improve), but extras 25 → 39. Ex2 W minimum improves matched form 50.39% → 58.38% without reducing MAE (2.958). Combined E7c-1b + E7c-2a improves pooled MAE 2.992 → 2.738 and matched form 54.33% → 56.01%, yet extras increase 212 → 233. No promotion. Deployment refit, subject generalization and clinical validity UNVERIFIED. Solo n = 1, Branch 5C OPEN.

@@ -1,5 +1,9 @@
 # Experiments, Decision Gates, Ablations & Metrics — PoseBalance
 
+**Phase 7c-2c · CPU DONE / HOLD B0** — Ex2 dwell and one-second win give identical matched FT-1 changes at all cadences. B0 → both form percentages 52.19 → 58.61 / 50.39 → 58.10 / 53.08 → 58.46 (native / 34 / 55 ms). FP 49 → 130 / 55 → 131 / 84 → 133, specificity 77.10 → 39.25 / 74.30 → 38.79 / 60.75 → 37.85. No event, IoU, C2/C3 or other exercise drift. No runtime edit. Phase 7d proposed only. Branch 5C OPEN, solo n = 1, subject generalization and clinical validity UNVERIFIED.
+
+At 34 ms TP/FP/TN/FN = 37/55/159/138 → 143/131/83/32. Balanced accuracy 47.72% → 60.25%. c17 form 47.24% → 53.77%, c18 53.68% → 62.63%. Automatic promotion withheld for the specificity loss. All 130 × 3 × 3 deployment replays use the same quality filter and clean IoU pairs. No independent cohort.
+
 **Phase 7c verification scope** — Root discovery included downloaded repositories and dependency suites under results/ (193 collection errors). Configure pytest.ini with testpaths = tests for the 32 project modules. Verify with python -m pytest --basetemp=.pytest_cache/phase7c. No downloaded files removed.
 
 **Phase 7c · CPU ablations DONE / HOLD B0** — 130 views, 2114 clean view-reps per cadence, 3 streams, 1-thread ORT. At 34 ms, FT-1 Ex5 MAE 5.944 → 4.111 with deepest knee (5/8 people improve), but extras 25 → 39. Ex2 W minimum improves matched form 50.39% → 58.38% without reducing MAE (2.958). Combined E7c-1b + E7c-2a improves pooled MAE 2.992 → 2.738 and matched form 54.33% → 56.01%, yet extras increase 212 → 233. No promotion. Deployment refit, subject generalization and clinical validity UNVERIFIED. Solo n = 1, Branch 5C OPEN.
