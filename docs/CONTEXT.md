@@ -1,5 +1,7 @@
 Phase 5 Tab 1 uses rule-based framing, stillness and step transitions for the five-step webcam scan. Guided Scan v2 adds rear standing, median/IQR posture measurements and a webcam gait motion check with an explicit skip. The summary pairs completed posture measurements with local browser images. Model softmax is shown as a score. Live accuracy, volunteer repeatability and rear-bend clinical validity remain UNVERIFIED for this revision.
 
+**Baseline Lock & Phase 6–9 Roadmap (2026-12-17):** **`Phase 0–5`** are locked as the verified **Capstone Baseline (`0d8d278`)** (`237 passed, 0 failed, 9 skipped`, `6/6` Phase 4 FT-1 locks, Gate C `3/3` `p95 <= 1,000 ms/image`, `130`-view `FT-1` cross-cadence + `WebExerciseCoach` `Ex2` guard, Spine–Breathing–Core Mobility Academy + GitHub Pages `_site/`). **`Phase 6 → Phase 9 (Road to Production)`** are formally planned in `docs/superpowers/plans/POSEBALANCE_MASTER_PHASE_PLAN.md` Section 7 and `docs/WORKFLOWS.md`: `Phase 6` (`READY_TO_EXECUTE` — Video/GIF-First Academy Hybrid 2027, reusing 10 existing `.webm` loops + generating `< 300 KB` offline loops with future `ai_video_slot` readiness), `Phase 7` (AI Finetune & Calibration v2), `Phase 8` (Hospital IRB Clinical Validation & HITL), and `Phase 9` (Cloud Deploy & Observability). Scope stays solo local `n = 1`, `Branch 5C OPEN`, and clinical/first-in-Vietnam claims `UNVERIFIED`.
+
 **Phase 5 · Học viện** — Học viện hướng dẫn quan sát tư thế, thở cơ hoành và vận động hỗ trợ. Ước lượng Cobb từ webcam vẫn UNVERIFIED. Phạm vi solo n = 1, Branch 5C OPEN.
 
 

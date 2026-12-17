@@ -1,5 +1,7 @@
 # Experiments, Decision Gates, Ablations & Metrics — PoseBalance
 
+**Phase 6–9 Acceptance Gate Summary (2026-12-17, post-Baseline `0d8d278`):** `Phase 6` (`READY_TO_EXECUTE`, `0` new DL models): new offline Academy loops (`web/static/assets/academy_loops/`) must stay `< 300 KB` each, reuse all 10 existing `anatomy_loops/*.webm`, return zero 404 across FastAPI and `_site/`, pass Playwright `375×812` / `1280×900` + `prefers-reduced-motion` poster checks, and keep `32`-file `pytest` at `0` failures and `6/6` Phase 4 locks `MATCH`. `Phase 7` (AI Finetune v2), `Phase 8` (IRB clinical validation), and `Phase 9` (Cloud deploy) remain `PLANNED / UNVERIFIED`.
+
 **Phase 5 · Học viện** — Kiểm tra nội dung, ba pha thở và ánh xạ sáu bài là kiểm thử chức năng. Hiệu quả sức khỏe của nhịp thở và tải CPU thực tế vẫn UNVERIFIED. Phạm vi solo n = 1, Branch 5C OPEN.
 
 

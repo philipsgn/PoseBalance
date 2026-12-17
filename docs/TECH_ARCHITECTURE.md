@@ -1,5 +1,7 @@
 # Technical Architecture & Interface Contracts — PoseBalance
 
+**Phase 6 `AcademyMediaSlot` Contract (Planned at `0d8d278`):** Additive media fields on Academy items inside `PortalContentPayload` (`media_url` authored as `/assets/...` and rewritten to `./assets/...` by `scripts/build_gh_pages.py`, `poster_url`, `media_type` in `webm_loop | webp_anim | ai_video_slot`, `media_status` in `BUILT_IN_VERIFIED | EXTERNAL_AI_SLOT_OPTIONAL`, `alt_vi`). Client playback enforces `preload="none"`, `IntersectionObserver` viewport gating, `visibilitychange` auto-pause, and `prefers-reduced-motion` static poster fallback with identical behavior across FastAPI and GitHub Pages `_site/`. Zero edits to the 6 locked Phase 4 FT-1 files.
+
 **Phase 5 · Học viện** — Trường academy của PortalContentPayload dùng chung cho API và Pages. Bộ đếm chạy ở trình duyệt, độc lập với luồng thị giác. Chọn bài qua bộ chọn Tab 3 hiện hữu. Phạm vi solo n = 1, Branch 5C OPEN.
 
 

@@ -1,4 +1,6 @@
-# PoseBalance — Canonical Master Phase Plan (`Phase 0 → Phase 5`)
+# PoseBalance — Canonical Master Phase Plan (`Phase 0–5 Baseline` → `Phase 6–9 Road to Production`)
+
+**Baseline Lock & Road to Production Pointer (2026-12-17):** **`Phase 0–5 = BASELINE LOCKED`** at commit `0d8d278` (`237 passed, 0 failed, 9 skipped`, `6/6` Phase 4 FT-1 SHA-256 locks intact, Gate C `3/3` `p95 <= 1,000 ms/image`, `130`-view `FT-1` cross-cadence + `WebExerciseCoach` `Ex2` guard, Spine–Breathing–Core Mobility Academy + GitHub Pages `_site/`). **`Phase 6 → Phase 9 = ROAD TO PRODUCTION`** is formally specified in Section 7 below (`Phase 6 = READY_TO_EXECUTE`, `Phases 7–9 = PLANNED / UNVERIFIED`). Keep all 6 core docs strictly synced; never create standalone markdown files in `docs/`.
 
 **Phase 5 · Học viện** — Đầu vào là cổng kiến thức hiện có. Phạm vi gồm web/content_hub.py, web/static/{index.html,app.js,styles.css} và tests/test_web_api.py. Nghiệm thu bằng pytest, Node, build Pages, verify_docs và đối chiếu 6 khóa FT-1. Phạm vi solo n = 1, Branch 5C OPEN.
 
@@ -581,6 +583,83 @@ Each item below is explicitly deferred until `Branches 5A–5B` run end-to-end l
   - `Antigravity` handles Phase design lock, baseline scaffolding, EDA/audit harnesses, and doc verification (`verify_docs.py --stage all`).
   - `Codex` (when dispatched) handles targeted finetuning, bug-fix iterations, and adversarial test expansion within the SAME active Phase's permitted file list.
 - **Zero Drift Handoff Rule:** Neither agent starts `Phase N+1` until `Phase N`'s Exit Gate, `docs/WORKFLOWS.md` Ledger update, and `verify_docs.py --stage all` pass cleanly.
+
+---
+
+## 7. Road to Production (`Phase 6 → Phase 9`, Post-Baseline `0d8d278`)
+
+`Phase 0–5` are locked as the verified **Capstone Baseline (`0d8d278`)**. Future work executes strictly one active Phase at a time under `AGENTS.md` Rules 1–9 (zero edits to the 6 SHA-256-locked Phase 4 FT-1 files, zero unverified clinical claims, zero forbidden unit tokens).
+
+### Phase 6 — Video/GIF-First Academy & Core Mobility UX (`Hybrid 2027`) · **`READY_TO_EXECUTE`**
+- **Entry Gate:** Clean `main` at Baseline commit `0d8d278` (or this plan commit), `6/6` Phase 4 FT-1 locks intact, `237` passing tests, `verify_docs.py --stage all` `5/5`, and existing 10 offline `.webm` loops under `web/static/assets/anatomy_loops/` (`arm_abduction.webm`, `arm_v_w.webm`, `elevated_push_ups.webm`, `leg_abduction.webm`, `leg_lunge.webm`, `squats.webm`, `tab1_step1_frontal.webm`, `tab1_step2_sagittal.webm`, `tab1_step3_bend90.webm`, `tab1_step4_gait.webm`).
+- **Allowed Files:**
+  - `scripts/generate_academy_loops.py` (new deterministic generator using existing `.venv` libs — OpenCV / Pillow / matplotlib; zero paid external APIs)
+  - `web/static/assets/academy_loops/*` (new lightweight offline `.webm` or animated `.webp` loops + static `.webp` posters)
+  - `web/content_hub.py`
+  - `web/static/index.html`, `web/static/app.js`, `web/static/styles.css`
+  - `tests/test_web_api.py`
+  - Synced updates inside existing governance docs (`docs/CONTEXT.md`, `docs/TECH_ARCHITECTURE.md`, `docs/EXPERIMENTS_AND_METRICS.md`, `docs/WORKFLOWS.md`, `docs/superpowers/plans/POSEBALANCE_MASTER_PHASE_PLAN.md`) — zero new `.md` files in `docs/`.
+- **Concrete Deliverables:**
+  1. **Standardized `AcademyMediaSlot` schema** on Academy items in `web/content_hub.py` (always authored with `/assets/...` paths so `scripts/build_gh_pages.py` rewrites them cleanly to `./assets/...`):
+     - `media_url`: relative `/assets/...` path (`.webm` or animated `.webp`)
+     - `poster_url`: static `.webp` poster image path (required fallback)
+     - `media_type`: `"webm_loop" | "webp_anim" | "ai_video_slot"`
+     - `media_status`: `"BUILT_IN_VERIFIED" | "EXTERNAL_AI_SLOT_OPTIONAL"`
+     - `alt_vi`: concise Vietnamese accessible description
+  2. **Reuse all 10 existing `.webm` loops immediately inside the Academy:**
+     - Pillar 1 (4-step screening overview): `tab1_step1_frontal.webm`, `tab1_step2_sagittal.webm`, `tab1_step3_bend90.webm`, `tab1_step4_gait.webm`.
+     - Pillar 3 (6 `REHAB24-6` Core Mobility exercises): `arm_abduction.webm`, `arm_v_w.webm`, `elevated_push_ups.webm`, `leg_abduction.webm`, `leg_lunge.webm`, `squats.webm`.
+  3. **Generate lightweight offline Academy loops (`< 300 KB` per new animated loop + static `.webp` poster):**
+     - Pillar 2: **360° Diaphragmatic Breathing (`4s–2s–6s` ribcage expansion & gentle core brace)**.
+     - Pillar 1: **Early-Sign Posture Observation** (visualizing symmetric vs asymmetric shoulder/pelvis level indicators using normalized ratios only).
+  4. **Performance & Accessibility UX (`Modern Minimalist · 100% tiếng Việt · No AI Slop`):**
+     - `<video muted loop playsinline preload="none" poster="...">` — never eagerly decode offscreen videos.
+     - `IntersectionObserver` plays media only when visible in viewport; `visibilitychange` pauses all media when switching tabs/minimizing.
+     - `@media (prefers-reduced-motion: reduce)` / JS media-query check keeps static poster fallback.
+     - Exact DOM/UX parity across FastAPI (`localhost:8765`) and static GitHub Pages (`_site/` with `window.POSEBALANCE_STATIC_PAGES = true`).
+     - Zero card-border bloat; clean direct play/pause toggle; existing 6 Tab-3 deep-link buttons and 4-2-6 breathing pacer stay intact.
+- **Non-Negotiable Guardrails:**
+  - `0` new DL models, `0` changes to ONNX weights, `0` changes to `ExerciseCoach` thresholds, `0` edits to the 6 SHA-256-locked Phase 4 FT-1 files.
+  - Keep honest labels: non-diagnostic screening aid, Cobb from webcam `UNVERIFIED`, solo testing scope `n = 1`, `Branch 5C OPEN`, no "first in Vietnam" claim, no length unit tokens.
+  - Future external AI videos (Veo / Sora / Runway) plug into `media_url` + `media_type="ai_video_slot"` without refactoring UI code.
+- **Exit Gate:**
+  - All 10 existing `.webm` loops + newly generated breathing & early-sign posture loops (`< 300 KB` each) present on disk, wired in `web/content_hub.py`, and copied intact into `_site/`.
+  - `tests/test_web_api.py` verifies every Academy `media_url` and `poster_url` exists, new generated loops stay `< 300 KB`, all 10 existing loops + new loops appear, API payload matches `_site/api/content/portal.json`, and zero prohibited claims/units occur.
+  - Playwright visual & interaction check on `_site/` at `375×812` and `1280×900` passes (zero 404, zero horizontal overflow, breathing pacer start/pause/resume/reset works, 6/6 Tab 3 exercise buttons route cleanly, reduced-motion shows static poster).
+  - Full `32`-file `pytest` shows `0` failed, `6/6` Phase 4 locks `MATCH`, `verify_docs.py --stage all` `5/5`, `node --check` + `test_tab1_scan_ui.cjs` PASS, `git diff --check` clean.
+- **Verification Commands:**
+  - `.venv\Scripts\python.exe scripts/generate_academy_loops.py`
+  - `.venv\Scripts\python.exe scripts/build_gh_pages.py --out _site`
+  - `.venv\Scripts\python.exe scripts/verify_docs.py --stage all`
+  - `node --check web/static/app.js` and `node tests/test_tab1_scan_ui.cjs`
+  - `.venv\Scripts\python.exe -m pytest tests/ -q --basetemp=.pytest_cache/phase6_tmp`
+  - `git diff --check`
+
+### Phase 7 — AI Model Finetune & Calibration v2 · **`PLANNED / UNVERIFIED`**
+- **Entry Gate:** Phase 6 Exit Gate passed and committed.
+- **Scope & Targets:**
+  - Close **`Branch 5C`** real-laptop webcam latency gate (`median/mean < 35 ms/frame`, `p95 < 45 ms/frame` on 4-logical-CPU hardware).
+  - **Tab 3:** Improve Cross-View generalization (`c17→c18` and `c18→c17`) with 3D-joint azimuth augmentation and validate rep counts against labeled ground truth (beyond cadence consistency); verify live WebSocket payload parity on quality-gate-rejected frames.
+  - **Tab 1:** Resolve domain shift (`ViTPose → Gate B`) and prior-shift calibration without double-correcting class-weighted training posteriors; obtain genuine participant-level metadata if available.
+  - **Tab 2:** Export raw 4D heatmap or spatial-entropy tensor natively from HRNet-W18 (eliminating `sigmoid(peak)` float32 saturation near `1.0`) while preserving Gate C `p95 <= 1,000 ms/image`.
+- **Exit Gate:** Controlled ablations beating Baseline v1 on frozen holdout/Cross-View splits, ONNX parity `<= 1e-4`, CPU budgets met on real laptop.
+
+### Phase 8 — Clinical Validation & Human-in-the-Loop IRB · **`PLANNED / UNVERIFIED`**
+- **Entry Gate:** Phase 7 candidate models frozen + Ethics/IRB approval obtained with partner hospital Orthopedists.
+- **Scope & Targets:**
+  - **Paired Dataset Protocol:** Multi-view RGB (front/rear/side/forward bend) + Scoliometer + 3D surface scan + clinically indicated X-ray only (zero extra X-rays for research), read independently by two specialists with inter-rater agreement.
+  - **Non-X-Ray Referral Risk Study:** Train/evaluate risk-screening models strictly participant-disjoint across Sensitivity, Specificity, AUROC, AUPRC, PPV/NPV across prevalence bands, Brier/calibration, Risk–Coverage, and subgroup error audits (never infer Cobb degrees clinically without validation).
+  - **Human-in-the-Loop Core Mobility:** Orthopedist prescribes/approves exercise list, contraindications, and ROM bounds; AI tracks observable angles/reps/compliance and flags anomalies; AI never autonomously alters medical prescriptions.
+- **Exit Gate:** External multi-site/target-population validation report with 95% participant-clustered CIs.
+
+### Phase 9 — Production Cloud Deploy & Observability · **`PLANNED / UNVERIFIED`**
+- **Entry Gate:** Phase 8 privacy/security/clinical governance cleared (or scoped explicitly as non-clinical educational demo).
+- **Scope & Targets:**
+  - Standard `Dockerfile`, `docker-compose.yml`, and `Caddyfile` (mandatory auto-HTTPS `https://` + `wss://` for webcam access outside `localhost`).
+  - Primary free-tier target `Oracle Cloud Always Free` (`ARM64` wheel check required) or `Hugging Face Spaces` fallback, paired with managed PostgreSQL via `DATABASE_URL` (`Supabase` / `Neon`).
+  - **Strict Privacy Architecture:** Process raw X-ray bytes **strictly in RAM** (border PII redaction + inference), never persisting raw X-ray images to disk or Cloud Storage.
+  - Automated CI/CD running `verify_docs.py --stage all`, clean-checkout `pytest` (missing ignored `results/`), Node UI tests, and GitHub Pages `_site/` deployment.
+- **Exit Gate:** Live TLS + WebSocket health check, automated backup/migration test, RAM-only image non-persistence audit, and clean CI pipeline green.
 
 
 ### Targeted retraining repair (2026-12-11)
