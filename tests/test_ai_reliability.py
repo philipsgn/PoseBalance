@@ -38,6 +38,164 @@ TAB1_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab1_calibration_repor
 TAB2_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab2_risk_coverage_report.json"
 TAB1_SHIFT_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab1_prior_shift_analysis.json"
 TAB3_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab3_ft1_coldstart_audit.json"
+SPRINT = REPO_ROOT / "results/2026-12-17/phase7_sprint0"
+GT_REPORT = SPRINT / "tab3_rep_gt_130views.json"
+CAL_REPORT = SPRINT / "tab1_calibration_v2_diagnostic.json"
+
+
+def test_phase7_event_matching_and_mask():
+    from scripts.audit_tab3_rep_ground_truth import match, summarize
+
+    refs = [dict(lo=0, hi=10, correctness=1, mocap_erroneous=0),
+            dict(lo=10, hi=20, correctness=0, mocap_erroneous=1)]
+    events = [dict(lo=1, hi=9, correctness=0), dict(lo=3, hi=6, correctness=1),
+              dict(lo=11, hi=16, correctness=1), dict(lo=20, hi=22, correctness=1)]
+    match(refs, events)
+    # A duplicate with the right label cannot displace a closer timing match.
+    assert [e.get("gt_index") for e in events] == [0, None, 1, None]
+    rows = [dict(gt=refs, raw=events, quality_filtered=events[:1], skipped_frames=1)]
+    clean = summarize(rows, True)
+    assert clean["raw"]["GT_reps"] == 1
+    assert clean["raw"]["Pred_reps"] == 3
+    assert clean["raw"]["matched_accuracy"] == 0
+    assert clean["filtered_minus_raw"]["total_reps"] == -2
+
+
+def test_phase7_selective_risk_ties():
+    from scripts.analyze_tab1_calibration_v2 import selective
+
+    errors = np.arange(20) % 2
+    flat = selective(np.ones(20), errors)
+    assert flat == selective(np.ones(20), errors[::-1])
+    assert flat["aurc_0_to_100"] == 0.5
+
+
+@pytest.mark.skipif(not GT_REPORT.is_file(), reason="Local 130-view report absent")
+def test_phase7_rep_report():
+    report = json.loads(GT_REPORT.read_text(encoding="utf8"))
+    assert report["masked"] == {"c17": 15, "c18": 15}
+    assert report["threads"] == 1 and report["pad_mode"] == "edge"
+    for name, expected in [("native_30fps", 2044), ("paced_34ms", 2045), ("paced_55ms", 2075)]:
+        assert len({r["view"] for r in report["views"][name]}) == 130
+        for scope, gt in [("all", 2144), ("clean", 2114)]:
+            group = report["cadences"][name][scope]
+            pooled = group["overall"]
+            assert pooled["views"] == 130
+            if scope == "all":
+                assert pooled["raw"]["Pred_reps"] == expected
+            for mode in ("raw", "quality_filtered"):
+                row = pooled[mode]
+                assert row["GT_reps"] == gt
+                assert row["Pred_reps"] == row["correct_reps"] + row["wrong_reps"]
+                assert row["Pred_reps"] == sum(group[f"Ex{i}"][mode]["Pred_reps"] for i in range(1, 7))
+                assert row["bias"] == pytest.approx((row["Pred_reps"] - gt) / 130)
+                assert np.sum(row["confusion_gt_pred_wrong_correct"]) == row["matched"]
+                assert 0 <= row["exact_match_rate"] <= row["within_1_rep_rate"] <= 1
+
+
+@pytest.mark.skipif(not CAL_REPORT.is_file(), reason="Local NB2 calibration report absent")
+def test_phase7_calibration_report():
+    r = json.loads(CAL_REPORT.read_text(encoding="utf8"))
+    assert r["calibration_fit"] == "VALIDATION_SET" and r["sequence_overlap"] == 0
+    assert r["runtime_temperature"] == 1 and not r["promotion"]
+    assert r["model_sha256"] == json.loads(TAB1_CFG.read_text(encoding="utf8"))["model_sha256"]
+    assert r["test"]["raw"]["macro_f1"] == r["test"]["temperature"]["macro_f1"]
+    for split, n in [("validation", 149), ("test", 749)]:
+        for method in ("raw", "temperature", "vector"):
+            metrics = r[split][method]
+            for bins in (10, 15):
+                assert sum(b["count"] for b in metrics[f"bins_{bins}"]) == n
+            for score in ("entropy", "max_prob"):
+                last = metrics[score]["curve"][-1]
+                assert last["kept"] == n
+                assert last["risk"] == pytest.approx(1-metrics["accuracy"], abs=0.0001)
+
+
+@pytest.mark.parametrize("primary", [True, False], ids=["ft1", "nb4"])
+def test_phase7_ws_ex2_full_payload_and_reject(primary, tmp_path, monkeypatch):
+    import cv2
+    from tests.test_web_api import _build_test_registry, _make_webcam_jpeg_bytes
+    from web import routes_ws
+
+    reg = _build_test_registry(tmp_path)
+    adapters, calls = [], []
+    angles = np.zeros(9, dtype=np.float32)
+
+    class Spy(Ft1WebCoachAdapter):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            adapters.append(self)
+
+    def residual(x):
+        calls.append(len(x))
+        return np.zeros((len(x), 9), dtype=np.float32)
+
+    geom = SimpleNamespace(run=lambda names, feeds: [angles[None].copy()])
+    resid = SimpleNamespace(run=lambda names, feeds: [residual(feeds["input"])])
+    monkeypatch.setattr(routes_ws, "Ft1WebCoachAdapter", Spy)
+    monkeypatch.setattr(routes_ws, "compute_angles_coco17", lambda x: angles[None].copy())
+    monkeypatch.setattr(reg, "get_ft1_sessions", lambda: (geom, resid) if primary else None)
+    monkeypatch.setattr(reg, "create_calibrator_for_connection",
+                        lambda: AngleCalibratorOnnx(infer_callable=residual, pad_mode="edge"))
+    good = _make_webcam_jpeg_bytes()
+    dark = cv2.imencode(".jpg", np.zeros((480, 640, 3), np.uint8))[1].tobytes()
+    required = set("""schema dataset_grounding exercise cobb_warning_threshold_deg cobb_lock_threshold_deg
+        safety_tier exercise_locked forward_blocked observable_2d_angle_deg calibrated_3d_angle_deg
+        axial_rotation_predicted fsm_state valid_rep_count total_reps correct_reps wrong_reps rep_label
+        angles checkpoints active_error_joints safety_guardrail_flags anatomy_loop_path
+        recommended_camera_deg latency_ms""".split())
+
+    with TestClient(create_app(reg)) as client, client.websocket_connect("/ws/tab3/coach") as ws:
+        def send(elbow, reject=False):
+            shoulder = {85: 90, 125: 115, 155: 150}[elbow]
+            angles[:] = [elbow, elbow, shoulder, shoulder, 175, 175, 175, 175, 30 if elbow == 125 else 5]
+            previous = len(calls)
+            ws.send_bytes(dark if reject else good)
+            frame = ws.receive_json()
+            assert frame["type"] == "tab3_frame"
+            assert frame["quality_gate"]["accepted"] == (not reject)
+            assert len(calls) == previous + int(not reject)
+            out = frame["coach"]
+            if reject:
+                assert out is None and not frame["trigger_finish"]
+                return
+            assert required <= out.keys() and out["schema"] == "ExerciseCoachOutput"
+            assert out["checkpoints"] == frame["checkpoints"] and out["checkpoints"]
+            assert all({"number", "name", "status"} <= c.keys() for c in out["checkpoints"])
+            assert out["dataset_grounding"] == "REHAB24-6"
+            assert out["cobb_lock_threshold_deg"] == 40 and out["cobb_warning_threshold_deg"] == 25
+            assert out["observable_2d_angle_deg"] == elbow
+            assert out["valid_rep_count"] == out["correct_reps"]
+            assert out["latency_ms"] >= 0 and len(out["angles"]) == 9
+            assert out["calibrated_3d_angle_deg"] is not None
+            assert out["correct_reps"] + out["wrong_reps"] == out["total_reps"]
+            return out
+
+        def snapshot():
+            if not primary:
+                return None
+            a = adapters[-1]
+            return len(a._rep_pixel), len(a._rep_integrated), a.coach.total_reps
+
+        for elbow in (85, 85, 85, 125):
+            assert send(elbow)["total_reps"] == 0
+        assert bool(adapters) == primary
+        before = snapshot()
+        send(155, reject=True)
+        assert snapshot() == before
+        assert send(85)["total_reps"] == send(155)["total_reps"] == 0
+        before = snapshot()
+        send(85, reject=True)
+        assert snapshot() == before
+        rep = send(85)
+        assert (rep["total_reps"], rep["correct_reps"], rep["wrong_reps"]) == (1, 1, 0)
+        for cobb, scope, flag in [(40, "FULL_SPINE_OK", "exercise_locked"),
+                                  (None, "CHEST_INCOMPLETE", "forward_blocked")]:
+            ws.send_json(dict(type="config", exercise_id=2, cobb_deg=cobb, film_scope_status=scope))
+            assert ws.receive_json()["safety"][flag]
+            for elbow in (85, 155, 85):
+                locked = send(elbow)
+                assert locked[flag] and locked["total_reps"] == 0
 FINAL_DIR = REPO_ROOT / "results/2026-12-17/final_acceptance"
 TAB3_CROSS_CADENCE_REP = FINAL_DIR / "tab3_ft1_cross_cadence_130views.json"
 TAB2_GATE_C_RECHECKS = tuple(FINAL_DIR / f"tab2_gate_c_recheck_run{i}.json" for i in (1, 2, 3))

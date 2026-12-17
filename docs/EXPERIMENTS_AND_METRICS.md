@@ -1,10 +1,16 @@
 # Experiments, Decision Gates, Ablations & Metrics — PoseBalance
 
+**Phase 7 · IN_PROGRESS (0-GPU diagnostics DONE; GPU finetunes pending)** — Local deployment replay, 130 views, 1-thread FT-1 edge. Native / 34 / 55 ms raw counts 2044 / 2045 / 2075 vs 2144 view-reps. After valid-mask filtering 2026 / 2027 / 2065. Clean GT 2114 (15 masked per camera), filtered MAE 3.000 / 2.992 / 2.731 reps per view. NB2 test NLL / ECE-15 / Macro-F1 at T=1: 0.9620 / 0.1598 / 0.5057. Keep raw. WebSocket Ex2 primary and fallback pass with mocked inference. Solo n = 1, Branch 5C OPEN. Live accuracy and participant independence UNVERIFIED.
+
+The 130-view filtered clean exact rates were 23.08% / 22.31% / 30.00%. At 34 ms, Ex2 counted 473 vs 416 and Ex5 counted 249 vs 348. Filtered matched form agreement was 54.72% / 54.33% / 56.10% on 1789 / 1791 / 1829 positive temporal IoU pairs. Report unmatched events separately. No held-out claim.
+
+NB2 calibration was fit only on 149 validation sequences. Reused test n=749, T=0.408712 NLL / ECE-15 / Macro-F1 1.0654 / 0.1733 / 0.5057, diagonal scaling with bias 1.2615 / 0.3061 / 0.3243. Raw entropy vs maximum probability AURC 0.2854 vs 0.2998 (mean over every retained prefix, expected tie order). These are exploratory, no runtime selection or causal attribution.
+
 **Phase 6–9 Acceptance Gate Summary (2026-12-17, post-Baseline `0d8d278`):** `Phase 6` (`EXIT_GATE_PASSED`, `0` new DL models): new offline Academy loops (`web/static/assets/academy_loops/`) must stay `< 300 KB` each, reuse all 10 existing `anatomy_loops/*.webm`, return zero 404 across FastAPI and `_site/`, pass Playwright `375×812` / `1280×900` + `prefers-reduced-motion` poster checks, and keep `32`-file `pytest` at `0` failures and `6/6` Phase 4 locks `MATCH`. `Phase 7` (AI Finetune v2), `Phase 8` (IRB clinical validation), and `Phase 9` (Cloud deploy) remain `PLANNED / UNVERIFIED`.
 
 **Phase 5 · Học viện** — Kiểm tra nội dung, ba pha thở và ánh xạ sáu bài là kiểm thử chức năng. Hiệu quả sức khỏe của nhịp thở và tải CPU thực tế vẫn UNVERIFIED. Phạm vi solo n = 1, Branch 5C OPEN.
 
-**Phase 6 · Exit Gate PASS (2026-12-17)** — `breath_360.webm` 279,719 bytes (12 s, 4–2–6) and `posture_levels.webm` 177,996 bytes (6 s), both 12 fps. Reused 10 anatomy loops, verified 12 static posters. Local Playwright on FastAPI and Pages at 375×812 and 1280×900 passed playback, pause, resume, reset, 6/6 exercise links and reduced motion (12/12 posters), zero 404 or horizontal overflow. Pytest 238 passed, 0 failed, 9 skipped (Torch unavailable). FT-1 6/6 MATCH. Solo n = 1, Branch 5C OPEN. Phase 7 awaits commit.
+**Phase 6 · Exit Gate PASS (2026-12-17)** — `breath_360.webm` 279,719 bytes (12 s, 4–2–6) and `posture_levels.webm` 177,996 bytes (6 s), both 12 fps. Reused 10 anatomy loops, verified 12 static posters. Local Playwright on FastAPI and Pages at 375×812 and 1280×900 passed playback, pause, resume, reset, 6/6 exercise links and reduced motion (12/12 posters), zero 404 or horizontal overflow. Pytest 238 passed, 0 failed, 9 skipped (Torch unavailable). FT-1 6/6 MATCH. Solo n = 1, Branch 5C OPEN. Phase 6 committed at dac8aa5.
 
 
 The PM_008 zero-padding cadence regression imports the Phase 4 `calibrator.py` directly. The edge-padding and FT-1 WebApp replay use `src/tab3_coach/web_runtime.py` with the same checkpoints and safety thresholds. This source separation does not retune or rescore the frozen Phase 4 outer protocol.
