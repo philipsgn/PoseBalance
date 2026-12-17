@@ -609,9 +609,9 @@ function renderArticleGrid() {
     const top = el("div");
     if (art.image_url) {
       const thumb = el("img", "article-thumb-img");
+      thumb.loading = "lazy";
       thumb.src = art.image_url;
       thumb.alt = art.title;
-      thumb.loading = "lazy";
       thumb.addEventListener("click", () => openArticleModal(art));
       top.append(thumb);
     }
@@ -652,7 +652,7 @@ function renderArticlesPagination(totalPages) {
   const goPage = (p) => {
     state.articlePage = p;
     renderArticleGrid();
-    $("#secExplore")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("#community")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
   const prev = el("button", "page-btn", "← Trước");
@@ -883,84 +883,57 @@ async function loadScoliosisNews() {
 
 let pauseBreathing = () => {};
 
-function academyPlayer(slot, paced = false) {
-  const box = document.createElement("div");
-  box.className = "academy-player";
-  const video = document.createElement("video");
-  video.muted = video.defaultMuted = video.loop = video.playsInline = true;
-  video.preload = "none";
-  video.poster = slot.poster_url;
-  video.setAttribute("aria-label", slot.alt_vi);
-  const button = document.createElement("button");
-  button.type = "button";
-  box.append(video);
-  if (!paced) box.append(button);
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let visible = false, requested = !paced, failed = false;
-  let position = 0;
-  function label() {
-    button.textContent = video.paused ? "Phát" : "Tạm dừng";
-    button.setAttribute("aria-label", button.textContent + " · " + slot.alt_vi);
-  }
-  function sync() {
-    button.hidden = reduced.matches || failed;
-    if (reduced.matches || failed) {
-      if (video.hasAttribute("src")) {
-        video.removeAttribute("src");
-        video.load();
-      }
-      return;
-    }
-    if (!visible || document.hidden || !requested) {
-      video.pause();
-      return;
-    }
-    if (!video.hasAttribute("src")) video.src = slot.media_url;
-    if (paced) video.currentTime = position;
-    video.play().catch(error => {
-      if (error.name !== "AbortError") label();
-    });
-  }
-  video.onplay = video.onpause = label;
-  video.onerror = () => { failed = true; sync(); };
-  button.onclick = () => { requested = video.paused; sync(); };
-  label();
-  const observer = new IntersectionObserver(entries => {
-    const entry = entries[entries.length - 1];
-    visible = entry.isIntersecting && entry.intersectionRatio >= 0.01;
-    sync();
-  }, { threshold: 0.01 });
-  observer.observe(video);
-  reduced.addEventListener("change", sync);
-  document.addEventListener("visibilitychange", sync);
-  sync();
-  return { box, pace(seconds, running) {
-    position = seconds;
-    if (requested !== running) {
-      requested = running;
-      sync();
-    }
-    if (visible && !document.hidden && video.readyState && (!running || Math.abs(video.currentTime - seconds) > 0.2)) {
-      video.currentTime = seconds;
-    }
-  } };
+// Coordinates are illustrative, registered to the original 720 × 960 plates.
+const plates = {
+  spine_symmetry: "M360 172V573 M215 259H505 M233 493H487",
+  breath_360: "M213 355Q360 438 507 355",
+  ex1_arm_abduction: "M115 280L261 269V411 M186 275A75 75 0 0 0 261 344",
+  ex2_arm_vw: "M557 75L518 202L454 276 M540 132A73 73 0 0 0 470 257",
+  ex3_elevated_pushup: "M300 368L333 489L262 559 M316 424A66 66 0 0 0 286 535",
+  ex4_leg_abduction: "M282 388V693 M282 472L129 700 M282 580A108 108 0 0 1 222 562",
+  ex5_leg_lunge: "M354 577L211 616L207 795 M283 596A75 75 0 0 1 209 691",
+  ex6_squat: "M241 551L320 630L251 812 M272 582A68 68 0 0 0 296 694",
+  pose_front: "M360 180V535 M211 245H509 M236 481H484",
+  pose_side: "M369 126V886 M369 242H465 M369 273H400V242",
+  pose_bend: "M211 837V274H563 M211 358A84 84 0 0 0 295 274 M170 303Q363 136 546 233",
+  pose_gait: "M350 205V486L203 777 M350 486L492 764 M311 565Q350 587 390 565"
+};
+
+function plate(name, alt, eager = false) {
+  const holder = el("div", "plate");
+  const plane = el("div", "plane");
+  const img = new Image(720, 960);
+  img.loading = eager ? "eager" : "lazy";
+  img.alt = alt;
+  img.src = `/assets/mannequin_3d/${name}_3d.webp`;
+  plane.innerHTML = `<svg viewBox="0 0 720 960" aria-hidden="true">
+    <path class="joint-arc" pathLength="1" d="${plates[name]}"/>
+    ${name === "breath_360" ? '<ellipse class="halo" cx="356" cy="362" rx="201" ry="62"/><ellipse class="phase-line" pathLength="1" cx="356" cy="362" rx="214" ry="73"/>' : ""}
+  </svg>`;
+  plane.prepend(img);
+  holder.append(plane);
+  const canTilt = matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");
+  holder.onpointermove = e => {
+    if (!canTilt.matches || e.pointerType === "touch") return;
+    const rect = holder.getBoundingClientRect();
+    plane.style.transform = `rotateY(${(e.clientX-rect.left)/rect.width*12-6}deg) rotateX(${4-(e.clientY-rect.top)/rect.height*8}deg)`;
+  };
+  holder.onpointerleave = () => { plane.style.transform = ""; };
+  return holder;
 }
 
-function initBreathGuide(slot) {
-  const { title, phases, note } = slot;
-  const player = academyPlayer(slot, true);
-  $("#academyBreath").append(player.box);
+function initBreathGuide({title, phases, note, alt_vi}) {
+  const panel = $("#academyBreath");
+  panel.append(plate("breath_360", alt_vi));
   const toggle = $("#breathToggle");
-  const cycle = phases.reduce((sum, p) => sum + p.seconds * 1000, 0);
   $("#breathTitle").textContent = title;
   $("#breathNote").textContent = note;
-  $("#breathPattern").textContent = phases.map(p => p.label + " " + p.seconds + " giây").join(" · ");
-  let elapsed = 0, started = null, timer;
-
-  // Derive the phase from the clock so delayed callbacks never accumulate drift.
+  const cycle = phases.reduce((n, phase) => n + phase.seconds * 1000, 0);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let started = null, elapsed = 0, frame, timer;
   function draw() {
-    let offset = (elapsed + (started === null ? 0 : performance.now() - started)) % cycle;
-    player.pace(offset / 1000, started !== null);
+    const t = (elapsed + (started === null ? 0 : performance.now() - started)) % cycle;
+    let offset = t;
     for (const phase of phases) {
       const duration = phase.seconds * 1000;
       if (offset < duration) {
@@ -968,17 +941,27 @@ function initBreathGuide(slot) {
           $("#breathPhase").textContent = phase.label;
           $("#breathCue").textContent = phase.cue;
         }
-        $("#breathSeconds").textContent = Math.ceil((duration - offset) / 1000) + " giây";
-        if (started !== null) timer = setTimeout(draw, Math.ceil(1000 - offset % 1000));
+        const left = Math.ceil((duration-offset)/1000) + " giây";
+        if ($("#breathSeconds").textContent !== left) $("#breathSeconds").textContent = left;
         break;
       }
       offset -= duration;
+    }
+    if (!reduced.matches) {
+      const expansion = Math.min(t/4000, 1, (cycle-t)/6000);
+      panel.style.setProperty("--expand", .83 + .34*expansion);
+      panel.style.setProperty("--remaining", 1-t/cycle);
+    }
+    if (started !== null) {
+      if (reduced.matches) timer = setTimeout(draw, Math.ceil(1000-offset%1000));
+      else frame = requestAnimationFrame(draw);
     }
   }
   pauseBreathing = () => {
     if (started === null) return;
     elapsed = (elapsed + performance.now() - started) % cycle;
     started = null;
+    cancelAnimationFrame(frame);
     clearTimeout(timer);
     toggle.textContent = "Tiếp tục";
     draw();
@@ -995,53 +978,112 @@ function initBreathGuide(slot) {
     toggle.textContent = "Bắt đầu";
     draw();
   };
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) pauseBreathing();
-  });
+  new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) pauseBreathing();
+  }).observe(panel);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pauseBreathing(); });
+  document.addEventListener("freeze", pauseBreathing);
+  window.addEventListener("pagehide", pauseBreathing);
   draw();
 }
 
 function renderAcademy(data) {
   const root = $("#academy");
-  if (!data || !root?.hidden) return;
-  $("#academyPosture").append(academyPlayer(data.observation).box);
-  for (const item of data.screening) {
-    const figure = document.createElement("figure");
-    const caption = document.createElement("figcaption");
-    caption.textContent = item.title;
-    figure.append(academyPlayer(item).box, caption);
-    $("#academySteps").append(figure);
+  if (!data || root?.getAttribute("aria-busy") !== "true") return;
+  $("#academyPosture").append(plate("spine_symmetry", data.observation.alt_vi));
+  $("#movementArt").append(plate("ex2_arm_vw", "Dang hai tay thành chữ V", true));
+  for (const item of data.spine) {
+    const row = el("details");
+    row.append(el("summary", null, item.title), el("p", null, item.body));
+    $("#academySpine").append(row);
   }
-  function section(parent, title, body) {
-    const row = document.createElement("details");
-    const heading = document.createElement("summary");
-    heading.textContent = title;
-    const text = document.createElement("p");
-    text.textContent = body;
-    row.append(heading, text);
-    parent.append(row);
-    return row;
+  initBreathGuide(data.breathing);
+  const studio = $("#studio");
+  const menu = $("#academyMoves");
+  const stage = $("#exerciseStage");
+  const names = ["Dang tay ngang", "Nâng tay V–W", "Chống đẩy cao", "Dang chân", "Chùng chân", "Squat"];
+  const groups = ["Vai · Bụng chéo", "Vai · Lưng trên", "Ngực · Tay sau", "Hông · Mông bên", "Đùi · Mông", "Đùi · Cơ lõi"];
+  const art = ["ex1_arm_abduction", "ex2_arm_vw", "ex3_elevated_pushup", "ex4_leg_abduction", "ex5_leg_lunge", "ex6_squat"];
+  const poses = ["pose_front", "pose_side", "pose_bend", "pose_gait"];
+  const hints = ["Quan sát đường vai và hông", "Nghiêng 90° · Tai, vai, hông, cổ chân", "Cúi 90° · Quan sát đường lưng", "Đi đều, thả lỏng hai tay"];
+  let opener, selected = 0;
+  function closeStudio() {
+    history.replaceState(null, "", location.pathname + location.search + "#movement");
+    studio.close();
+    opener?.focus({preventScroll: true});
+    if (!opener) $("#movement").scrollIntoView();
   }
-  for (const item of data.spine) section($("#academySpine"), item.title, item.body);
-  $("#academySafety").textContent = data.safety;
+  function select(id) {
+    selected = id;
+    $("#studioIndex").textContent = "0" + id + " / 06";
+    Array.from(menu.children).forEach((button, i) => {
+      button.setAttribute("aria-pressed", String(i+1 === id));
+      stage.children[i].hidden = i+1 !== id;
+    });
+    history.replaceState(null, "", "#exercises/" + id);
+  }
   for (const move of data.exercises) {
-    const row = section($("#academyMoves"), move.title, move.focus + " " + move.breath);
-    row.querySelector("summary").after(academyPlayer(move).box);
-    row.open = move.id === 1;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = IS_STATIC_PAGES ? "Xem minh họa bài tập →" : "Mở bài tập →";
+    const i = move.id - 1;
+    const pick = el("button");
+    pick.append(el("span", "serial", "0"+move.id), el("strong", null, names[i]), el("small", null, groups[i]));
+    pick.setAttribute("aria-label", names[i] + " · " + groups[i]);
+    pick.onclick = () => select(move.id);
+    pick.onpointermove = e => {
+      if (selected !== move.id && e.pointerType === "mouse" && (e.movementX || e.movementY) && matchMedia("(hover:hover)").matches) select(move.id);
+    };
+    menu.append(pick);
+    const scene = el("section", "exercise-scene");
+    const caption = el("div", "exercise-caption");
+    const button = el("button", "ink-link", "Tập bài này ngay");
+    button.dataset.exerciseId = move.id;
+    button.append(el("span", "pointer"));
     button.onclick = () => {
+      closeStudio();
       setTab3Step("setup");
       $("#t3ExerciseSelect").value = String(move.id);
       syncTab3Config();
       openWorkspace("tab3");
       $("#t3ExerciseSelect").focus({ preventScroll: true });
     };
-    row.append(button);
+    caption.append(el("h2", null, move.title), el("p", null, move.focus), el("p", "breath-hint", move.breath), button);
+    scene.append(plate(art[i], move.title), caption);
+    stage.append(scene);
   }
-  initBreathGuide(data.breathing);
-  root.hidden = false;
+  $("#academySafety").textContent = data.safety;
+  data.screening.forEach((item, i) => {
+    const figure = el("figure");
+    figure.append(plate(poses[i], item.title), el("figcaption", null, "0"+(i+1)+"   /   "+item.title), el("p", null, hints[i]));
+    $("#academySteps").append(figure);
+  });
+  $("#postureStart").onclick = () => { closeStudio(); openWorkspace("tab1"); };
+  $("#studioBack").onclick = closeStudio;
+  studio.oncancel = e => { e.preventDefault(); closeStudio(); };
+  studio.onkeydown = e => {
+    if ($("#exerciseGallery").hidden || !["ArrowUp","ArrowLeft","ArrowRight","ArrowDown"].includes(e.key)) return;
+    e.preventDefault();
+    select((selected + (["ArrowLeft","ArrowUp"].includes(e.key) ? 4 : 6)) % 6 + 1);
+    menu.children[selected-1].focus({preventScroll:true});
+  };
+  function route() {
+    const match = location.hash.match(/^#(postures|exercises(?:\/([1-6]))?)$/);
+    if (!match) { studio.close(); return; }
+    if (document.body.classList.contains("in-workspace")) openPortal();
+    const exercise = match[1] !== "postures";
+    pauseBreathing();
+    $("#exerciseGallery").hidden = !exercise;
+    $("#poseGallery").hidden = exercise;
+    $("#studioTitle").textContent = exercise ? "Thư viện bài tập" : "Tư thế sàng lọc";
+    if (exercise) select(Number(match[2] || 1));
+    else $("#studioIndex").textContent = "01 — 04";
+    if (!studio.open) studio.showModal();
+    studio.scrollTop = 0;
+  }
+  for (const link of root.querySelectorAll(".gate-link")) {
+    link.onclick = () => { opener = link; };
+  }
+  window.addEventListener("hashchange", route);
+  root.setAttribute("aria-busy", "false");
+  route();
 }
 
 async function initPortalContent(resetPage = false) {

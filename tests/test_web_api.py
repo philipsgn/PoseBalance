@@ -451,3 +451,39 @@ def test_portal_content_and_news_offline_fallback(tmp_path: Path) -> None:
         assert news["schema"] == "ScoliosisNewsPayload"
         assert news["source_type"] == "curated_offline_fallback"
         assert len(news["items"]) >= 3
+
+
+def test_studio_plates_and_exercise_dispatch(tmp_path: Path) -> None:
+    """Both packaging modes use the same numbered plates and Tab 3 IDs."""
+    from scripts.build_gh_pages import build_site
+    from web.content_hub import get_portal_content
+
+    source = REPO_ROOT / "web/static"
+    site = tmp_path / "pages"
+    build_site(site)
+    moves = get_portal_content(force_offline=True)["academy"]["exercises"]
+    exercises = ["ex1_arm_abduction", "ex2_arm_vw", "ex3_elevated_pushup",
+                 "ex4_leg_abduction", "ex5_leg_lunge", "ex6_squat"]
+    poses = ["pose_front", "pose_side", "pose_bend", "pose_gait"]
+    plates = [*exercises, *poses, "breath_360", "spine_symmetry"]
+    assert [m["id"] for m in moves] == list(range(1, 7))
+    for root in (source, site):
+        folder = root / "assets/mannequin_3d"
+        assert {p.name for p in folder.glob("*.webp")} == {f"{n}_3d.webp" for n in plates}
+        html = (root / "index.html").read_text(encoding="utf8")
+        js = (root / "app.js").read_text(encoding="utf8")
+        for name in plates:
+            path = folder / f"{name}_3d.webp"
+            assert path.read_bytes() == (source / "assets/mannequin_3d" / path.name).read_bytes()
+            assert cv2.imread(str(path)).shape[:2] == (960, 720)
+            assert f"{name}:" in js
+        assert 'href="#exercises"' in html and 'href="#postures"' in html
+        dialog = html.split('<dialog id="studio"', 1)[1].split("</dialog>", 1)[0]
+        assert 'id="academyMoves"' in dialog and 'id="academySteps"' in dialog
+        assert f"const art = {json.dumps(exercises)};" in js
+        assert f"const poses = {json.dumps(poses)};" in js
+        assert "button.dataset.exerciseId = move.id" in js
+        assert '$("#t3ExerciseSelect").value = String(move.id)' in js
+        assert 'openWorkspace("tab3")' in js
+        prefix = "./assets/" if root == site else "/assets/"
+        assert prefix + "mannequin_3d/" in js

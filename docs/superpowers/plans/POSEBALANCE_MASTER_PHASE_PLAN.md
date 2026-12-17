@@ -802,3 +802,8 @@ Entry: actual download (1).txt shows commit667ff40, completed GPU training/expor
 
 ### Phase 7d · Direction B execution lock
 Entry requires the six Phase 4 hashes and 18 exact aspect-inner controls. Allow only scripts/train_tab3_phase7d_inner.py, scripts/export_tab3_phase7d_candidate.py, splits/tab3_phase7d.json (reference hashes and inner metadata), notebooks/05_tab3_phase7d_crossview_gpu.ipynb, tests/test_tab3_phase7d.py, local results and the five coordination documents. Mount phanphat/posebalance-ft1-aspect-inner read-only beside REHAB and NB1 for controls. No outer evaluation or deployment. Exit for this task requires real CPU preflight, smoke, full pytest, verify_docs --stage all, Node syntax and scan UI, Pages build and git diff --check. GPU pending separate execution.
+
+### Editorial Daylight & Obsidian · UI scope
+Entry c007d86 with twelve supplied WebP figures. Edit only portal HTML/CSS/JS and web API tests, retaining the existing Academy JSON and static builder unless required. No screening workspace or inference changes. Exit requires both origins at 375×812 and 1280×900, six exercise transfers, postures, breath controls, motion preferences, SHA locks, pytest, Node, Pages, docs and diff checks.
+
+**Editorial Daylight & Obsidian · 2026-12-17** — 12/12 supplied figures (234,556 bytes) identical in source and Pages. CPU regression 273 passed, 0 failed, 11 Torch-dependent skips. Six Phase 4 hashes match. Both origins and screen sizes exercised. Background-tab event delivery on a real user session and sustained 60 fps UNVERIFIED. No inference changes or promotion. Branch 5C OPEN, solo n = 1, clinical validity and subject-disjoint Tab 1 evaluation UNVERIFIED.
