@@ -1,5 +1,11 @@
 Phase 5 Tab 1 uses rule-based framing, stillness and step transitions for the five-step webcam scan. Guided Scan v2 adds rear standing, median/IQR posture measurements and a webcam gait motion check with an explicit skip. The summary pairs completed posture measurements with local browser images. Model softmax is shown as a score. Live accuracy, volunteer repeatability and rear-bend clinical validity remain UNVERIFIED for this revision.
 
+**Phase 7c verification scope** — Root discovery included downloaded repositories and dependency suites under results/ (193 collection errors). Configure pytest.ini with testpaths = tests for the 32 project modules. Verify with python -m pytest --basetemp=.pytest_cache/phase7c. No downloaded files removed.
+
+**Phase 7c · CPU ablations DONE / HOLD B0** — 130 views, 2114 clean view-reps per cadence, 3 streams, 1-thread ORT. At 34 ms, FT-1 Ex5 MAE 5.944 → 4.111 with deepest knee (5/8 people improve), but extras 25 → 39. Ex2 W minimum improves matched form 50.39% → 58.38% without reducing MAE (2.958). Combined E7c-1b + E7c-2a improves pooled MAE 2.992 → 2.738 and matched form 54.33% → 56.01%, yet extras increase 212 → 233. No promotion. Deployment refit, subject generalization and clinical validity UNVERIFIED. Solo n = 1, Branch 5C OPEN.
+
+Arm V-W keeps the same counts. Changing the retained W frame changes temporal pairing, so a higher matched agreement does not prove better accuracy on identical repetitions.
+
 **Phase 7b P0 · CPU attribution DONE, Phase 7 IN_PROGRESS** — At 34 ms (GT / MoCap / pixel / FT-1), Ex5 348 / 200 / 255 / 249, Ex4 420 / 378 / 326 / 354, Ex2 416 / 438 / 490 / 473. Replay of 130 views matches Sprint 0 FT-1 events at native, 34 and 55 ms. No retraining, threshold or runtime change. Solo n = 1, Branch 5C OPEN. Live and clinical validity remain UNVERIFIED.
 
 Ex5 has 8 recorded participants, Ex4 and Ex2 have 9 each. At 34 ms FT-1 undercounts in 7/8 and 8/9 respectively and overcounts Ex2 in 8/9. Do not treat missing people as zero-error observations.

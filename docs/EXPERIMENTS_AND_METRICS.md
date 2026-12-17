@@ -1,5 +1,11 @@
 # Experiments, Decision Gates, Ablations & Metrics — PoseBalance
 
+**Phase 7c verification scope** — Root discovery included downloaded repositories and dependency suites under results/ (193 collection errors). Configure pytest.ini with testpaths = tests for the 32 project modules. Verify with python -m pytest --basetemp=.pytest_cache/phase7c. No downloaded files removed.
+
+**Phase 7c · CPU ablations DONE / HOLD B0** — 130 views, 2114 clean view-reps per cadence, 3 streams, 1-thread ORT. At 34 ms, FT-1 Ex5 MAE 5.944 → 4.111 with deepest knee (5/8 people improve), but extras 25 → 39. Ex2 W minimum improves matched form 50.39% → 58.38% without reducing MAE (2.958). Combined E7c-1b + E7c-2a improves pooled MAE 2.992 → 2.738 and matched form 54.33% → 56.01%, yet extras increase 212 → 233. No promotion. Deployment refit, subject generalization and clinical validity UNVERIFIED. Solo n = 1, Branch 5C OPEN.
+
+FT-1 Ex5 at native / 34 / 55 ms: B0 MAE 6.056 / 5.944 / 4.722, entry 5.389 / 5.278 / 4.778, deepest 4.333 / 4.111 / 4.167. Deepest improved 5 / 5 / 4 of 8 people. At 55 ms form decreased from 48.19% to 47.99%. Ex2 at 34 ms: 263 C1 failures among 389 B0 matches. Overlapping flags: 252 lost earlier W, 257 closed before deeper W, 134 pixel passes on same interval, 0 below required peak. With GT boundaries 65/65 Ex3 C1 sole vetoes persist, 35/64 Ex6 C2 sole vetoes recover. No independent checkpoint labels.
+
 **Phase 7b P0 · CPU attribution DONE, Phase 7 IN_PROGRESS** — At 34 ms (GT / MoCap / pixel / FT-1), Ex5 348 / 200 / 255 / 249, Ex4 420 / 378 / 326 / 354, Ex2 416 / 438 / 490 / 473. Replay of 130 views matches Sprint 0 FT-1 events at native, 34 and 55 ms. No retraining, threshold or runtime change. Solo n = 1, Branch 5C OPEN. Live and clinical validity remain UNVERIFIED.
 
 34 ms FT-1 misses / extras: Ex5 124 / 25, Ex4 92 / 26, Ex2 27 / 84. In Ex5, 186/198 MoCap misses and 95/124 FT-1 misses lack a return above 155° within the labeled interval. Ex4 c17/c18 FT-1 counts 213/141 vs 210 each. Ex2 extras: 42 transition, 24 gap candidates, 10 boundary ambiguity and 8 same-segment splits. Missing annotation remains UNVERIFIED.

@@ -42,6 +42,86 @@ SPRINT = REPO_ROOT / "results/2026-12-17/phase7_sprint0"
 GT_REPORT = SPRINT / "tab3_rep_gt_130views.json"
 CAL_REPORT = SPRINT / "tab1_calibration_v2_diagnostic.json"
 CAUSE_REPORT = SPRINT / "tab3_rep_root_cause_p0.json"
+FSM_ABLATION = SPRINT.parent / "phase7c/fsm_ablation_130views.json"
+
+
+def _trial_frame(elbow=85, tilt=5, knees=(175, 175)):
+    shoulder = 150 if elbow > 145 else 90
+    return np.array([elbow, elbow, shoulder, shoulder, 175, 175, *knees, tilt], np.float32)
+
+
+def test_phase7c_W_sync_rest_chatter_and_abort():
+    from scripts.evaluate_tab3_phase7c_fsm_ablation import Trial, W
+
+    trial = Trial(W)
+    for i in range(120):
+        a = _trial_frame(85 if i == 0 else 98)
+        trial.step(i, _trial_frame(80 if i == 0 else 99), a)
+        assert len(trial._rep_pixel) == len(trial._rep_integrated) == len(trial.coach._rep_frames) == 1
+        assert trial._rep_pixel[0][0] == 80 and trial._rep_integrated[0][0] == 85
+    for i, e in enumerate((155, 99), 120):
+        trial.step(i, _trial_frame(e), _trial_frame(e))
+    assert (trial.coach.total_reps, trial.coach.correct_reps, trial.coach.wrong_reps) == (1, 1, 0)
+    trial.reset()
+    for i, e in enumerate([85, 99, 100, 125, 145, 99] * 20):
+        trial.step(i, _trial_frame(e), _trial_frame(e))
+    assert not trial.events and len(trial._rep_integrated) == 1
+    trial.reset()
+    for i, e in enumerate((85, 125, 85, 155, 85)):
+        a = _trial_frame(e, 30 if e == 125 else 5)
+        trial.step(i, a, a)
+        if e == 125:
+            assert trial.min_w_frame is None
+    assert trial.events[0]["lo"] == 2
+    assert (trial.coach.total_reps, trial.coach.correct_reps, trial.coach.wrong_reps) == (1, 1, 0)
+
+
+def test_phase7c_entry_vs_deepest_and_strict_return():
+    from scripts.evaluate_tab3_phase7c_fsm_ablation import Trial, ENTRY, DEEPEST
+
+    for mode, end in [(ENTRY, 4), (DEEPEST, 5)]:
+        trial = Trial(mode)
+        for i, knees in enumerate([(140, 170), (125, 160), (130, 100), (156, 155), (170, 156)]):
+            a = _trial_frame(knees=knees)
+            trial.step(i, a, a)
+        assert [(e["lo"], e["hi"]) for e in trial.events] == [(1, end)]
+
+
+@pytest.mark.parametrize("cobb,scope", [(40, "FULL_SPINE_OK"), (45, "FULL_SPINE_OK"),
+                                        (None, "CHEST_INCOMPLETE")])
+def test_phase7c_locks_survive_reset(cobb, scope):
+    from scripts.evaluate_tab3_phase7c_fsm_ablation import Trial, TARGET
+
+    for mode in TARGET:
+        trial = Trial(mode, cobb_deg=cobb, film_scope_status=scope)
+        for _ in range(2):
+            for i, elbow in enumerate((85, 155, 85)):
+                a = _trial_frame(elbow, knees=(90, 110) if not i else (175, 175))
+                trial.step(i, a, a)
+            assert trial.coach.safety["forward_blocked" if cobb is None else "exercise_locked"]
+            assert not trial.events and not trial._rep_pixel and not trial._rep_integrated
+            trial.reset()
+
+
+@pytest.mark.skipif(not FSM_ABLATION.is_file(), reason="Local Phase 7c replay absent")
+def test_phase7c_ablation_report():
+    from scripts.evaluate_tab3_phase7c_fsm_ablation import B0, BOTH, FT, TARGET, W
+
+    report = json.loads(FSM_ABLATION.read_text(encoding="utf8"))
+    assert report["baseline_parity"] and report["runtime"] == B0
+    assert len(report["views"]) == 1170
+    for stream in report["results"].values():
+        assert len(stream) == 3
+        for c in stream.values():
+            assert len(c["person"]) == 10 and len(c["recording"]) == 65
+            for v in (*TARGET, BOTH):
+                m = c["overall"][v]
+                assert m["GT"] == 2114 and m["predicted"] - m["GT"] == m["extra"] - m["missed"]
+                for i in (1, 3, 4, 6):
+                    assert not any(c[f"Ex{i}"]["overall"][v]["delta_vs_B0"].values())
+            assert c["Ex2"]["overall"][W]["MAE"] == c["Ex2"]["overall"][B0]["MAE"]
+    assert report["results"][FT]["paced_34ms"]["overall"][B0]["predicted"] == 2003
+    assert report["gates"][W]["decision"] == "HOLD"
 
 
 @pytest.mark.skipif(not CAUSE_REPORT.is_file(), reason="Local Phase 7b deployment replay absent")

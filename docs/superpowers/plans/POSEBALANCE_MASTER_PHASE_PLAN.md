@@ -1,8 +1,16 @@
 # PoseBalance — Canonical Master Phase Plan (`Phase 0–5 Baseline` → `Phase 6–9 Road to Production`)
 
+**Phase 7c verification scope** — Root discovery included downloaded repositories and dependency suites under results/ (193 collection errors). Configure pytest.ini with testpaths = tests for the 32 project modules. Verify with python -m pytest --basetemp=.pytest_cache/phase7c. No downloaded files removed.
+
+**Phase 7c · CPU ablations DONE / HOLD B0** — 130 views, 2114 clean view-reps per cadence, 3 streams, 1-thread ORT. At 34 ms, FT-1 Ex5 MAE 5.944 → 4.111 with deepest knee (5/8 people improve), but extras 25 → 39. Ex2 W minimum improves matched form 50.39% → 58.38% without reducing MAE (2.958). Combined E7c-1b + E7c-2a improves pooled MAE 2.992 → 2.738 and matched form 54.33% → 56.01%, yet extras increase 212 → 233. No promotion. Deployment refit, subject generalization and clinical validity UNVERIFIED. Solo n = 1, Branch 5C OPEN.
+
+All three variants and the combined replay failed promotion. Keep B0 frozen. A future validation-only experiment could decouple the retained W scoring frame from the event boundary. Ex4 c18 remains reserved for Phase 7d, no GPU use here.
+
+**Phase 7c · Locked protocol** — Entry 84e38c7. CPU-only scripts/evaluate_tab3_phase7c_fsm_ablation.py, local phase7c JSON, tests/test_ai_reliability.py and governance sync. Frozen B0 versus Ex5 entry/deepest knee and Ex2 W minimum. Reuse clean mask, one-to-one IoU and filtered cadence indices. Rank Ex5 variants by equal-cadence FT-1 target MAE, then form. Combine by exercise for diagnosis. Require strict MAE reduction and majority of recorded people improving on at least two cadences, no form regression or extra increase at any cadence, unchanged other exercises and safety regressions before any integration. Verify six locks, pytest, Node, Pages, docs and diff.
+
 **Phase 7b P0 · CPU attribution DONE, Phase 7 IN_PROGRESS** — At 34 ms (GT / MoCap / pixel / FT-1), Ex5 348 / 200 / 255 / 249, Ex4 420 / 378 / 326 / 354, Ex2 416 / 438 / 490 / 473. Replay of 130 views matches Sprint 0 FT-1 events at native, 34 and 55 ms. No retraining, threshold or runtime change. Solo n = 1, Branch 5C OPEN. Live and clinical validity remain UNVERIFIED.
 
-Working hypotheses: Ex5 FSM return plus adverse residual, Ex4 c18 representation, Ex2 timing/annotation. Next candidate only: validate Ex5 return using the knee with the smallest angle observed so far in the rep at the unchanged >155° boundary on inner development folds. Compare misses, extra events, MAE and form before any change. No GPU required for this comparison.
+Working hypotheses: Ex5 FSM return plus adverse residual, Ex4 c18 representation, Ex2 timing/annotation. Original P0 proposal: validate Ex5 return using the knee with the smallest angle observed so far in the rep at the unchanged >155° boundary on inner development folds. Compare misses, extra events, MAE and form before any change. No GPU required for this comparison.
 
 **Phase 7b P0 · Protocol** — Entry e0fdced, prior 130-view report. Allowed: scripts/diagnose_tab3_rep_causes.py, tests/test_ai_reliability.py, local JSON and governance sync. No training or runtime changes. Identical filtered frame indices across MoCap, pixel and FT-1. Retain continuous state, clean-mask scoring and one-to-one temporal IoU matching. Compare matched form and fixed GT intervals. Exit requires prior FT-1 parity, 130 views, 6 locks, docs, Node, Pages, full pytest and diff check.
 

@@ -1,5 +1,11 @@
 # Technical Architecture & Interface Contracts — PoseBalance
 
+**Phase 7c verification scope** — Root discovery included downloaded repositories and dependency suites under results/ (193 collection errors). Configure pytest.ini with testpaths = tests for the 32 project modules. Verify with python -m pytest --basetemp=.pytest_cache/phase7c. No downloaded files removed.
+
+**Phase 7c · CPU ablations DONE / HOLD B0** — 130 views, 2114 clean view-reps per cadence, 3 streams, 1-thread ORT. At 34 ms, FT-1 Ex5 MAE 5.944 → 4.111 with deepest knee (5/8 people improve), but extras 25 → 39. Ex2 W minimum improves matched form 50.39% → 58.38% without reducing MAE (2.958). Combined E7c-1b + E7c-2a improves pooled MAE 2.992 → 2.738 and matched form 54.33% → 56.01%, yet extras increase 212 → 233. No promotion. Deployment refit, subject generalization and clinical validity UNVERIFIED. Solo n = 1, Branch 5C OPEN.
+
+Script-only Trial retains paired pixel and integrated frames at the same W minimum. An aborted rise clears the candidate on exit and restarts the buffers on return. Entry and deepest-knee variants use the strict >155° return on one side. No default, threshold, model or Ex4 change.
+
 **Phase 7b P0 · CPU attribution DONE, Phase 7 IN_PROGRESS** — At 34 ms (GT / MoCap / pixel / FT-1), Ex5 348 / 200 / 255 / 249, Ex4 420 / 378 / 326 / 354, Ex2 416 / 438 / 490 / 473. Replay of 130 views matches Sprint 0 FT-1 events at native, 34 and 55 ms. No retraining, threshold or runtime change. Solo n = 1, Branch 5C OPEN. Live and clinical validity remain UNVERIFIED.
 
 Same filtered frame indices for all three paths, edge windows and one-thread CPU ORT. Continuous WebExerciseCoach, score_ft1_rep for integrated form, positive one-to-one temporal IoU. The frozen Ex4/5 can complete from ECCENTRIC without PEAK. Their return tests use the smaller bilateral angle. MoCap also shares timing and missing frames, pixel includes pose estimation errors.

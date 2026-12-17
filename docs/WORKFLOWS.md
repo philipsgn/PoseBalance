@@ -1,5 +1,13 @@
 # Agent Workflows & Adjusted 10-Week Execution Playbook — PoseBalance
 
+**Phase 7c verification scope** — Root discovery included downloaded repositories and dependency suites under results/ (193 collection errors). Configure pytest.ini with testpaths = tests for the 32 project modules. Verify with python -m pytest --basetemp=.pytest_cache/phase7c. No downloaded files removed.
+
+**Phase 7c · CPU ablations DONE / HOLD B0** — 130 views, 2114 clean view-reps per cadence, 3 streams, 1-thread ORT. At 34 ms, FT-1 Ex5 MAE 5.944 → 4.111 with deepest knee (5/8 people improve), but extras 25 → 39. Ex2 W minimum improves matched form 50.39% → 58.38% without reducing MAE (2.958). Combined E7c-1b + E7c-2a improves pooled MAE 2.992 → 2.738 and matched form 54.33% → 56.01%, yet extras increase 212 → 233. No promotion. Deployment refit, subject generalization and clinical validity UNVERIFIED. Solo n = 1, Branch 5C OPEN.
+
+Run scripts/evaluate_tab3_phase7c_fsm_ablation.py using local Sprint 0 and P0 results. Inspect results/2026-12-17/phase7c/fsm_ablation_130views.json. PM identifiers denote recordings. Leave-one-out summaries omit one participant without refitting. Check pytest --basetemp=.pytest_cache/phase7c, six locks, Node, Pages, docs and git diff --check.
+
+**Phase 7c · Locked protocol** — Entry 84e38c7. CPU-only scripts/evaluate_tab3_phase7c_fsm_ablation.py, local phase7c JSON, tests/test_ai_reliability.py and governance sync. Frozen B0 versus Ex5 entry/deepest knee and Ex2 W minimum. Reuse clean mask, one-to-one IoU and filtered cadence indices. Rank Ex5 variants by equal-cadence FT-1 target MAE, then form. Combine by exercise for diagnosis. Require strict MAE reduction and majority of recorded people improving on at least two cadences, no form regression or extra increase at any cadence, unchanged other exercises and safety regressions before any integration. Verify six locks, pytest, Node, Pages, docs and diff.
+
 **Phase 7b P0 · CPU attribution DONE, Phase 7 IN_PROGRESS** — At 34 ms (GT / MoCap / pixel / FT-1), Ex5 348 / 200 / 255 / 249, Ex4 420 / 378 / 326 / 354, Ex2 416 / 438 / 490 / 473. Replay of 130 views matches Sprint 0 FT-1 events at native, 34 and 55 ms. No retraining, threshold or runtime change. Solo n = 1, Branch 5C OPEN. Live and clinical validity remain UNVERIFIED.
 
 Run scripts/diagnose_tab3_rep_causes.py after the 130-view benchmark. Inspect results/2026-12-17/phase7_sprint0/tab3_rep_root_cause_p0.json for three cadences, camera and participant breakdowns, signed margins and paired form. Use pytest --basetemp=.pytest_cache/phase7b_tmp, docs, Node, Pages, LF locks and diff checks.
