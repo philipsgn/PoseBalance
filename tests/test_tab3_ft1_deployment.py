@@ -11,6 +11,10 @@ from scripts.tab3_ft1_deployment_fit import check_deployment_lock, validate_lock
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results/2026-12-14/ft1_aspect_inner"
+_LOCK_FILES_PRESENT = (
+    (RESULTS / "deployment_refit/deployment_lock.json").is_file()
+    and (RESULTS / "outer_checkpoint_fallback/locked_protocol.json").is_file()
+)
 
 
 def test_export_probe_has_contract_shape_and_one_hot_exercise():
@@ -21,6 +25,7 @@ def test_export_probe_has_contract_shape_and_one_hot_exercise():
     assert ((probe[:, :, :18] >= 0) & (probe[:, :, :18] <= 1)).all()
 
 
+@pytest.mark.skipif(not _LOCK_FILES_PRESENT, reason="Local ignored Phase 4 FT-1 lock artifacts unavailable")
 def test_deployment_recipe_lock_is_exact():
     lock = check_deployment_lock(
         RESULTS / "deployment_refit/deployment_lock.json",
@@ -34,6 +39,7 @@ def test_deployment_recipe_lock_is_exact():
     assert lock["outer_rescore_allowed"] is False
 
 
+@pytest.mark.skipif(not _LOCK_FILES_PRESENT, reason="Local ignored Phase 4 FT-1 lock artifacts unavailable")
 def test_deployment_recipe_rejects_seed_or_fit_budget_drift(tmp_path):
     original = json.loads((RESULTS / "deployment_refit/deployment_lock.json").read_text())
     outer = RESULTS / "outer_checkpoint_fallback/locked_protocol.json"

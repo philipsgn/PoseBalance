@@ -23,7 +23,7 @@ from src.tab3_coach import (
     coco17_joint_confidences_to_angles9,
     compute_angles_coco17,
 )
-from src.tab3_coach.web_runtime import Ft1WebCoachAdapter, WebAngleCalibratorOnnx
+from src.tab3_coach.web_runtime import Ft1WebCoachAdapter, WebAngleCalibratorOnnx, WebExerciseCoach
 from src.tab1_gait.gait_preprocessor import pose_frames_to_array
 
 router = APIRouter()
@@ -269,7 +269,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
     else:
         assert calibrator is not None
         calibrator.reset()
-        coach = ExerciseCoach(exercise_id, target_reps=target_reps, cobb_deg=cobb_deg, film_scope_status=film_scope_status)
+        coach = WebExerciseCoach(exercise_id, target_reps=target_reps, cobb_deg=cobb_deg, film_scope_status=film_scope_status)
     tracker = WorkoutSetTracker(sample_hz=12.0)
 
     def _badge_text() -> str:
@@ -297,7 +297,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
         else:
             assert calibrator is not None
             calibrator.reset()
-            coach = ExerciseCoach(exercise_id, target_reps=target_reps, cobb_deg=cobb_deg, film_scope_status=film_scope_status)
+            coach = WebExerciseCoach(exercise_id, target_reps=target_reps, cobb_deg=cobb_deg, film_scope_status=film_scope_status)
         tracker = WorkoutSetTracker(sample_hz=12.0)
         prev_rep_count = 0
         rep_start_s = None

@@ -25,6 +25,7 @@ from src.tab3_coach import (
     ExerciseCoach,
     Ft1CheckpointOnnx,
     Ft1WebCoachAdapter,
+    WebExerciseCoach,
     build_calibrator_window,
 )
 from src.tab3_coach.calibrator import build_calibrator_window as build_frozen_window
@@ -37,6 +38,9 @@ TAB1_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab1_calibration_repor
 TAB2_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab2_risk_coverage_report.json"
 TAB1_SHIFT_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab1_prior_shift_analysis.json"
 TAB3_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab3_ft1_coldstart_audit.json"
+FINAL_DIR = REPO_ROOT / "results/2026-12-17/final_acceptance"
+TAB3_CROSS_CADENCE_REP = FINAL_DIR / "tab3_ft1_cross_cadence_130views.json"
+TAB2_GATE_C_RECHECKS = tuple(FINAL_DIR / f"tab2_gate_c_recheck_run{i}.json" for i in (1, 2, 3))
 
 
 def _read_local_report(path: Path) -> dict:
@@ -604,3 +608,89 @@ def test_tab1_prior_shift_report_integrity() -> None:
         "oracle_prior_shift_bound",
     }
     assert shift["test_set_methods"]["oracle_prior_shift_bound"]["deployment_status"] == "ORACLE_DIAGNOSTIC_ONLY_NEVER_DEPLOY"
+
+
+def test_tab2_gate_c_final_recheck_reports_integrity() -> None:
+    for rep_path in TAB2_GATE_C_RECHECKS:
+        rep = _read_local_report(rep_path)
+        assert rep["model_sha256"] == "d5a7826d4a205917ca8a1d0c351d89b695d24c6452eecc3463203475f0b28b9d"
+        rt = rep["file_to_result_runtime"]
+        assert rt["all"]["n"] == 24
+        assert rt["all"]["p95_ms"] <= 1000.0
+        assert rt["quality_accepted"]["p95_ms"] <= 1000.0
+
+
+def test_tab3_ft1_cross_cadence_130views_report_integrity() -> None:
+    rep = _read_local_report(TAB3_CROSS_CADENCE_REP)
+    assert rep["pad_mode"] == "edge"
+    assert rep["ort_threads"] == 1
+    assert rep["total_views"] == 130
+    assert len(rep["by_exercise"]) == 6
+    assert rep["pooled_summary"]["views"] == 130
+    assert len(rep["stepwise_parity_checks"]) == 2
+    assert all(check["counts_match"] is True for check in rep["stepwise_parity_checks"])
+
+
+def test_web_exercise_coach_ex2_prevents_idle_bent_elbow_rep_chatter() -> None:
+    bent = np.array([85.0, 85.0, 90.0, 90.0, 175.0, 175.0, 175.0, 175.0, 5.0], dtype=np.float32)
+    peak_v = np.array([155.0, 155.0, 150.0, 150.0, 175.0, 175.0, 175.0, 175.0, 5.0], dtype=np.float32)
+
+    frozen_ex2 = ExerciseCoach(2)
+    web_ex2 = WebExerciseCoach(2)
+    for _ in range(30):
+        frozen_ex2.update(bent)
+        out = web_ex2.update(bent)
+    # Frozen ExerciseCoach chatters on bent-elbow rest (eccentric == ret == metric < 100).
+    assert frozen_ex2.total_reps == 15
+    assert web_ex2.total_reps == 0
+    assert out["fsm_state"] == "ECCENTRIC"
+
+    # Genuine W -> V -> W cycle commits exactly 1 rep with frozen evaluation rules.
+    for frame in (bent, bent, peak_v, peak_v, bent):
+        web_ex2.update(frame)
+    assert web_ex2.total_reps == 1
+    assert web_ex2.correct_reps == 1
+
+    # Other exercises delegate untouched to frozen ExerciseCoach.
+    for ex_id in (1, 3, 4, 5, 6):
+        c_frozen = ExerciseCoach(ex_id)
+        c_web = WebExerciseCoach(ex_id)
+        for frame in (bent, peak_v, bent):
+            assert c_web.update(frame)["total_reps"] == c_frozen.update(frame)["total_reps"]
+
+
+def test_ft1_adapter_ex2_aborted_lift_and_rest_do_not_leak_into_next_rep() -> None:
+    """P1 regression: rest and aborted partial lifts must not poison FT-1 Ex2 scoring."""
+    class _PassGeom:
+        def run(self, names, inputs):
+            pose = inputs["pose"]
+            # Encode target 9-angle vector directly in pose[:, :9, 0]
+            return [pose[:, :9, 0].astype(np.float32)]
+
+    class _ZeroResid:
+        def run(self, names, inputs):
+            win = inputs["input"]
+            return [np.zeros((len(win), 9), dtype=np.float32)]
+
+    def _pose_with_angles(angles_9: list[float]) -> np.ndarray:
+        pose = np.ones((17, 3), dtype=np.float32)
+        pose[:9, 0] = angles_9
+        return pose
+
+    bent_clean = _pose_with_angles([85.0, 85.0, 90.0, 90.0, 175.0, 175.0, 175.0, 175.0, 5.0])
+    partial_bad_trunk = _pose_with_angles([125.0, 125.0, 115.0, 115.0, 175.0, 175.0, 175.0, 175.0, 30.0])
+    peak_clean = _pose_with_angles([155.0, 155.0, 150.0, 150.0, 175.0, 175.0, 175.0, 175.0, 5.0])
+
+    adapter = Ft1WebCoachAdapter(_PassGeom(), _ZeroResid(), 2, dimensions=(640, 480), pad_mode="edge")
+    for _ in range(120):
+        _, _, out = adapter.update(bent_clean, use_calibrator=True, valid=True)
+    assert out["total_reps"] == 0
+    assert len(adapter._rep_pixel) == 1
+    assert len(adapter._rep_integrated) == 1
+
+    # Aborted lift (85 -> 125 with trunk=30 -> 85) followed by clean rep (155 -> 85)
+    for frame in (bent_clean, partial_bad_trunk, bent_clean, peak_clean, bent_clean):
+        _, _, out = adapter.update(frame, use_calibrator=True, valid=True)
+    assert out["total_reps"] == 1
+    assert out["correct_reps"] == 1
+    assert out["wrong_reps"] == 0

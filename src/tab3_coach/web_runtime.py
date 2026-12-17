@@ -6,15 +6,73 @@ from copy import copy
 
 import numpy as np
 
-from .angles_2d import ANGLE_NAMES
+from .angles_2d import ANGLE_NAMES, EXERCISE_META
 from .calibrator import (
     WINDOW_SIZE,
     AngleCalibratorOnnx,
     build_calibrator_window as build_frozen_window,
     coco17_joint_confidences_to_angles9,
 )
-from .exercise_fsm import CHECKPOINT_LABELS, ExerciseCoach
+from .exercise_fsm import CHECKPOINT_LABELS, ExerciseCoach, _evaluate
 from .ft1_checkpoint_onnx import Ft1CheckpointOnnx, score_ft1_rep
+
+
+class WebExerciseCoach(ExerciseCoach):
+    """WebApp coach wrapper that suppresses Ex2 Arm V-W bent-elbow rest chatter.
+
+    Frozen Phase 4 ``exercise_fsm.py`` defines both ``eccentric`` and ``ret`` for
+    Ex2 as ``mean_elbow < 100 deg``, which toggles ECCENTRIC->CONCENTRIC every
+    two frames when resting below 100 deg. Require reaching PEAK (>145 deg)
+    before a return below 100 deg commits a repetition, keeping all frozen
+    thresholds and Phase 4 SHA-256 locks intact.
+    """
+
+    def update(self, angles9, latency_ms=0.0):
+        if (
+            self.exercise_id == 2
+            and not self.safety["exercise_locked"]
+            and not self.safety["forward_blocked"]
+            and self._active
+            and self.state == "ECCENTRIC"
+        ):
+            a = np.asarray(angles9, dtype=np.float32).reshape(9)
+            metric = float(np.mean(a[:2]))
+            if metric < 100.0:
+                self._rep_frames = [a]
+                checks = _evaluate(self.exercise_id, a)
+                display_checks = self._last_checks if (self._last_checks is not None and not self._active) else checks
+                statuses = ["GREEN" if c else "RED" if self.total_reps else "GRAY" for c in display_checks]
+                meta = EXERCISE_META[self.exercise_id]
+                return {
+                    "schema": "ExerciseCoachOutput",
+                    "dataset_grounding": "REHAB24-6",
+                    "exercise": meta["name"],
+                    "cobb_warning_threshold_deg": 25.0,
+                    "cobb_lock_threshold_deg": 40.0,
+                    "safety_tier": self.safety["safety_tier"],
+                    "exercise_locked": self.safety["exercise_locked"],
+                    "forward_blocked": self.safety["forward_blocked"],
+                    "observable_2d_angle_deg": float(metric),
+                    "calibrated_3d_angle_deg": None,
+                    "axial_rotation_predicted": False,
+                    "fsm_state": self.state,
+                    "valid_rep_count": self.correct_reps,
+                    "total_reps": self.total_reps,
+                    "correct_reps": self.correct_reps,
+                    "wrong_reps": self.wrong_reps,
+                    "rep_label": f"Rep {self.total_reps}/{self.target_reps} \u00b7 \u0111\u00fang {self.correct_reps} \u00b7 sai {self.wrong_reps}",
+                    "angles": dict(zip(ANGLE_NAMES, map(float, a))),
+                    "checkpoints": [
+                        {"number": i + 1, "name": n, "status": statuses[i]}
+                        for i, n in enumerate(CHECKPOINT_LABELS[self.exercise_id])
+                    ],
+                    "active_error_joints": [ANGLE_NAMES[i] for i, c in enumerate(display_checks) if not c],
+                    "safety_guardrail_flags": [self.safety["safety_tier"]] if self.safety["safety_tier"] != "NORMAL" else [],
+                    "anatomy_loop_path": meta["anatomy_loop_path"],
+                    "recommended_camera_deg": meta["recommended_camera_deg"],
+                    "latency_ms": float(latency_ms),
+                }
+        return super().update(angles9, latency_ms=latency_ms)
 
 
 def _validate_pad_mode(pad_mode):
@@ -130,7 +188,7 @@ class Ft1WebCoachAdapter:
         )
         self._cobb_deg = cobb_deg
         self._film_scope_status = film_scope_status
-        self.coach = ExerciseCoach(
+        self.coach = WebExerciseCoach(
             exercise_id,
             target_reps=target_reps,
             cobb_deg=cobb_deg,
@@ -142,7 +200,7 @@ class Ft1WebCoachAdapter:
 
     def reset(self):
         self.ft1.reset()
-        self.coach = ExerciseCoach(
+        self.coach = WebExerciseCoach(
             self.coach.exercise_id,
             target_reps=self.coach.target_reps,
             cobb_deg=self._cobb_deg,
@@ -168,8 +226,12 @@ class Ft1WebCoachAdapter:
             self._rep_pixel = [pixel.copy()]
             self._rep_integrated = [integrated.copy()]
         elif self.coach._active:
-            self._rep_pixel.append(pixel.copy())
-            self._rep_integrated.append(integrated.copy())
+            if len(self.coach._rep_frames) == 1:
+                self._rep_pixel = [pixel.copy()]
+                self._rep_integrated = [integrated.copy()]
+            else:
+                self._rep_pixel.append(pixel.copy())
+                self._rep_integrated.append(integrated.copy())
         elif out["total_reps"] > prev_total:
             self._rep_pixel.append(pixel.copy())
             self._rep_integrated.append(integrated.copy())
