@@ -8,6 +8,7 @@ from typing import Any
 
 import cv2
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
 from src.core_vision.mediapipe_coco17 import COCO17_NAMES
@@ -487,3 +488,41 @@ def test_studio_plates_and_exercise_dispatch(tmp_path: Path) -> None:
         assert 'openWorkspace("tab3")' in js
         prefix = "./assets/" if root == site else "/assets/"
         assert prefix + "mannequin_3d/" in js
+
+
+def test_breath_360_video_loop_and_pages_bundle(tmp_path: Path) -> None:
+    """Breathing 4-2-6 video matches 12.0s cycle, 3:4 framing, and Pages build cleanly."""
+    from scripts.build_gh_pages import build_site
+
+    source = REPO_ROOT / "web/static"
+    site = tmp_path / "pages"
+    build_site(site)
+
+    src_webm = source / "assets/mannequin_3d/breath_360_3d.webm"
+    site_webm = site / "assets/mannequin_3d/breath_360_3d.webm"
+    assert src_webm.is_file() and site_webm.is_file()
+    assert src_webm.read_bytes() == site_webm.read_bytes()
+    assert 0 < src_webm.stat().st_size < 450_000
+    assert list(site.rglob("*.mp4")) == []
+
+    cap = cv2.VideoCapture(str(src_webm))
+    try:
+        assert int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) == 540
+        assert int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) == 720
+        fps = cap.get(cv2.CAP_PROP_FPS)
+        frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        assert fps == pytest.approx(24.0)
+        assert frame_count == 288
+        assert frame_count / fps == pytest.approx(12.0)
+        assert cap.read()[0]
+        cap.set(cv2.CAP_PROP_POS_FRAMES, frame_count - 1)
+        assert cap.read()[0]
+    finally:
+        cap.release()
+
+    for root, prefix in [(source, "/assets/"), (site, "./assets/")]:
+        js = (root / "app.js").read_text(encoding="utf-8")
+        assert prefix + "mannequin_3d/breath_360_3d.webm" in js
+        assert "breathExpansionAt" in js
+        assert "syncVideoToTime" in js
+        assert "video.pause()" in js

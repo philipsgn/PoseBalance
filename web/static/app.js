@@ -886,7 +886,7 @@ let pauseBreathing = () => {};
 // Coordinates are illustrative, registered to the original 720 × 960 plates.
 const plates = {
   spine_symmetry: "M360 172V573 M215 259H505 M233 493H487",
-  breath_360: "M213 355Q360 438 507 355",
+  breath_360: "M186 520Q364 584 542 520",
   ex1_arm_abduction: "M115 280L261 269V411 M186 275A75 75 0 0 0 261 344",
   ex2_arm_vw: "M557 75L518 202L454 276 M540 132A73 73 0 0 0 470 257",
   ex3_elevated_pushup: "M300 368L333 489L262 559 M316 424A66 66 0 0 0 286 535",
@@ -908,9 +908,24 @@ function plate(name, alt, eager = false) {
   img.src = `/assets/mannequin_3d/${name}_3d.webp`;
   plane.innerHTML = `<svg viewBox="0 0 720 960" aria-hidden="true">
     <path class="joint-arc" pathLength="1" d="${plates[name]}"/>
-    ${name === "breath_360" ? '<ellipse class="halo" cx="356" cy="362" rx="201" ry="62"/><ellipse class="phase-line" pathLength="1" cx="356" cy="362" rx="214" ry="73"/>' : ""}
+    ${name === "breath_360" ? '<ellipse class="halo" cx="364" cy="526" rx="188" ry="56"/><ellipse class="phase-line" pathLength="1" cx="364" cy="526" rx="202" ry="68"/>' : ""}
   </svg>`;
-  plane.prepend(img);
+  if (name === "breath_360") {
+    const video = document.createElement("video");
+    video.className = "plate-video";
+    video.loop = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.width = 540;
+    video.height = 720;
+    video.poster = "/assets/mannequin_3d/breath_360_3d.webp";
+    video.src = "/assets/mannequin_3d/breath_360_3d.webm";
+    video.setAttribute("aria-hidden", "true");
+    plane.prepend(img, video);
+  } else {
+    plane.prepend(img);
+  }
   holder.append(plane);
   const canTilt = matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");
   holder.onpointermove = e => {
@@ -925,12 +940,46 @@ function plate(name, alt, eager = false) {
 function initBreathGuide({title, phases, note, alt_vi}) {
   const panel = $("#academyBreath");
   panel.append(plate("breath_360", alt_vi));
+  const video = panel.querySelector("video.plate-video");
   const toggle = $("#breathToggle");
   $("#breathTitle").textContent = title;
   $("#breathNote").textContent = note;
+  const inhaleMs = (phases[0]?.seconds ?? 4) * 1000;
+  const holdEndMs = inhaleMs + (phases[1]?.seconds ?? 2) * 1000;
+  const exhaleMs = (phases[2]?.seconds ?? 6) * 1000;
   const cycle = phases.reduce((n, phase) => n + phase.seconds * 1000, 0);
+  const cycleSec = cycle / 1000;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let started = null, elapsed = 0, frame, timer;
+  function syncVideoToTime(targetTime) {
+    if (!video || reduced.matches) {
+      if (video && !video.paused) video.pause();
+      panel.classList.remove("is-live");
+      return;
+    }
+    if (video.readyState >= 2) {
+      video.classList.add("is-ready");
+      panel.classList.add("is-live");
+    }
+    if (started === null) {
+      if (!video.paused) video.pause();
+      if (video.readyState >= 1 && Math.abs(video.currentTime - targetTime) > 0.05) {
+        video.currentTime = targetTime;
+      }
+      return;
+    }
+    if (video.readyState >= 2) {
+      if (video.paused) video.play().catch(() => {});
+      const diff = Math.abs(video.currentTime - targetTime);
+      const cyclicDiff = Math.min(diff, Math.abs(cycleSec - diff));
+      if (cyclicDiff > 0.15) video.currentTime = targetTime;
+    }
+  }
+  function breathExpansionAt(t) {
+    if (t < inhaleMs) return (1 - Math.cos(Math.PI * (t / inhaleMs))) / 2;
+    if (t < holdEndMs) return 1;
+    return (1 - Math.cos(Math.PI * ((cycle - t) / exhaleMs))) / 2;
+  }
   function draw() {
     const t = (elapsed + (started === null ? 0 : performance.now() - started)) % cycle;
     let offset = t;
@@ -948,16 +997,36 @@ function initBreathGuide({title, phases, note, alt_vi}) {
       offset -= duration;
     }
     if (!reduced.matches) {
-      const expansion = Math.min(t/4000, 1, (cycle-t)/6000);
+      const expansion = breathExpansionAt(t);
       panel.style.setProperty("--expand", .83 + .34*expansion);
       panel.style.setProperty("--remaining", 1-t/cycle);
     }
+    syncVideoToTime(t / 1000);
     if (started !== null) {
       if (reduced.matches) timer = setTimeout(draw, Math.ceil(1000-offset%1000));
       else frame = requestAnimationFrame(draw);
     }
   }
+  if (video) {
+    video.addEventListener("loadeddata", () => {
+      if (reduced.matches) return;
+      video.classList.add("is-ready");
+      panel.classList.add("is-live");
+      const nowT = (elapsed + (started === null ? 0 : performance.now() - started)) % cycle;
+      syncVideoToTime(nowT / 1000);
+    });
+  }
+  reduced.addEventListener?.("change", () => {
+    if (reduced.matches) {
+      if (video && !video.paused) video.pause();
+      panel.classList.remove("is-live");
+      video?.classList.remove("is-ready");
+    } else {
+      draw();
+    }
+  });
   pauseBreathing = () => {
+    if (video && !video.paused) video.pause();
     if (started === null) return;
     elapsed = (elapsed + performance.now() - started) % cycle;
     started = null;
@@ -970,12 +1039,14 @@ function initBreathGuide({title, phases, note, alt_vi}) {
     if (started !== null) return pauseBreathing();
     started = performance.now();
     toggle.textContent = "Tạm dừng";
+    if (video && !reduced.matches) video.play().catch(() => {});
     draw();
   };
   $("#breathReset").onclick = () => {
     pauseBreathing();
     elapsed = 0;
     toggle.textContent = "Bắt đầu";
+    if (video && video.readyState >= 1) video.currentTime = 0;
     draw();
   };
   new IntersectionObserver(([entry]) => {

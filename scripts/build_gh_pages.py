@@ -74,7 +74,7 @@ def build_site(out_dir: Path) -> None:
         raise FileNotFoundError(f"Missing static directory: {STATIC_SRC}")
     if out_dir.exists():
         shutil.rmtree(out_dir)
-    shutil.copytree(STATIC_SRC, out_dir)
+    shutil.copytree(STATIC_SRC, out_dir, ignore=shutil.ignore_patterns("*.mp4", "video", "gif"))
 
     hub = _load_content_hub()
     portal_payload = _rewrite_json_asset_urls(hub.get_portal_content(True))
