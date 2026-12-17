@@ -28,6 +28,49 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 
+#academy { color: var(--text); }
+.academy-spread {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(28px, 6vw, 96px);
+  align-items: center;
+  padding-bottom: clamp(36px, 5vw, 70px);
+  margin-bottom: clamp(36px, 5vw, 70px);
+  border-bottom: 1px solid var(--border);
+}
+#academy h2 { font-size: clamp(28px, 3vw, 44px); line-height: 1.2; letter-spacing: -.035em; margin: 14px 0 22px; }
+#academy h3 { margin: 0; font-size: 19px; }
+#academy p { color: var(--text-body); margin: 10px 0 20px; }
+#academy details { border-top: 1px solid #cbded8; }
+#academy summary { cursor: pointer; padding: 16px 0; font-weight: 650; }
+#academy summary::marker { color: #246758; }
+#academy button { cursor: pointer; font: inherit; font-weight: 650; border: 0; background: transparent; color: #175748; min-height: 44px; }
+#academy :is(summary,button):focus-visible { outline: 3px solid #087780; outline-offset: 3px; }
+#academy :is(summary,button):hover { text-decoration: underline; }
+#academyMoves button { margin: 0 0 12px; padding: 0; }
+.breath-guide { padding: 28px 16px; text-align: center; background: linear-gradient(150deg,#f3f8f4,#e2f2ed); color: #164e44; }
+#breathPattern, #breathNote { display: block; font-size: 14px; }
+#breathNote { max-width: 42ch; margin: 16px auto 0; }
+#breathDial {
+  width: min(218px, 80%); aspect-ratio: 1; margin: 20px auto;
+  display: grid; place-content: center; position: relative; isolation: isolate;
+}
+#breathDial::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%;
+  background: radial-gradient(circle at 45% 36%, #fafffc 4%, #b7e5d4 66%, #92cabb);
+  box-shadow: 0 0 0 9px #88cbb42b, 0 0 0 18px #88cbb418;
+  transform: scale(.77);
+}
+#breathDial.started::before { animation: academy-breathe 12s ease-in-out infinite paused; }
+#breathDial.running::before { animation-play-state: running; }
+@keyframes academy-breathe { 0%,100% { transform: scale(.77); } 33.333%,50% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { #breathDial.started::before { animation: none; } }
+#breathPhase { font-size: 18px; }
+#breathSeconds { font-size: 22px; font-variant-numeric: tabular-nums; }
+#academy #breathCue { min-height: 3.3em; margin: 0 auto 12px; max-width: 36ch; }
+#academy #breathToggle { color: white; background: #18594d; border-radius: 24px; padding: 0 24px; margin-right: 10px; }
+@media (max-width: 760px) { .academy-spread { grid-template-columns: minmax(0, 1fr); } }
+
 body {
   margin: 0;
   font-family: "Plus Jakarta Sans", "Noto Sans", system-ui, -apple-system, sans-serif;

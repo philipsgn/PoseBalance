@@ -1,6 +1,8 @@
 """End-to-end API, WebSocket, PII, Safety, and Baseline v1 tests for PoseBalance Web App."""
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -377,6 +379,22 @@ def test_websocket_tab3_coach_and_tab1_posture(tmp_path: Path) -> None:
             assert frame1["gait_buffer_frames"] == 0
 
 
+def test_academy_offline_content() -> None:
+    from web.content_hub import get_portal_content
+
+    academy = get_portal_content(force_offline=True)["academy"]
+    assert [p["seconds"] for p in academy["breathing"]["phases"]] == [4, 2, 6]
+    assert [(x["id"], x["name"]) for x in academy["exercises"]] == list(enumerate([
+        "Arm Abduction", "Arm V-W", "Elevated Push-ups", "Leg Abduction", "Leg Lunge", "Squats"
+    ], 1))
+    for move in academy["exercises"]:
+        assert move["focus"] and all(s in move["breath"].lower() for s in ("hít vào", "thở ra"))
+    text = json.dumps(academy, ensure_ascii=False).lower()
+    assert all(s in text for s in ("iap", "360°", "25°", "40°", "unverified", "khóa tập luyện"))
+    assert not re.search(r"(?<![^\W\d_])(?:cm|mm)\b|phác đồ điều trị|chẩn đoán ngang bằng", text)
+    assert "chẩn đoán" not in text.replace("không thay thế chẩn đoán của bác sĩ", "")
+
+
 def test_portal_content_and_news_offline_fallback(tmp_path: Path) -> None:
     app = create_app(_build_test_registry(tmp_path))
     with TestClient(app) as client:
@@ -384,6 +402,7 @@ def test_portal_content_and_news_offline_fallback(tmp_path: Path) -> None:
         assert portal_resp.status_code == 200
         portal = portal_resp.json()
         assert portal["schema"] == "PortalContentPayload"
+        assert len(portal["academy"]["exercises"]) == 6
         assert len(portal["articles"]) >= 5
         assert len(portal["research"]) == 6
         assert all("doi.org" in item["doi"] for item in portal["research"])

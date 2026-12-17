@@ -537,6 +537,42 @@ SCOLIOSIS_FAQS: list[dict[str, str]] = [
 ]
 
 
+ACADEMY = {
+    "spine": [
+        {"title": "Khi nào nên đi khám?",
+         "body": "Ở tuổi đang lớn, thay đổi ở lưng có thể xuất hiện ngay cả khi không đau. Khi đứng thoải mái, hãy để ý hai vai lệch, một bên hông nhô hoặc một bên sườn nổi rõ. Nếu thấy bất đối xứng lặp lại, tăng dần hoặc bạn lo lắng, hãy gặp bác sĩ Chấn thương Chỉnh hình để được đánh giá sớm."},
+        {"title": "Ba tầng sàng lọc cho biết điều gì?",
+         "body": "Ảnh 2D giúp quan sát vai và hông. ST-GCN-lite xem chuyển động khi đi để gợi ý nguy cơ. Khi bác sĩ chỉ định chụp X-quang, HRNet-W18 tìm 68 mốc trên phim để tính góc Cobb bằng hình học. Đo Cobb từ webcam vẫn chưa được kiểm chứng (UNVERIFIED). PoseBalance hỗ trợ giáo dục và sàng lọc, không thay thế chẩn đoán của bác sĩ."},
+        {"title": "Vì sao chú ý cả hai bên sườn?",
+         "body": "Khi hít vào, cơ hoành hạ xuống. Đặt tay lên hai bên sườn dưới để cảm nhận vùng này nở nhẹ cả sang bên và ra sau. Cơ hoành phối hợp với thành bụng và sàn chậu để điều hòa áp lực trong ổ bụng (IAP), giúp ổn định thân mình."},
+    ],
+    "breathing": {
+        "title": "Thở cơ hoành 360°",
+        "phases": [
+            {"label": "Hít vào", "seconds": 4, "cue": "Thả vai, để sườn dưới nở nhẹ sang hai bên và ra sau."},
+            {"label": "Giữ ổn định", "seconds": 2, "cue": "Giữ thân mình ổn định, không gồng hay cố nín thở."},
+            {"label": "Thở ra", "seconds": 6, "cue": "Thở chậm, siết nhẹ cơ bụng khi sườn hạ xuống."},
+        ],
+        "note": "Chọn tư thế thoải mái. Nếu thấy chóng mặt hoặc khó chịu, hãy dừng và thở tự nhiên.",
+    },
+    "safety": "Tránh tư thế yoga vặn xoắn sâu và bài tập bất đối xứng. Với động tác từng bên, đổi bên đều nhau. Dừng nếu đau. Từ 25° đến dưới 40° Cobb, ứng dụng cảnh báo đỏ và vẫn cho tập. Từ 40° trở lên, ứng dụng khóa tập luyện.",
+    "exercises": [
+        {"id": 1, "name": "Arm Abduction", "title": "Dang tay ngang",
+         "focus": "Cơ bụng chéo giữ thân thẳng khi vai mở.", "breath": "Thở ra khi dang hai tay, hít vào khi hạ tay."},
+        {"id": 2, "name": "Arm V-W", "title": "Nâng tay chữ V, hạ chữ W",
+         "focus": "Cơ bụng giữ sườn ổn định khi bả vai di chuyển.", "breath": "Thở ra khi vươn lên chữ V, hít vào khi về chữ W."},
+        {"id": 3, "name": "Elevated Push-ups", "title": "Chống đẩy trên mặt tựa cao",
+         "focus": "Cơ bụng và cơ mông giữ vai, hông và chân thẳng hàng.", "breath": "Hít vào khi hạ ngực, thở ra khi đẩy lên."},
+        {"id": 4, "name": "Leg Abduction", "title": "Dang chân sang bên",
+         "focus": "Cơ mông bên và cơ bụng chéo giúp giữ khung chậu cân bằng.", "breath": "Thở ra khi dang chân, hít vào khi thu về. Đổi bên."},
+        {"id": 5, "name": "Leg Lunge", "title": "Bước chùng chân",
+         "focus": "Cơ bụng và cơ mông giữ thân không xoay khi chuyển trọng tâm.", "breath": "Hít vào khi hạ người, thở ra khi đứng lên. Đổi bên."},
+        {"id": 6, "name": "Squats", "title": "Ngồi xuống và đứng lên",
+         "focus": "Cơ bụng và cơ lưng phối hợp giữ trục thân khi gập hông.", "breath": "Hít vào khi hạ hông, thở ra khi đứng lên."},
+    ],
+}
+
+
 def get_portal_content(force_offline: bool = False) -> dict[str, Any]:
     """Return 100% curated Vietnamese articles sorted newest-to-oldest with strict 1:1 unique visuals."""
     _ = force_offline
@@ -563,6 +599,7 @@ def get_portal_content(force_offline: bool = False) -> dict[str, Any]:
     )
     return {
         "schema": "PortalContentPayload",
+        "academy": ACADEMY,
         "disclaimer_vi": "Hỗ trợ sàng lọc, bác sĩ xác nhận kết quả cuối cùng. Công cụ KHÔNG thay thế chẩn đoán y khoa.",
         "explore_source_type": "curated_offline_fallback",
         "explore_source_label": "Biên tập nội bộ PoseBalance",

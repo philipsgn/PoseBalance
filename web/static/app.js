@@ -174,6 +174,7 @@ function ensureStaticPagesBanner() {
 }
 
 function openWorkspace(tabId = "tab1") {
+  pauseBreathing();
   ensureStaticPagesBanner();
   document.body.classList.add("in-workspace");
   $("#portalView")?.classList.add("is-hidden");
@@ -285,6 +286,7 @@ function openPreScreen() {
     const preload = new Image();
     preload.src = s.image_url;
   });
+  pauseBreathing();
   $("#portalView")?.classList.add("is-hidden");
   $("#portalFooter")?.classList.add("is-hidden");
   $("#workspaceView")?.classList.add("is-hidden");
@@ -879,6 +881,96 @@ async function loadScoliosisNews() {
   }
 }
 
+let pauseBreathing = () => {};
+
+function initBreathGuide({ title, phases, note }) {
+  const dial = $("#breathDial");
+  const toggle = $("#breathToggle");
+  const cycle = phases.reduce((sum, p) => sum + p.seconds * 1000, 0);
+  $("#breathTitle").textContent = title;
+  $("#breathNote").textContent = note;
+  $("#breathPattern").textContent = phases.map(p => p.label + " " + p.seconds + " giây").join(" · ");
+  let elapsed = 0, started = null, timer;
+
+  // Derive the phase from the clock so delayed callbacks never accumulate drift.
+  function draw() {
+    let offset = (elapsed + (started === null ? 0 : performance.now() - started)) % cycle;
+    for (const phase of phases) {
+      const duration = phase.seconds * 1000;
+      if (offset < duration) {
+        if ($("#breathPhase").textContent !== phase.label) {
+          $("#breathPhase").textContent = phase.label;
+          $("#breathCue").textContent = phase.cue;
+        }
+        $("#breathSeconds").textContent = Math.ceil((duration - offset) / 1000) + " giây";
+        if (started !== null) timer = setTimeout(draw, Math.ceil(1000 - offset % 1000));
+        break;
+      }
+      offset -= duration;
+    }
+  }
+  pauseBreathing = () => {
+    if (started === null) return;
+    elapsed = (elapsed + performance.now() - started) % cycle;
+    started = null;
+    clearTimeout(timer);
+    dial.classList.remove("running");
+    toggle.textContent = "Tiếp tục";
+    draw();
+  };
+  toggle.onclick = () => {
+    if (started !== null) return pauseBreathing();
+    started = performance.now();
+    dial.classList.add("started", "running");
+    toggle.textContent = "Tạm dừng";
+    draw();
+  };
+  $("#breathReset").onclick = () => {
+    pauseBreathing();
+    elapsed = 0;
+    dial.classList.remove("started");
+    toggle.textContent = "Bắt đầu";
+    draw();
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pauseBreathing();
+  });
+  draw();
+}
+
+function renderAcademy(data) {
+  const root = $("#academy");
+  if (!data || !root?.hidden) return;
+  function section(parent, title, body) {
+    const row = document.createElement("details");
+    const heading = document.createElement("summary");
+    heading.textContent = title;
+    const text = document.createElement("p");
+    text.textContent = body;
+    row.append(heading, text);
+    parent.append(row);
+    return row;
+  }
+  for (const item of data.spine) section($("#academySpine"), item.title, item.body);
+  $("#academySafety").textContent = data.safety;
+  for (const move of data.exercises) {
+    const row = section($("#academyMoves"), move.title, move.focus + " " + move.breath);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = IS_STATIC_PAGES ? "Xem minh họa bài tập →" : "Mở bài tập →";
+    button.onclick = () => {
+      setTab3Step("setup");
+      $("#t3ExerciseSelect").value = String(move.id);
+      syncTab3Config();
+      openWorkspace("tab3");
+      $("#t3ExerciseSelect").focus({ preventScroll: true });
+    };
+    row.append(button);
+  }
+  initBreathGuide(data.breathing);
+  root.hidden = false;
+}
+
 async function initPortalContent(resetPage = false) {
   if (resetPage) state.articlePage = 1;
   renderArticleGrid();
@@ -889,6 +981,7 @@ async function initPortalContent(resetPage = false) {
     const res = await fetch(portalUrl, IS_STATIC_PAGES ? undefined : { cache: "no-store" });
     if (res.ok) {
       state.portalData = await res.json();
+      renderAcademy(state.portalData.academy);
       const isLive = state.portalData.explore_source_type === "hybrid_live_rss";
       if (exploreBadge) {
         exploreBadge.textContent = state.portalData.explore_source_label || "Cẩm nang Cột sống PoseBalance (Sẵn sàng)";
