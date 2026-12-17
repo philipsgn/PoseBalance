@@ -1,0 +1,1408 @@
+{
+  "phase4": {
+    "src/tab3_coach/ft1_checkpoint_onnx.py": "b79ca7cb24f5e88773ef2e33608e0467c2730bfd2a19819ffd710dc3b3398b22",
+    "src/tab3_coach/exercise_fsm.py": "e16e29123a16f446ef02fff4206d6fc80e42bb026c6d1143f33e72744a362a23",
+    "src/tab3_coach/angles_2d.py": "72ccc3d44f352ce55221266d06b65d143c5421c0510914468ff358892f18839d",
+    "src/tab3_coach/calibrator.py": "b19c793b53e8a124bb50dd40869a8325b15bdc1405152d01fe9d1252afae6952",
+    "scripts/tab3_aspect_ratio_inner.py": "a11025ebe103bc28a646911419b8163530efd666327308aa13050f9728b7ecc1",
+    "scripts/train_tab3_cloud.py": "a59bf24d4e9c18279e1a188b923942e40a46949e15168e382204f421f3403c66"
+  },
+  "preprocessing": {
+    "scripts/tab3_aspect_ratio_inner.py": "a11025ebe103bc28a646911419b8163530efd666327308aa13050f9728b7ecc1",
+    "scripts/tab3_aspect_ratio_validation.py": "dea863165b07105a5eebaf9fd9dfd7b7481d09510ace9d35414b0e52341426f0",
+    "scripts/tab3_oracle_checkpoint_audit.py": "5a5be82b75759121f51bb88f756406c1106cdf947e6fb783a0fea055ec0a73e9",
+    "scripts/tab3_lunge_validation.py": "14f1948ea655d27b54e4d7939199f09d925669bc9bc0b57489f876d1b2361157",
+    "scripts/tab3_multiview_validation.py": "dddea00cd0b8aa46f42755f736ae46130040032ebf870b1a512a0b377b2510e0",
+    "scripts/train_tab3_cloud.py": "a59bf24d4e9c18279e1a188b923942e40a46949e15168e382204f421f3403c66",
+    "src/tab3_coach/calibrator.py": "b19c793b53e8a124bb50dd40869a8325b15bdc1405152d01fe9d1252afae6952",
+    "src/tab3_coach/angles_2d.py": "72ccc3d44f352ce55221266d06b65d143c5421c0510914468ff358892f18839d",
+    "src/tab3_coach/exercise_fsm.py": "e16e29123a16f446ef02fff4206d6fc80e42bb026c6d1143f33e72744a362a23"
+  },
+  "plan": {
+    "candidate": "paired checkpoint-level Oracle-2D substitution on archived real inner rep-views",
+    "status": "locked_proposal_unmeasured",
+    "new_gpu_fits": 0,
+    "outer_test_scored": false,
+    "split_sha256": "e746a901e69af5a80f63765b5e31615ec822c1a3a6ad69ba88b89f6f0d7695a5",
+    "groups": [
+      [
+        "1",
+        "4",
+        "7",
+        "10"
+      ],
+      [
+        "2",
+        "5",
+        "8"
+      ],
+      [
+        "3",
+        "6",
+        "9"
+      ]
+    ],
+    "directions": [
+      [
+        "c17",
+        "c18"
+      ],
+      [
+        "c18",
+        "c17"
+      ]
+    ],
+    "seeds": [
+      42,
+      123,
+      777
+    ],
+    "outer_fold_mapping": [
+      {
+        "outer_test_subject": "1",
+        "inner_fit_subjects": [
+          "2",
+          "3",
+          "5",
+          "6",
+          "8",
+          "9"
+        ],
+        "inner_validation_subjects": [
+          "4",
+          "7",
+          "10"
+        ]
+      },
+      {
+        "outer_test_subject": "2",
+        "inner_fit_subjects": [
+          "1",
+          "3",
+          "4",
+          "6",
+          "7",
+          "9",
+          "10"
+        ],
+        "inner_validation_subjects": [
+          "5",
+          "8"
+        ]
+      },
+      {
+        "outer_test_subject": "3",
+        "inner_fit_subjects": [
+          "1",
+          "2",
+          "4",
+          "5",
+          "7",
+          "8",
+          "10"
+        ],
+        "inner_validation_subjects": [
+          "6",
+          "9"
+        ]
+      },
+      {
+        "outer_test_subject": "4",
+        "inner_fit_subjects": [
+          "2",
+          "3",
+          "5",
+          "6",
+          "8",
+          "9"
+        ],
+        "inner_validation_subjects": [
+          "1",
+          "7",
+          "10"
+        ]
+      },
+      {
+        "outer_test_subject": "5",
+        "inner_fit_subjects": [
+          "1",
+          "3",
+          "4",
+          "6",
+          "7",
+          "9",
+          "10"
+        ],
+        "inner_validation_subjects": [
+          "2",
+          "8"
+        ]
+      },
+      {
+        "outer_test_subject": "6",
+        "inner_fit_subjects": [
+          "1",
+          "2",
+          "4",
+          "5",
+          "7",
+          "8",
+          "10"
+        ],
+        "inner_validation_subjects": [
+          "3",
+          "9"
+        ]
+      },
+      {
+        "outer_test_subject": "7",
+        "inner_fit_subjects": [
+          "2",
+          "3",
+          "5",
+          "6",
+          "8",
+          "9"
+        ],
+        "inner_validation_subjects": [
+          "1",
+          "4",
+          "10"
+        ]
+      },
+      {
+        "outer_test_subject": "8",
+        "inner_fit_subjects": [
+          "1",
+          "3",
+          "4",
+          "6",
+          "7",
+          "9",
+          "10"
+        ],
+        "inner_validation_subjects": [
+          "2",
+          "5"
+        ]
+      },
+      {
+        "outer_test_subject": "9",
+        "inner_fit_subjects": [
+          "1",
+          "2",
+          "4",
+          "5",
+          "7",
+          "8",
+          "10"
+        ],
+        "inner_validation_subjects": [
+          "3",
+          "6"
+        ]
+      },
+      {
+        "outer_test_subject": "10",
+        "inner_fit_subjects": [
+          "2",
+          "3",
+          "5",
+          "6",
+          "8",
+          "9"
+        ],
+        "inner_validation_subjects": [
+          "1",
+          "4",
+          "7"
+        ]
+      }
+    ],
+    "intervention": "Replace Gate B angles with the already approved REHAB24-6 Oracle-2D angles on the same recording, camera and indexed frame; evaluate the frozen rep correctness FSM. MoCap 3D angles go through the same FSM solely as a diagnostic reference.",
+    "support": "Same reps, subtype, boundaries and common valid frames for all angle sources. Verify original raw labels and report any alignment exceptions or abstentions explicitly. Preserve 15-rep mask and report all/clean separately; do not use erroneous MoCap as a geometry reference.",
+    "analysis": "Match each pre-existing rep-balance transition to the failed raw, Oracle-2D and MoCap checkpoints. Report paired F1 and checkpoint transitions for all six exercises, each camera direction, and the frozen inner subsets; distinguish rep-views from repeated seeds or subsets.",
+    "selection": "Inner-only follow-up choice: prioritize extractor/measurement only if Oracle-2D consistently repairs relevant errors on matched support; prioritize observability if repairs appear with MoCap but not Oracle; if both fail, first examine FSM/annotation agreement. Treat conclusions as diagnostic, not independent or causal proof. Do not fit thresholds, change FSM or use Oracle/MoCap as a deployment input. Original advancement gate is unchanged."
+  },
+  "dimensions": {
+    "PM_000/c17": {
+      "member": "Ex1/PM_000-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_000/c18": {
+      "member": "Ex1/PM_000-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_001/c17": {
+      "member": "Ex1/PM_001-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_001/c18": {
+      "member": "Ex1/PM_001-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_002/c17": {
+      "member": "Ex1/PM_002-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_002/c18": {
+      "member": "Ex1/PM_002-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_003/c17": {
+      "member": "Ex2/PM_003-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_003/c18": {
+      "member": "Ex2/PM_003-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_004/c17": {
+      "member": "Ex2/PM_004-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_004/c18": {
+      "member": "Ex2/PM_004-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_005/c17": {
+      "member": "Ex4/PM_005-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_005/c18": {
+      "member": "Ex4/PM_005-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_006/c17": {
+      "member": "Ex4/PM_006-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_006/c18": {
+      "member": "Ex4/PM_006-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_008/c17": {
+      "member": "Ex6/PM_008-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_008/c18": {
+      "member": "Ex6/PM_008-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_010/c17": {
+      "member": "Ex3/PM_010-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_010/c18": {
+      "member": "Ex3/PM_010-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_011/c17": {
+      "member": "Ex3/PM_011-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_011/c18": {
+      "member": "Ex3/PM_011-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_012/c17": {
+      "member": "Ex1/PM_012-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_012/c18": {
+      "member": "Ex1/PM_012-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_013/c17": {
+      "member": "Ex2/PM_013-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_013/c18": {
+      "member": "Ex2/PM_013-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_014/c17": {
+      "member": "Ex2/PM_014-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_014/c18": {
+      "member": "Ex2/PM_014-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_016/c17": {
+      "member": "Ex1/PM_016-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_016/c18": {
+      "member": "Ex1/PM_016-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_018/c17": {
+      "member": "Ex4/PM_018-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_018/c18": {
+      "member": "Ex4/PM_018-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_020/c17": {
+      "member": "Ex4/PM_020-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_020/c18": {
+      "member": "Ex4/PM_020-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_021/c17": {
+      "member": "Ex5/PM_021-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_021/c18": {
+      "member": "Ex5/PM_021-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_022/c17": {
+      "member": "Ex6/PM_022-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_022/c18": {
+      "member": "Ex6/PM_022-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_023/c17": {
+      "member": "Ex1/PM_023-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_023/c18": {
+      "member": "Ex1/PM_023-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_024/c17": {
+      "member": "Ex1/PM_024-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_024/c18": {
+      "member": "Ex1/PM_024-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_025/c17": {
+      "member": "Ex2/PM_025-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_025/c18": {
+      "member": "Ex2/PM_025-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_026/c17": {
+      "member": "Ex2/PM_026-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_026/c18": {
+      "member": "Ex2/PM_026-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_027/c17": {
+      "member": "Ex4/PM_027-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_027/c18": {
+      "member": "Ex4/PM_027-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_028/c17": {
+      "member": "Ex5/PM_028-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_028/c18": {
+      "member": "Ex5/PM_028-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_029/c17": {
+      "member": "Ex6/PM_029-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_029/c18": {
+      "member": "Ex6/PM_029-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_030/c17": {
+      "member": "Ex3/PM_030-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_030/c18": {
+      "member": "Ex3/PM_030-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_031/c17": {
+      "member": "Ex3/PM_031-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_031/c18": {
+      "member": "Ex3/PM_031-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_032/c17": {
+      "member": "Ex1/PM_032-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_032/c18": {
+      "member": "Ex1/PM_032-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_033/c17": {
+      "member": "Ex2/PM_033-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_033/c18": {
+      "member": "Ex2/PM_033-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_034/c17": {
+      "member": "Ex4/PM_034-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_034/c18": {
+      "member": "Ex4/PM_034-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_035/c17": {
+      "member": "Ex4/PM_035-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_035/c18": {
+      "member": "Ex4/PM_035-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_037/c17": {
+      "member": "Ex5/PM_037-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_037/c18": {
+      "member": "Ex5/PM_037-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_038/c17": {
+      "member": "Ex6/PM_038-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_038/c18": {
+      "member": "Ex6/PM_038-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_039/c17": {
+      "member": "Ex1/PM_039-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_039/c18": {
+      "member": "Ex1/PM_039-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_040/c17": {
+      "member": "Ex2/PM_040-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_040/c18": {
+      "member": "Ex2/PM_040-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_041/c17": {
+      "member": "Ex4/PM_041-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_041/c18": {
+      "member": "Ex4/PM_041-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_042/c17": {
+      "member": "Ex5/PM_042-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_042/c18": {
+      "member": "Ex5/PM_042-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_043/c17": {
+      "member": "Ex6/PM_043-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_043/c18": {
+      "member": "Ex6/PM_043-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_044/c17": {
+      "member": "Ex3/PM_044-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_044/c18": {
+      "member": "Ex3/PM_044-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_045/c17": {
+      "member": "Ex3/PM_045-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_045/c18": {
+      "member": "Ex3/PM_045-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_101/c17": {
+      "member": "Ex1/PM_101-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_101/c18": {
+      "member": "Ex1/PM_101-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_102/c17": {
+      "member": "Ex2/PM_102-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_102/c18": {
+      "member": "Ex2/PM_102-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_103/c17": {
+      "member": "Ex4/PM_103-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_103/c18": {
+      "member": "Ex4/PM_103-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_104/c17": {
+      "member": "Ex5/PM_104-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_104/c18": {
+      "member": "Ex5/PM_104-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_105/c17": {
+      "member": "Ex6/PM_105-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_105/c18": {
+      "member": "Ex6/PM_105-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_107/c17": {
+      "member": "Ex3/PM_107-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_107/c18": {
+      "member": "Ex3/PM_107-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_108/c17": {
+      "member": "Ex3/PM_108-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_108/c18": {
+      "member": "Ex3/PM_108-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_109/c17": {
+      "member": "Ex1/PM_109-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_109/c18": {
+      "member": "Ex1/PM_109-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_110/c17": {
+      "member": "Ex2/PM_110-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_110/c18": {
+      "member": "Ex2/PM_110-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_111/c17": {
+      "member": "Ex4/PM_111-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_111/c18": {
+      "member": "Ex4/PM_111-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_112/c17": {
+      "member": "Ex5/PM_112-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_112/c18": {
+      "member": "Ex5/PM_112-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_113/c17": {
+      "member": "Ex6/PM_113-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_113/c18": {
+      "member": "Ex6/PM_113-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_114/c17": {
+      "member": "Ex1/PM_114-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_114/c18": {
+      "member": "Ex1/PM_114-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_115/c17": {
+      "member": "Ex2/PM_115-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_115/c18": {
+      "member": "Ex2/PM_115-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_116/c17": {
+      "member": "Ex4/PM_116-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_116/c18": {
+      "member": "Ex4/PM_116-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_117a/c17": {
+      "member": "Ex5/PM_117a-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_117a/c18": {
+      "member": "Ex5/PM_117a-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_117b/c17": {
+      "member": "Ex5/PM_117b-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_117b/c18": {
+      "member": "Ex5/PM_117b-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_118/c17": {
+      "member": "Ex6/PM_118-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_118/c18": {
+      "member": "Ex6/PM_118-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_119/c17": {
+      "member": "Ex3/PM_119-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_119/c18": {
+      "member": "Ex3/PM_119-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_121/c17": {
+      "member": "Ex3/PM_121-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_121/c18": {
+      "member": "Ex3/PM_121-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_122/c17": {
+      "member": "Ex1/PM_122-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_122/c18": {
+      "member": "Ex1/PM_122-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_123/c17": {
+      "member": "Ex2/PM_123-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_123/c18": {
+      "member": "Ex2/PM_123-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_124/c17": {
+      "member": "Ex4/PM_124-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_124/c18": {
+      "member": "Ex4/PM_124-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_125/c17": {
+      "member": "Ex5/PM_125-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_125/c18": {
+      "member": "Ex5/PM_125-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    },
+    "PM_126/c17": {
+      "member": "Ex6/PM_126-Camera17-30fps.mp4",
+      "width_height": [
+        1920,
+        1080
+      ]
+    },
+    "PM_126/c18": {
+      "member": "Ex6/PM_126-Camera18-30fps-transposed.mp4",
+      "width_height": [
+        1080,
+        1920
+      ]
+    }
+  },
+  "cache": {
+    "PM_000-c17.npz": "d8b293ae5a6b10cc64e5a6d76a80010130d718baad1e57af8653a377754b4409",
+    "PM_000-c18.npz": "8c38993b5a5819c48a2203c0aa0efa94fa01c753b69de69d39bdeee87496a93e",
+    "PM_001-c17.npz": "61e27d4e39f179f1af5e85574ca1f7bf86bc50085699eec401ca561c6431537f",
+    "PM_001-c18.npz": "bdc301c2e1c511530f4cb41605b482cf4efe206a6b9a52f5639bfb6b256d884c",
+    "PM_002-c17.npz": "e5badccd949ee90fee9ec71e649be087f77eb9894cd9beb479a558f89fa55c9a",
+    "PM_002-c18.npz": "463b031d1a8cb880a2ac34d54e15cbf43f4a151b1d69dfbed0be4f140850cc7d",
+    "PM_003-c17.npz": "ce9963fd5852776c0ee2b3f174494b982128c55d711704f9ec37f2be00e6b6ca",
+    "PM_003-c18.npz": "a9093782a0ffc8c383108527f92e355af8840bec6bac9df048fbd562429ec159",
+    "PM_004-c17.npz": "c9a8bf90ac82d6bba30b967872e19887731aedfbffee3b506b9c8cd0213bcc43",
+    "PM_004-c18.npz": "8c0cdb688db6e32151786137ffd562b9b93db15a264c68f0e981ab2d1ffee618",
+    "PM_005-c17.npz": "cecbcf9167c7684434e03693a5c53512d884fdd256924c149d2029dacd359c5b",
+    "PM_005-c18.npz": "7178458257d758df3afcd45e9837275c981b650e38468d24d8a99bd0d49f36b9",
+    "PM_006-c17.npz": "40e9a77585dd198264a68a87696bce19d7765e87fa82835368bfb93e54970c67",
+    "PM_006-c18.npz": "fee3900c4c7030089de8c1468d09a050d132346f91973dc43ef409ef8771cfc1",
+    "PM_008-c17.npz": "20c1563e62193ed2be4cffae23a78457e6aa13aa52c194bb415bb61024b394fa",
+    "PM_008-c18.npz": "a2fca1111746a99891a29cafdc6cc49403f6f3b58c79f7e53d3b713beec766c8",
+    "PM_010-c17.npz": "6206a2216ba34b25273fd85be0920f6920bb6b23f422eaf2a83ec3fde80b1ea2",
+    "PM_010-c18.npz": "8e372ca11696a386ea9059b345f443a8de1f8fc3df088f35109dc21dea52d0fa",
+    "PM_011-c17.npz": "6fe457fbcb52a758f80b5e13e0bb8f8ff807d23940a8b8fbe23d387a15b2351f",
+    "PM_011-c18.npz": "17a6de0ec6644ee3b6c305ca3e51e367f6f6d407803f1a6fe419e14abcc40625",
+    "PM_012-c17.npz": "c7352e34942e3d896b7d2fbfbf55b7796baf5fc40c6c53672034b5443d944027",
+    "PM_012-c18.npz": "89bdad0eed2681cd61ec799bf5afaaf7037fc8d98601d3a145c6857d5c4f4d3b",
+    "PM_013-c17.npz": "98dc4bf1b364790b264273d1d596ac4c595c8524aa678ab4980f02358ccfb754",
+    "PM_013-c18.npz": "1184d07b149fe421c8a2c1d4f2e08d7587eed0c6de04bb9a90f9f6cbc8dbad0e",
+    "PM_014-c17.npz": "c8beb1c4021529f720c17204dbfc7233d6ac67bef909f7428c7d82a89d874f28",
+    "PM_014-c18.npz": "6a5354c169d82d19c9f28c47a80df49fbe24f971b8027255fc4e873fa21e1839",
+    "PM_016-c17.npz": "986e17b87fe567b593734eb8515f00ee6f9d73d2fcf956b658d679f468213dcc",
+    "PM_016-c18.npz": "b123184ab71c1140b3cce96bb2319f40a456562ab73a3f3bd2cd72de7f227597",
+    "PM_018-c17.npz": "0b385fd7b26f2c32ecc2a042be9a3b9f7e6294789657817b23548a7dbcd3ff87",
+    "PM_018-c18.npz": "fffdfb6952e146215f7f1a84504f90fcb93c1cb4a8c5e9f9c9e143ba255cf890",
+    "PM_020-c17.npz": "2a3cc3eab15a7e1898f2662ebc1c630ea094849705571aa0d94dabe56275747b",
+    "PM_020-c18.npz": "30fffe94b8d684661890bd9238c021ae4574a307b580e8547d60e90588e39220",
+    "PM_021-c17.npz": "7d355d243a213e681d384eedbae5e6b08428de22b1ed41aacd5f5a648d707e09",
+    "PM_021-c18.npz": "fe8fec855791a55ff967016a20428d1a60546c2f731bb0fb96d98883163fc042",
+    "PM_022-c17.npz": "50ca89b1bf677e6f7f60d636327046d7e899013c54c8c3f9e56ccf7ef8af6839",
+    "PM_022-c18.npz": "bc17350ca91e408ecc40fcc59f8f852e6fb446d617116143ca20468128f3a6f8",
+    "PM_023-c17.npz": "c1612b34f93e42818a58add00996dcc34ebc77d9a8e9c5091ae16ced0c095197",
+    "PM_023-c18.npz": "78ea3774eb9dc04675272b5c35d3a229cf9df43c0b8ee5cf966bbe566503269a",
+    "PM_024-c17.npz": "22c667e8a5f379faf654ebbd7c0fe2e484b7aaa2f4853119afd121c61ce05f9c",
+    "PM_024-c18.npz": "a085767ab4ff511f4ba0478bc49e5d2f9a444323b26b529ff5c608846bf1270f",
+    "PM_025-c17.npz": "cda2ee27e2eb6f901f4927faee53e50303ba40f6d464f7aaaff4849713d0adb3",
+    "PM_025-c18.npz": "57e4333dcac00fdf488909f2c38bca3d002bc52101c594f54467fe1d7e47446d",
+    "PM_026-c17.npz": "c150ee87d25a4bf1ce29b2f2d34f13c7612a8baa720731166a9c9d2919652428",
+    "PM_026-c18.npz": "0152808e4616fa7598642cc6f95fb2df0de003f00b6615035e643451703ddefa",
+    "PM_027-c17.npz": "dffe225870144e516faf65462cc350932ad2198d69ecd9b3f7d85c27ab0ddb3a",
+    "PM_027-c18.npz": "cdb4c00ec081f4b7507548257471c28235245e27e3734b6996b1afb630bb6d94",
+    "PM_028-c17.npz": "411cc0024249f922b4b9d20c5d961caf4c9c6e492d128f1504845a4428cf9f27",
+    "PM_028-c18.npz": "61d6edd72ccd651712e220ac9e64aa2991eda686ea895df4f8762f50210ef293",
+    "PM_029-c17.npz": "d9945181815ee0b15d0a46de1965cf3e7597f1ec196df010e18f3a9d18754b27",
+    "PM_029-c18.npz": "4fd17dd3e3e5d60f89151ee1a2cd7d551d212e43a8b301504603966f33f7c312",
+    "PM_030-c17.npz": "ac7140c4dbb90dee139d7a4045018080b2db444a46c617f051609219795e1a16",
+    "PM_030-c18.npz": "1184341ae9f319292c3477a6e213195ea206baf51bdc1a149311e429781f96e8",
+    "PM_031-c17.npz": "c2548cea8b31c85503ff780c6135fc31df2ff793d476f0e8e9a0595edc8eef88",
+    "PM_031-c18.npz": "d09bce589ad2c8fc635041beee37acf38d6b8da9c4d8c6e9fa36e18084f93849",
+    "PM_032-c17.npz": "89eda53e75d50657614e22de33428092329ee0bb1d915c232e908efa98060ba8",
+    "PM_032-c18.npz": "ae57862adf38d96f77b550716281a1050bc5f15136671a775a9d9a1dac452457",
+    "PM_033-c17.npz": "7ed0f2cd55f25cd843c9ac204d58021ab3446fd681b3b4bfb62b923e27e45192",
+    "PM_033-c18.npz": "951fabf2ad7f504e5a7d289f00f2c2fcc0f01423a84f72fa6c259f2aed24305e",
+    "PM_034-c17.npz": "feeb46d6bbaa85c9bed5e1a814e4b68776cdb1e934e22b11540171299d0bcd15",
+    "PM_034-c18.npz": "9e3f5066aef92943b8abea19a3587a6101cae28dedc15a00cfed367472d2d832",
+    "PM_035-c17.npz": "8afdf3825e6f86e66994416232faf182ea1eb3a250aa580bdd470e0647a6de8d",
+    "PM_035-c18.npz": "7ba0b0d005f04d323b3798a0aab028f4e624e77fcc2087e93ca2e158084940b6",
+    "PM_037-c17.npz": "93a620af02c2df2e664ed28f024cf2f5986844627ebee949600936245a5fc151",
+    "PM_037-c18.npz": "75be7c0d4ef15f2f4ea7b6e8f962d138d107c92d21fbd00b470d4a1bc489e3cb",
+    "PM_038-c17.npz": "039baebb9be82b302c0daba2900a3be711c3b8dc77092c4c3a81c95f897ade44",
+    "PM_038-c18.npz": "555ea394cea2efa39b1fbccfc076fba0a4cd7315f7a0fcc820e0fb33c0d3e085",
+    "PM_039-c17.npz": "e0092890bfced1000ee759b58faf35326386b88ae493229d99083c7618e182df",
+    "PM_039-c18.npz": "a8a98a7b409028ad2ae48b8ef8a624b2ec6980f91e1570c60d87f1bc009d583d",
+    "PM_040-c17.npz": "cd9d88c16f93ff15d84682c91b44b36cb7c3d8370ce529b28f964945ab4daf37",
+    "PM_040-c18.npz": "9ea3a12cd5867647a43b9a59d5b05b3b94fbd4fa1227bf980715479bc130f5af",
+    "PM_041-c17.npz": "7b9c568a17c9f3df2cb0d29b2d73d33025535db7050bf0c871040ac5921d9231",
+    "PM_041-c18.npz": "0c8896ccbe1d182eb1c93c6e39bd6b7a6a4891579b52bc5ec8ee4b32ef1becb0",
+    "PM_042-c17.npz": "ed16870ca43aca5a9b65b75018066c6b259dc329fa93f0d950d24e196d12bff5",
+    "PM_042-c18.npz": "1c7ffe3257ccda3b8eb3cb6997b4754614a995afea605ce3bb3efbcec75f96d5",
+    "PM_043-c17.npz": "0f1ee25d84ec8df34df9a23a8a29cfcc82d6a5357d6fdd65ed3f07593b2d0929",
+    "PM_043-c18.npz": "b889269c8a90ee770997bd9de65403ca277834fb089091c2eff1795fe63a96fb",
+    "PM_044-c17.npz": "6e784364f8dc8e6c793c8317b1a70576bda1dc5c177b8885f4960c45b0267cf6",
+    "PM_044-c18.npz": "19dbb7fa8c83a803a429b6b57a0a18e792ab9856bad1f881c5f3ec36524ca597",
+    "PM_045-c17.npz": "aa55d0dbb988230659b7c8d7ca9cbc9371e80c0f6030d4a2e7622aa67d01538c",
+    "PM_045-c18.npz": "c7d5a46e6f4c9f2913bc77933df467b317a85fa12e6a14babc221a6f89334407",
+    "PM_101-c17.npz": "e437a7ac52f99441971f51ee675f6d96249efafd71536f192f9380e3ef3c9ea5",
+    "PM_101-c18.npz": "0a72f1b793ec992e0a35865857b418df4102169d2eab181f742d0226b2057e82",
+    "PM_102-c17.npz": "1b2eddb14ebaf5eba57e84d7ba3e09d05940466bff065abd672df03a0089d5c7",
+    "PM_102-c18.npz": "c4a3f42f42212f801656ddb6e6b36cf81d9709725839b9ff7a3e7c60d9592a0f",
+    "PM_103-c17.npz": "083993f2f43410df829708a3637be1e52d71f58958ebab01cc062c9fe5204d02",
+    "PM_103-c18.npz": "a91bd018d43dcf8644b6d615937532b106bcd3b8bdf66407194d62157fbd66cb",
+    "PM_104-c17.npz": "25f8fd178239be814cea8426a1685cd767cf031c0320793392345e2d1a01fb9a",
+    "PM_104-c18.npz": "ab4ca0b2cbbbf3c36119ab19d49d233b333750663ded1617ed3804038000b8c7",
+    "PM_105-c17.npz": "7c885fa988dffc08067387a3c53db8b36159dfb327a9329a72c39a2557fdb0f4",
+    "PM_105-c18.npz": "428cf7668cbebcba582b864b55d70088c3b7c8a8cfa00b48ef7aa3d55b1000e5",
+    "PM_107-c17.npz": "56905f1da33ad93e1d198b1f924b4724c32b2d7d6f15789bb45ae0d811b064de",
+    "PM_107-c18.npz": "724178470713716e0239a1cd237dc5337a62f3821155d7f6a0debec9f0a521fa",
+    "PM_108-c17.npz": "da11b96763c1f76a40244220e897d4346e4f715c11dc396515164207d3372298",
+    "PM_108-c18.npz": "77d73f09d3c7f1d30319229f00491a6869756c5fd9907e44c55a5dfef3246e9d",
+    "PM_109-c17.npz": "58fef0c7fd19971bd32975406f320a52da0e0ba30e2f179a2b63cf7ea7fd5ad3",
+    "PM_109-c18.npz": "6ac1a49b46944206dadad4771a0c857de8696197b319bf34d2e043e897aaeec1",
+    "PM_110-c17.npz": "8fbd8d9b20e3b5ecc01d80f8f3c3a296f193a7edd390f920b7060f03afbe02e2",
+    "PM_110-c18.npz": "9ec215427b59b3d8d25c3f87f76da4c7234d7f297fa648f0ab3c50f847a7da91",
+    "PM_111-c17.npz": "e9bd8fb874e9e01e077b99bbcde270e4e6c37226423a6d3fba78baffcd34bcf1",
+    "PM_111-c18.npz": "bbf5fff5d6ca9c411230c691a6e40085676be5d288cb88970ff9b7defe676892",
+    "PM_112-c17.npz": "78e9e0c0aa9103041bbfdf012fa0f4f0c0a34362ed95bf42fbea117266296cbe",
+    "PM_112-c18.npz": "f702751368f9c5b4c738f84a4b76fa2af91f055ac4284a6c2323d2e1f0051337",
+    "PM_113-c17.npz": "3f644362fccf1a25249ede93b149517b6889620f5c1bab2d188219b3c8b22eda",
+    "PM_113-c18.npz": "09750dc3ba3aa6af16bbd4fb1d996e5f17f242f7e8c1d4b2fe9abd89ad5157db",
+    "PM_114-c17.npz": "b2d801ff320121be7ae30decba374897faf67431870995b155de381aa0068552",
+    "PM_114-c18.npz": "8c0b7c305296fffc8ac5d58b13251ebb281b66c31603fb0afe40cf5d5b002148",
+    "PM_115-c17.npz": "c461e9275eafc3d04902fec3684a440a179efbf7ff0be7066e468c5d32c82d17",
+    "PM_115-c18.npz": "127b8dc6507957e9b348ba2a69cfbf57ed2013adef930a9a579bd00ee0ef7369",
+    "PM_116-c17.npz": "664d9099036042918b1fad94f7a7ceb99ee13f120e0a9848e7c1d4cb996edcc6",
+    "PM_116-c18.npz": "4120bfbb9f8f2d7e4962219fc30f75c9620dbbe58ead62ed21e11cc2f9ff37f2",
+    "PM_117a-c17.npz": "38ddcc8ba8a0bf1be1c5895e3ab6e52e43721a1fe73309e5e3203efe16e462a5",
+    "PM_117a-c18.npz": "d3ebb0439a45b0fecd4038bdce9b162c6f8287d0bd46c7d2b39834d38673db9d",
+    "PM_117b-c17.npz": "bc1f0e548ac697e332d5690ea0e18e5411a6d73b69cb79b173c9972fc7b30e81",
+    "PM_117b-c18.npz": "c9eff0579da79cb3785daa48a4fcc3ad5ea84f1fe809f2a9e31fa59cab916f3e",
+    "PM_118-c17.npz": "9d59ceeb0f2927fe48f45193cd2bb27aca9de2e857938f69d524c2f9281cc3d4",
+    "PM_118-c18.npz": "525b9fcb9dbd10340945bc18d920ea9334f2a361aaca073071ed0973f4623c7f",
+    "PM_119-c17.npz": "23a5f5e3483c49e9ab81eac9647869305e0c6e50f86efe4d4916f2d9987d81fc",
+    "PM_119-c18.npz": "3899ecb970e90e1bc8cf0cbb48c0d0723535176a6dfd7ff9bbcb0a60dd2a2349",
+    "PM_121-c17.npz": "4a7e65f565b8960feafb136959cbf1bd61a0a79e0dcafe1f73d792fc8fdc6aee",
+    "PM_121-c18.npz": "c5d137058414068a9e52668e7280f160029c1a531aa19a45156a38681dc971fe",
+    "PM_122-c17.npz": "263837e2035af142cc6478715f174f1f5b1071ecd58f170a92638ead8f870769",
+    "PM_122-c18.npz": "8a205171d64fe9285923afebcaf28cc44d35192e440bd2874406dcf6128a7a00",
+    "PM_123-c17.npz": "677f01b4956970cf0f79b92c9bd4a85da6005a06cf908444c33a2c1bcf8c6c7e",
+    "PM_123-c18.npz": "469de834a9943d481476bc8da75ebc6ed47d7245d62f0fb9760bf5cadbfaeb3b",
+    "PM_124-c17.npz": "be7fea37b4fc6eb5f1ea3e9e2dfb7909cc861f555d24c10bc7402ddaac6812a3",
+    "PM_124-c18.npz": "a12253be878c8c76adb63849b5f365d4a45875f5797b18b2492678e6bf9574a4",
+    "PM_125-c17.npz": "e5b242181141a28ad12677029a3d00165862fb3590e70eba3084a3ebda1b4a2c",
+    "PM_125-c18.npz": "1cf9f2122858fa5569e7c936bec7bee93c01b8ddc668de488832f7093574b5cb",
+    "PM_126-c17.npz": "ff953e1b770ba9fe43b618ad1d082579aeb28592895c0d6ffd49cdd922cb9ade",
+    "PM_126-c18.npz": "3eafe1585d54a9a6c9092ea0e89bf51ed084bcea81afed2c641f98bc48adfb1f"
+  },
+  "mocap": {
+    "Ex1/PM_000-120fps.npy": "794e900edc708117ab07702e642f8923d941c20386e38bbd8bc789af8f0b006b",
+    "Ex1/PM_000-30fps.npy": "6f66a4dccd606b021926ecd34dcac6f0ddfcee0ab92ff918fa988247b4382124",
+    "Ex1/PM_001-120fps.npy": "9e764600165b09aff97feb4ac1a91511de35522218820ac881bdbc899283bebb",
+    "Ex1/PM_001-30fps.npy": "90c9ade1c527b140823b5a6a1c9d8d7dbdbc6f1ef382fb9ee9a669eb8d75dc41",
+    "Ex1/PM_002-120fps.npy": "ac53735adc7d02e9c4e779e16bf30a3dbef44424fbab76b0ef11c8742440626e",
+    "Ex1/PM_002-30fps.npy": "34db5b1a011356d100e3955b44d0c61c72478b749ea1e962ee1368422ee295ab",
+    "Ex1/PM_012-120fps.npy": "55c358e668cef6d7fdec7df319f55346d967ea62f148a5db9c55f76d23544e59",
+    "Ex1/PM_012-30fps.npy": "455c9bbcdcbca652e36f4bd674ac9a32ab74d3258a173fb3fd2c85366b3f81a3",
+    "Ex1/PM_016-120fps.npy": "004958243240be54b20791eb79d5c1b762a9caab39b90d1711a9e3409015e031",
+    "Ex1/PM_016-30fps.npy": "91868ed26900ee591746500ac861f96e183095130ab0aec92bb16d64ee0599d9",
+    "Ex1/PM_023-120fps.npy": "6a54bd842b57510a801e7bff66d204f77ddc5612a9b6c97f15d91c7e115192b1",
+    "Ex1/PM_023-30fps.npy": "bfa92f1132244a7dd89609f0bd26eb9cdb50dc94402a1ed4568e2eca6c657f83",
+    "Ex1/PM_024-120fps.npy": "7509a950aa9daf1bf1fbf54087552e8df32232348c682106435a29c59899e43c",
+    "Ex1/PM_024-30fps.npy": "1e718f5cca6bf2f9e4297a1744a5092e6c23fc91c03a7bd16a23355a644a9a1c",
+    "Ex1/PM_032-120fps.npy": "b8e95ad743a7d0d575816be41bfb9c8631fa518ba3d7c4f4559d4f71d9027acb",
+    "Ex1/PM_032-30fps.npy": "66d6bdc2f06bc40081bba3cda4096cd6f76aa3970641a71ae80b1bd34802d096",
+    "Ex1/PM_039-120fps.npy": "aef228a9ee5d5b53e77547a50296ac3f682106946065adfc8c77fa68a8579735",
+    "Ex1/PM_039-30fps.npy": "b2363b03167d78db62b71104b35ff8229ecb199f0e411b56a721295ccd65d038",
+    "Ex1/PM_101-120fps.npy": "3c655991379c2e00dd0fe977d0d45574dd1d4a4f8bfd451cd6fd80d18310e465",
+    "Ex1/PM_101-30fps.npy": "54bf2528f64232e1229f784606a39b80165152469de08f1bfde8840a189aa271",
+    "Ex1/PM_109-120fps.npy": "e5b4526c7b2b0ff8f2d0b4b11119fdc37b964c53dc175200f5df4e449fd33419",
+    "Ex1/PM_109-30fps.npy": "28393927a52e0602238c0b0e31980345081adbcf1f78d17b5c633390acf68fa9",
+    "Ex1/PM_114-120fps.npy": "05bb7affbfad2da31bb1b081cf4e52c88a2006b6168927e277e73ef78f21b809",
+    "Ex1/PM_114-30fps.npy": "06d3b71446b392c054200ad03f619f283e141903473159b62bad018be7304269",
+    "Ex1/PM_122-120fps.npy": "ab271b7ad2ebb420d93a5fc8df14de62045b9de0c5549f985a38edfe42c8e2ea",
+    "Ex1/PM_122-30fps.npy": "9a0fbdd831db7d556d6756513ee4eb0539c17df8dc8652a1812b9e8de6f4984b",
+    "Ex2/PM_003-120fps.npy": "b8db78ef11f701aa2be35cf00cb7558debe3245eb58ac05ce069c7cc8f3ca14a",
+    "Ex2/PM_003-30fps.npy": "c838463e187599d6028fa4da34c93271ca72631c326ad1054f9de302256163f1",
+    "Ex2/PM_004-120fps.npy": "7ce191f433aee651ffc0ed9b9fc6e2ffa8f820ba9b1ab49ef1667f0e2470fe76",
+    "Ex2/PM_004-30fps.npy": "65605f2a7338793663b8bfc6eb43ae939eaffc76d97c1b28fb6b33eb5bbb3670",
+    "Ex2/PM_013-120fps.npy": "99ece905a9c6543ce03f67cf10f275c205559fa7499ff886e42c56b2d8037155",
+    "Ex2/PM_013-30fps.npy": "f9c55f37cbca8c34f011d6f55716931b23a0f337cccd8c8f54af50b45f6886a6",
+    "Ex2/PM_014-120fps.npy": "8268c1b063637ff603ae4aa6b6f8a9dee6d6162ab48c8e0d32181e1645c720e3",
+    "Ex2/PM_014-30fps.npy": "72ea458d5f9d14db90a5f75bcc8a400f8d17554a235922d113de917dbc7153ab",
+    "Ex2/PM_025-120fps.npy": "3752dbdd02192d1ae3a2d85f816b6b0fbcb8e279dec0be725dfcb052059eb713",
+    "Ex2/PM_025-30fps.npy": "73c4f509a744cc3f84d0a009e92225c074a18a94d4be77cc325186b95189f43d",
+    "Ex2/PM_026-120fps.npy": "94aa039343acb132e76e745ed04e7048f5898f6a75d4e1ef1c0baa5e292e8b18",
+    "Ex2/PM_026-30fps.npy": "c7ebb5e9f7ffaf585017fe13596c665ede2605955e1fb7d7650b5d759b646209",
+    "Ex2/PM_033-120fps.npy": "d5f65b4ce7afdc2c9e9898d29c218639c55186053a577a1b692bef108d93adab",
+    "Ex2/PM_033-30fps.npy": "7f70bee07adc1a2e6e9a99c2bbc5980e59998090402ace78943252ef6a98db89",
+    "Ex2/PM_040-120fps.npy": "67c15c9a448bf5646358be9bfad531bd03100d9a67998f57f8d3a1d6f715d7a5",
+    "Ex2/PM_040-30fps.npy": "00ebed01beb01c7755a5f86a15db61ce18f20458fd6537aece36cf519f42c48d",
+    "Ex2/PM_102-120fps.npy": "27bbb676c9983df32fa220b249b2f339e2afee9b2a2a1b70e46d74505bd1b897",
+    "Ex2/PM_102-30fps.npy": "3760c85173da3802a19f65109dbf612855b4d14f8c4548f5694ed3ef7f31f7d1",
+    "Ex2/PM_110-120fps.npy": "9e00709fa23955c30df5ae033e16f25e0b3f2c472d5681f8c422a3f0fa6b0b60",
+    "Ex2/PM_110-30fps.npy": "cbb4a5217b57e6ededb05d14ffd6a613e8e56fa53e4ebc6df10ee45bf09195d4",
+    "Ex2/PM_115-120fps.npy": "03c28bad5e639e54650371f43a897e886ee8b3613f16d91cc9a25dc4b5652727",
+    "Ex2/PM_115-30fps.npy": "a5033ef7c13f314e1f370aa651231450d4585d1975fb74a6228067dd36121c8a",
+    "Ex2/PM_123-120fps.npy": "d657e4eb2ebcd288156ed56674e23e6305c6581483d4b849d9676bc55dc3d9a1",
+    "Ex2/PM_123-30fps.npy": "05c27fdeb027e6ebb50d73415d7af3a899a60b6080690716442fe59585bc2449",
+    "Ex3/PM_010-120fps.npy": "6fcb00dba38c974868f4cf261d96120667d520ae9a9d0b437f46da07fd2a50b2",
+    "Ex3/PM_010-30fps.npy": "d0b951da05f0eece22d7a7e5e36606663567039b1cb6ea89aa5bd89ba35243d4",
+    "Ex3/PM_011-120fps.npy": "c52212a7d1c788234f827dc75a4d0d7b24d830369d3123be53aefc24923297e5",
+    "Ex3/PM_011-30fps.npy": "6b39b7d10ff98023e0cb47f02871c17be1afd859910b1cd2875daf88801de901",
+    "Ex3/PM_030-120fps.npy": "7f7ac3e9721a23718850deb2334ee5c3cdd07d9f153a6c46a359aec1f25e2761",
+    "Ex3/PM_030-30fps.npy": "6ee786cc3a5f3606870541e37262a521874b59cb93ae7701f56c3f0cfbfbad64",
+    "Ex3/PM_031-120fps.npy": "9a8717b743983ee25f47424c54dae93c668281a2c93e28713f10fba6459eda2f",
+    "Ex3/PM_031-30fps.npy": "334d73ec41da573833c7a2371e3c67577bd2d0fffd504e887ce6840e10d62c98",
+    "Ex3/PM_044-120fps.npy": "5dbc8da6125ea8f85a4fbdbb3a03be1a4c969c9348f977bf8559e9eeb2dbe16a",
+    "Ex3/PM_044-30fps.npy": "5c5408e44548a5b5e1357fc653352ef1694272c6fae09b23e676c2bc07a16fce",
+    "Ex3/PM_045-120fps.npy": "6acb5abf800a41b78641a94f1e837cf56e663b6c18980f3bb25f2301f5cfc4da",
+    "Ex3/PM_045-30fps.npy": "c34924faaf8bc70af2724627c63e9d6f5bb7fb275b33b7d65a6709303661e45d",
+    "Ex3/PM_107-120fps.npy": "88b69f144cc5b0a6f534303e9f17b72e041eb97efd9634a20abe72194d75a8bb",
+    "Ex3/PM_107-30fps.npy": "ac1837d64441f4cc6966b60bff926218e80374bd88c2c4048d7a069623b3171a",
+    "Ex3/PM_108-120fps.npy": "986cf60e961e277a828f1d6712193b8bdc97f2e9a6f104ae0ddab1c0ac1804d9",
+    "Ex3/PM_108-30fps.npy": "2327e6505bf0ac9b5d4632756cf14da82cd0724cf165c3e021f26f951f623ac5",
+    "Ex3/PM_119-120fps.npy": "98b4ae28820511dca584db64b0b0cb367295a896ff5a1e88605d4a965cf444af",
+    "Ex3/PM_119-30fps.npy": "fe2a3661bb7ab1599157b485436533119dcb325e717a588df1c69fa21e786941",
+    "Ex3/PM_121-120fps.npy": "f4015b6191ae23ad4ecd3a285a88bd602902597777ccd24552e47a9f741727bc",
+    "Ex3/PM_121-30fps.npy": "f6c652720ed4f92bad8462468bfb2bafdba17e39ec514a75b7e363dbd3a208e9",
+    "Ex4/PM_005-120fps.npy": "e91ba55dc3eadacf157a9e5afbbbbe6405a9e1cf885826342944d0c7a929f477",
+    "Ex4/PM_005-30fps.npy": "1ced29227e1403d07db31a5a75bd3015900304a1d77c04c3ec69c6afd194c136",
+    "Ex4/PM_006-120fps.npy": "cf17b1d761427d9ad5b9928f52744209f361bf150be87e98c636e1c143242afd",
+    "Ex4/PM_006-30fps.npy": "8b8c4c0c8e1ba7a758eff9e1e9c28257e53f33d537ac515dde03dc423d248fe6",
+    "Ex4/PM_018-120fps.npy": "77d810d8781d2f5d31157b672fcb099ecba8e17d093010f7749d88e6f9a55642",
+    "Ex4/PM_018-30fps.npy": "8687c3b82102c621b5d914570bc77f7a084b3bb32222a70b06594ffa2dde368a",
+    "Ex4/PM_020-120fps.npy": "d262ba07ce49d5ee0eb64b5b3c705f18e43c7728644909620f4d86e6a4b294a9",
+    "Ex4/PM_020-30fps.npy": "01b68aaf099fb468d4485e45297a78d0b0a6e2348ba5cde0c28832042939a797",
+    "Ex4/PM_027-120fps.npy": "a403248722a41e8551270114c922ac12110951f9669a06f4a8de0ec5eeb3b72e",
+    "Ex4/PM_027-30fps.npy": "bb7da2c4bbcd0ffae16190eeb1c0e520c553d7a1a507108c5ec75b1060c566b5",
+    "Ex4/PM_034-120fps.npy": "796670363afbf9d8a3ed86bcb36f6a2bc58c595a80e2176c1fb1b84b312a5ff6",
+    "Ex4/PM_034-30fps.npy": "ae9c90eb9a07ecdb50879a21ae391bb00a5ab9121e29f3bfa85f295c19a6b72d",
+    "Ex4/PM_035-120fps.npy": "763f28185fe14e657841709bc6e73d53a0bd78bc102511c8401f544408c4c743",
+    "Ex4/PM_035-30fps.npy": "80c9f218307f1cc71a813942af0ac34ff50c137d5064c77047c1585314a837e3",
+    "Ex4/PM_041-120fps.npy": "ea608bd581b5a646fcded6da75658f698cc4570f6be59b49cfe6a87d5874941e",
+    "Ex4/PM_041-30fps.npy": "996a044ea73158f930e9450c8669ec3700d9d9b733dae2777d67e67161d91df1",
+    "Ex4/PM_103-120fps.npy": "add41dd659eff04f38368f25471a1bae2edd735a1102d624d2a917cb682109c8",
+    "Ex4/PM_103-30fps.npy": "45c9ab23d350cd20bccc6da323cc5b85beb3fd6a051336fad0ebbbe54fac6f50",
+    "Ex4/PM_111-120fps.npy": "ba5a199d72a38cbc4db2a7535b1545dc386194f34ea23bbd4b3c30c8016f3a1f",
+    "Ex4/PM_111-30fps.npy": "f8644a2b68273bd1d7db148025544ad0094b344dc65f996f7944503992d32407",
+    "Ex4/PM_116-120fps.npy": "f860f50486673c336f3741ab6d5ea15f37c95717f38681457f97ee0ee0414f22",
+    "Ex4/PM_116-30fps.npy": "635546092e261d0278c4c84028420e1fe48572a201c04c0f76b9b3b8bb2a4923",
+    "Ex4/PM_124-120fps.npy": "9b6f86990727ad6cac32d8fcf61139ac5a454ca6005787d2f976e777bf79d0b9",
+    "Ex4/PM_124-30fps.npy": "5dbf471b8103efeb58d90b606092dff0b63f9c8effeb48913fd00a45d443a348",
+    "Ex5/PM_021-120fps.npy": "659b786c2f44a0526a3c080fe93cc77f96d148a6894a504ca52d22a4a17e8159",
+    "Ex5/PM_021-30fps.npy": "deadd82b98be5d906a7926c1b8afd3b5527c794c564d6b4a6e0d0ee158ebe057",
+    "Ex5/PM_028-120fps.npy": "a2767a91f1c78c1e023a0b20482fc0a8772bf54520184d33c22ccc52f6667391",
+    "Ex5/PM_028-30fps.npy": "fc39b6e51be80bb2b682828f5df1fa396b4353dde75982c8e67e3c5c4b060580",
+    "Ex5/PM_037-120fps.npy": "0c8452a90563d7d1e6a08adaa9ab1688afbd9678e8448ca0aaac4442f3f40700",
+    "Ex5/PM_037-30fps.npy": "fd7cdb1d250652816e6f1f2f3900f9bfec6c501ff432fc236ffc769e6ae3f72a",
+    "Ex5/PM_042-120fps.npy": "85f2e04363c68a31e8033d62ad8ee0b16de7d1bb54c9af9b2e0aafd5576f721a",
+    "Ex5/PM_042-30fps.npy": "d2b155373db2165c517621c5685e23e33bebcb850a811062b5bc65eebe49380b",
+    "Ex5/PM_104-120fps.npy": "cf5448f435b4cba8dad0c0a829ddf5d38d13986d3381ac4e3d183e84c5f743e6",
+    "Ex5/PM_104-30fps.npy": "28225e9b162fdc7b68cb6577c682a5dd3245ab79912c83be11ef0e34f8e1a654",
+    "Ex5/PM_112-120fps.npy": "c04ff2508e2ce8f6265398c43b91b12ec132c402d91a5cb8080d4a02e800112a",
+    "Ex5/PM_112-30fps.npy": "58669ff35a170b60f794610b8fa7167e85beea3a14fb35403aba5d6b6ce5c50a",
+    "Ex5/PM_117a-120fps.npy": "5cc86561c40bf4f0419c24b2068dcbd4c08334d72463936490c9450aa0f5283f",
+    "Ex5/PM_117a-30fps.npy": "d939b3fc025858f7741f83ab07e7edac00c52d7d4c6e83653dbf38503d8c5e48",
+    "Ex5/PM_117b-120fps.npy": "349ca47fc522ec8a3866ebe54bcc9c3fdd51e8aef379b7d136c0dc7e440946be",
+    "Ex5/PM_117b-30fps.npy": "f92f6c97bb11a90cc832e6e5a8d7ea8d2484746a5fff8dc0949e3ef46ef923ea",
+    "Ex5/PM_125-120fps.npy": "d71c8f5faf235d79369d70463ef0690d239b5251b0743ac82bb88281d105b217",
+    "Ex5/PM_125-30fps.npy": "463096761c96f00c3689350e02f6771aa35b5ecb9e26a0c824c7e10888569e3a",
+    "Ex6/PM_008-120fps.npy": "2e4650e437f514db3a85a0eed5ae67249a5ed79d560b95b2b0c011babdcddf78",
+    "Ex6/PM_008-30fps.npy": "f52efe4b798b04099e62dfcf60d40ab961e9a6c1ac8d129d3d05f96c3e78e1a2",
+    "Ex6/PM_022-120fps.npy": "ba5d213b1fde27662a6ac0b564bc3c335826c181f8bb8f49823cf683484771eb",
+    "Ex6/PM_022-30fps.npy": "115c8b7257b51b514bd2639097c4dcd2b518397e05da99ac25c09cc16cf9a67a",
+    "Ex6/PM_029-120fps.npy": "fe91a435407362facc44edc6e69066516157176024da5aff92c3ab46fd8bca15",
+    "Ex6/PM_029-30fps.npy": "97c6d4f355e9dc5801118b3ce95e00cd19153881518ef7a3859da698506409f8",
+    "Ex6/PM_038-120fps.npy": "2b90f5bdbd112614784c83157817e00502e888e141b3e4aa13aee2dfe5854581",
+    "Ex6/PM_038-30fps.npy": "1f64df0724917c4976d3fce6dbb61266d2e2769aec9eede1701435188dd9c48f",
+    "Ex6/PM_043-120fps.npy": "3b31728d0ae47343fcf01f8a3deb822e1981ee7434788a34f0b212674e4af9ee",
+    "Ex6/PM_043-30fps.npy": "5f46c556c27e8cc99dacc26b26fd0ca70518d93e479a11e15760fbd23dae375d",
+    "Ex6/PM_105-120fps.npy": "2b7ffdc4351b546171eec586dc880bdf1419c0a062859094881cc14ba9578a3d",
+    "Ex6/PM_105-30fps.npy": "0e2c1292400da38f37085c98996eeeeebef59176e9d2dfff697bc1b101e687be",
+    "Ex6/PM_113-120fps.npy": "ac371a2eeb335ae5c2911714ce207cdff58b52792f5448e82081d47956784a7e",
+    "Ex6/PM_113-30fps.npy": "042633a23971abdd244a920fd2d40d43a9653aee71abd85b449be3d50230d55b",
+    "Ex6/PM_118-120fps.npy": "e9fa50234a3aed6eeb672370a5da10692b4e2ab9fe08a738b1d66afa75018210",
+    "Ex6/PM_118-30fps.npy": "c0f7c03e52b651f771a0dcc2fbc7fc3c5243f3f833c6d8ee267a6e860b43d142",
+    "Ex6/PM_126-120fps.npy": "27d27c7409f1ac4b1a13727b707396612d2ea0171603a8c1b5e0e4ead594e5ad",
+    "Ex6/PM_126-30fps.npy": "280a0aa0819c25180bf2e8a25c31fc7ee55f68ea839f15afbe1146f15a320d05"
+  },
+  "segmentation": "166e1df4719ca8e4132626c429ff3a15b6461cf58823e7627746ce2494612b2d",
+  "ledgers": {
+    "budget.jsonl": "678017227e74619792544523cb52fb4b8026fbd93b7cf172d06cd65ea7fd48f0",
+    "fit_ledger.jsonl": "30cfff16cb630cb75623039407a38b3252d945320815c8fddf8fdf176f5dbbf1"
+  }
+}
