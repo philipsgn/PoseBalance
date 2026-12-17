@@ -114,9 +114,46 @@ def _source_index_at(t_sec: float) -> float:
     return F_PEAK + w * (F_TROUGH_END - F_PEAK)
 
 
+def _obsidian_spatial_fields(
+    height: int = OUT_SIZE[1],
+    width: int = OUT_SIZE[0],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Precompute smooth spatial fields matching the Obsidian #090e1a backdrop."""
+    yy, xx = np.mgrid[0:height, 0:width].astype(np.float32)
+    in_shorts = np.exp(-((xx - width * 0.5) / 98.0) ** 4) * np.clip((yy - 465.0) / 35.0, 0.0, 1.0)
+    glow = np.exp(-(((xx - width * 0.5) / 165.0) ** 2 + ((yy - 340.0) / 210.0) ** 2))
+    obsidian = np.array([26.0, 14.0, 9.0], np.float32)  # #090e1a in BGR
+    target_bg = obsidian + glow[..., None] * np.array([15.0, 10.0, 7.0], np.float32)
+    rx = np.clip((np.abs(xx - width * 0.5) - 215.0) / 55.0, 0.0, 1.0)
+    ry_top = np.clip((36.0 - yy) / 36.0, 0.0, 1.0)
+    ry_bot = np.clip((yy - 595.0) / 115.0, 0.0, 1.0)
+    fade = np.maximum.reduce([rx, ry_top, ry_bot])
+    fade = (fade * fade * (3.0 - 2.0 * fade))[..., None]
+    return in_shorts, target_bg, fade
+
+
+def _grade_to_obsidian(
+    frame_f: np.ndarray,
+    in_shorts: np.ndarray,
+    target_bg: np.ndarray,
+    fade: np.ndarray,
+) -> np.ndarray:
+    """Shift neutral grey wall toward #090e1a without harsh contour seams or haloing."""
+    obsidian = np.array([26.0, 14.0, 9.0], np.float32)
+    luma = 0.114 * frame_f[:, :, 0] + 0.587 * frame_f[:, :, 1] + 0.299 * frame_f[:, :, 2]
+    chroma = frame_f.max(axis=2) - frame_f.min(axis=2)
+    s_luma = np.clip((84.0 - luma) / 34.0, 0.0, 1.0)
+    s_luma = s_luma * s_luma * (3.0 - 2.0 * s_luma)
+    s_chroma = np.clip((26.0 - chroma) / 18.0, 0.0, 1.0)
+    strength = ((0.94 - 0.52 * in_shorts) * s_luma * s_chroma)[..., None]
+    graded = frame_f * (1.0 - strength) + target_bg * strength
+    return graded * (1.0 - fade) + obsidian * fade
+
+
 def _render_sequence(stabilized: dict[int, np.ndarray]) -> list[np.ndarray]:
     rendered: list[np.ndarray] = []
     start_ref = stabilized[F_TROUGH_START]
+    in_shorts, target_bg, fade = _obsidian_spatial_fields()
     for k in range(TOTAL_FRAMES):
         t_sec = k / FPS
         frame_f = _sample_frame(stabilized, _source_index_at(t_sec))
@@ -125,7 +162,8 @@ def _render_sequence(stabilized: dict[int, np.ndarray]) -> list[np.ndarray]:
             p = (tail_idx + 1) / float(LOOP_BLEND_FRAMES)
             alpha = p * p * (3.0 - 2.0 * p)  # smoothstep seam dissolve
             frame_f = (1.0 - alpha) * frame_f + alpha * start_ref
-        rendered.append(np.clip(np.rint(frame_f), 0, 255).astype(np.uint8))
+        graded = _grade_to_obsidian(frame_f, in_shorts, target_bg, fade)
+        rendered.append(np.clip(np.rint(graded), 0, 255).astype(np.uint8))
     return rendered
 
 

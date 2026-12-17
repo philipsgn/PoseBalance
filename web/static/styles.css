@@ -2340,6 +2340,7 @@ body.in-workspace .session-label::before {
 .values h3 {display:inline;margin:0 0 0 12px;font-size:19px;letter-spacing:-.025em}
 .values p {margin:7px 0 0;color:#455566;font-size:14px}
 .obsidian,#studio,#portalView .band-research {background:var(--night);color:#f1f5f9}
+#academy.obsidian {background:radial-gradient(ellipse 44% 38% at 26% 42%,#111b2e,transparent 72%),radial-gradient(ellipse 44% 38% at 74% 42%,#111b2e,transparent 72%),var(--night)}
 #portalView .obsidian :is(.chapter,em),#studioIndex,#breathSeconds,.breath-hint {color:var(--aqua)}
 .study-duo {display:grid;grid-template-columns:1fr 1fr;gap:9vw}
 .study-duo>section {min-width:0}
@@ -2357,6 +2358,7 @@ body.in-workspace .session-label::before {
 .plane,.plane img,.plane video,.plane svg {position:absolute;inset:0;width:100%;height:100%}
 .plane {transition:transform .35s ease-out;transform-style:preserve-3d}
 .plane :is(img,video) {object-fit:cover;mask-image:radial-gradient(ellipse 63% 61% at 50% 50%,#000 48%,transparent 95%)}
+.study-duo .plane :is(img,video) {mask-image:radial-gradient(ellipse 49% 49% at 50% 50%,#000 56%,transparent 99%)}
 .plane video {opacity:0;transition:opacity .25s ease;pointer-events:none}
 .plane video.is-ready {opacity:1}
 .plane svg {pointer-events:none;fill:none;stroke:#64f1fc;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 7px #0ea5b7)}
@@ -2450,6 +2452,7 @@ html:has(#studio[open]) {overflow:hidden}
   .values span {display:inline;margin-right:14px}
   .values p {margin:4px 0 0}
   .study-duo {gap:50px}
+  #academy.obsidian {background:radial-gradient(ellipse 68% 24% at 50% 25%,#111b2e,transparent 75%),radial-gradient(ellipse 68% 24% at 50% 68%,#111b2e,transparent 75%),var(--night)}
   .study-duo .plate {width:min(78%,275px)}
   .move-gate {padding-block:48px 10px}
   .move-gate .plate {width:min(87%,375px)}
