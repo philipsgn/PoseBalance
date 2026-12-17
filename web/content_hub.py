@@ -1,7 +1,7 @@
 """Curated Vietnamese spine health knowledge & research briefs for PoseBalance Portal."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal, TypedDict
 
 CURATED_ARTICLES: list[dict[str, Any]] = [
     {
@@ -537,7 +537,30 @@ SCOLIOSIS_FAQS: list[dict[str, str]] = [
 ]
 
 
+class AcademyMediaSlot(TypedDict):
+    media_url: str
+    poster_url: str
+    media_type: Literal["webm_loop", "webp_anim", "ai_video_slot"]
+    media_status: Literal["BUILT_IN_VERIFIED", "EXTERNAL_AI_SLOT_OPTIONAL"]
+    alt_vi: str
+
+
+def _loop(stem: str, alt: str, folder: str = "anatomy_loops") -> AcademyMediaSlot:
+    return {
+        "media_url": f"/assets/{folder}/{stem}.webm",
+        "poster_url": f"/assets/academy_loops/{stem}.webp",
+        "media_type": "webm_loop", "media_status": "BUILT_IN_VERIFIED", "alt_vi": alt,
+    }
+
+
 ACADEMY = {
+    "observation": _loop("posture_levels", "So sánh đường nối hai vai và hai bên hông với đường ngang.", "academy_loops"),
+    "screening": [
+        {"title": "Đứng chính diện", **_loop("tab1_step1_frontal", "Đứng thả lỏng, hai tay dọc thân.")},
+        {"title": "Đứng nghiêng", **_loop("tab1_step2_sagittal", "Quan sát đầu và thân từ bên cạnh.")},
+        {"title": "Cúi người", **_loop("tab1_step3_bend90", "Gập người ở hông khi nhìn từ bên cạnh.")},
+        {"title": "Đi tự nhiên", **_loop("tab1_step4_gait", "Quan sát chuyển động tay chân khi bước đi.")},
+    ],
     "spine": [
         {"title": "Khi nào nên đi khám?",
          "body": "Ở tuổi đang lớn, thay đổi ở lưng có thể xuất hiện ngay cả khi không đau. Khi đứng thoải mái, hãy để ý hai vai lệch, một bên hông nhô hoặc một bên sườn nổi rõ. Nếu thấy bất đối xứng lặp lại, tăng dần hoặc bạn lo lắng, hãy gặp bác sĩ Chấn thương Chỉnh hình để được đánh giá sớm."},
@@ -547,6 +570,7 @@ ACADEMY = {
          "body": "Khi hít vào, cơ hoành hạ xuống. Đặt tay lên hai bên sườn dưới để cảm nhận vùng này nở nhẹ cả sang bên và ra sau. Cơ hoành phối hợp với thành bụng và sàn chậu để điều hòa áp lực trong ổ bụng (IAP), giúp ổn định thân mình."},
     ],
     "breathing": {
+        **_loop("breath_360", "Sườn dưới nở khi hít vào, giữ ổn định rồi thu lại khi thở ra.", "academy_loops"),
         "title": "Thở cơ hoành 360°",
         "phases": [
             {"label": "Hít vào", "seconds": 4, "cue": "Thả vai, để sườn dưới nở nhẹ sang hai bên và ra sau."},
@@ -557,17 +581,17 @@ ACADEMY = {
     },
     "safety": "Tránh tư thế yoga vặn xoắn sâu và bài tập bất đối xứng. Với động tác từng bên, đổi bên đều nhau. Dừng nếu đau. Từ 25° đến dưới 40° Cobb, ứng dụng cảnh báo đỏ và vẫn cho tập. Từ 40° trở lên, ứng dụng khóa tập luyện.",
     "exercises": [
-        {"id": 1, "name": "Arm Abduction", "title": "Dang tay ngang",
+        {**_loop("arm_abduction", "Hai tay dang ngang rồi hạ xuống."), "id": 1, "name": "Arm Abduction", "title": "Dang tay ngang",
          "focus": "Cơ bụng chéo giữ thân thẳng khi vai mở.", "breath": "Thở ra khi dang hai tay, hít vào khi hạ tay."},
-        {"id": 2, "name": "Arm V-W", "title": "Nâng tay chữ V, hạ chữ W",
+        {**_loop("arm_v_w", "Hai tay chuyển giữa chữ V và chữ W."), "id": 2, "name": "Arm V-W", "title": "Nâng tay chữ V, hạ chữ W",
          "focus": "Cơ bụng giữ sườn ổn định khi bả vai di chuyển.", "breath": "Thở ra khi vươn lên chữ V, hít vào khi về chữ W."},
-        {"id": 3, "name": "Elevated Push-ups", "title": "Chống đẩy trên mặt tựa cao",
+        {**_loop("elevated_push_ups", "Gập và duỗi khuỷu khi chống tay lên mặt tựa cao."), "id": 3, "name": "Elevated Push-ups", "title": "Chống đẩy trên mặt tựa cao",
          "focus": "Cơ bụng và cơ mông giữ vai, hông và chân thẳng hàng.", "breath": "Hít vào khi hạ ngực, thở ra khi đẩy lên."},
-        {"id": 4, "name": "Leg Abduction", "title": "Dang chân sang bên",
+        {**_loop("leg_abduction", "Đứng thẳng, đưa một chân sang bên rồi thu về."), "id": 4, "name": "Leg Abduction", "title": "Dang chân sang bên",
          "focus": "Cơ mông bên và cơ bụng chéo giúp giữ khung chậu cân bằng.", "breath": "Thở ra khi dang chân, hít vào khi thu về. Đổi bên."},
-        {"id": 5, "name": "Leg Lunge", "title": "Bước chùng chân",
+        {**_loop("leg_lunge", "Bước chân ra trước, hạ hông rồi đứng lên."), "id": 5, "name": "Leg Lunge", "title": "Bước chùng chân",
          "focus": "Cơ bụng và cơ mông giữ thân không xoay khi chuyển trọng tâm.", "breath": "Hít vào khi hạ người, thở ra khi đứng lên. Đổi bên."},
-        {"id": 6, "name": "Squats", "title": "Ngồi xuống và đứng lên",
+        {**_loop("squats", "Gập hông và gối rồi đứng thẳng trở lại."), "id": 6, "name": "Squats", "title": "Ngồi xuống và đứng lên",
          "focus": "Cơ bụng và cơ lưng phối hợp giữ trục thân khi gập hông.", "breath": "Hít vào khi hạ hông, thở ra khi đứng lên."},
     ],
 }

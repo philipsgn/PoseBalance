@@ -1,8 +1,10 @@
 # Experiments, Decision Gates, Ablations & Metrics — PoseBalance
 
-**Phase 6–9 Acceptance Gate Summary (2026-12-17, post-Baseline `0d8d278`):** `Phase 6` (`READY_TO_EXECUTE`, `0` new DL models): new offline Academy loops (`web/static/assets/academy_loops/`) must stay `< 300 KB` each, reuse all 10 existing `anatomy_loops/*.webm`, return zero 404 across FastAPI and `_site/`, pass Playwright `375×812` / `1280×900` + `prefers-reduced-motion` poster checks, and keep `32`-file `pytest` at `0` failures and `6/6` Phase 4 locks `MATCH`. `Phase 7` (AI Finetune v2), `Phase 8` (IRB clinical validation), and `Phase 9` (Cloud deploy) remain `PLANNED / UNVERIFIED`.
+**Phase 6–9 Acceptance Gate Summary (2026-12-17, post-Baseline `0d8d278`):** `Phase 6` (`EXIT_GATE_PASSED`, `0` new DL models): new offline Academy loops (`web/static/assets/academy_loops/`) must stay `< 300 KB` each, reuse all 10 existing `anatomy_loops/*.webm`, return zero 404 across FastAPI and `_site/`, pass Playwright `375×812` / `1280×900` + `prefers-reduced-motion` poster checks, and keep `32`-file `pytest` at `0` failures and `6/6` Phase 4 locks `MATCH`. `Phase 7` (AI Finetune v2), `Phase 8` (IRB clinical validation), and `Phase 9` (Cloud deploy) remain `PLANNED / UNVERIFIED`.
 
 **Phase 5 · Học viện** — Kiểm tra nội dung, ba pha thở và ánh xạ sáu bài là kiểm thử chức năng. Hiệu quả sức khỏe của nhịp thở và tải CPU thực tế vẫn UNVERIFIED. Phạm vi solo n = 1, Branch 5C OPEN.
+
+**Phase 6 · Exit Gate PASS (2026-12-17)** — `breath_360.webm` 279,719 bytes (12 s, 4–2–6) and `posture_levels.webm` 177,996 bytes (6 s), both 12 fps. Reused 10 anatomy loops, verified 12 static posters. Local Playwright on FastAPI and Pages at 375×812 and 1280×900 passed playback, pause, resume, reset, 6/6 exercise links and reduced motion (12/12 posters), zero 404 or horizontal overflow. Pytest 238 passed, 0 failed, 9 skipped (Torch unavailable). FT-1 6/6 MATCH. Solo n = 1, Branch 5C OPEN. Phase 7 awaits commit.
 
 
 The PM_008 zero-padding cadence regression imports the Phase 4 `calibrator.py` directly. The edge-padding and FT-1 WebApp replay use `src/tab3_coach/web_runtime.py` with the same checkpoints and safety thresholds. This source separation does not retune or rescore the frozen Phase 4 outer protocol.

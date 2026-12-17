@@ -391,8 +391,45 @@ def test_academy_offline_content() -> None:
         assert move["focus"] and all(s in move["breath"].lower() for s in ("hít vào", "thở ra"))
     text = json.dumps(academy, ensure_ascii=False).lower()
     assert all(s in text for s in ("iap", "360°", "25°", "40°", "unverified", "khóa tập luyện"))
-    assert not re.search(r"(?<![^\W\d_])(?:cm|mm)\b|phác đồ điều trị|chẩn đoán ngang bằng", text)
+    assert not re.search(r"(?<![^\W\d_])(?:cm|mm)\b|phác đồ điều trị|chẩn đoán ngang bằng|"
+                         r"đầu tiên tại việt nam|chữa khỏi|thay thế bác sĩ", text)
     assert "chẩn đoán" not in text.replace("không thay thế chẩn đoán của bác sĩ", "")
+
+
+def test_academy_media_pages(tmp_path: Path) -> None:
+    from scripts.build_gh_pages import build_site
+    from web.content_hub import get_portal_content
+
+    site = tmp_path / "_site"
+    build_site(site)
+    academy = get_portal_content(force_offline=True)["academy"]
+    bundled = json.loads((site / "api/content/portal.json").read_text(encoding="utf-8"))
+    assert bundled["academy"] == json.loads(json.dumps(academy).replace('"/assets/', '"./assets/'))
+    slots = [academy["observation"], academy["breathing"], *academy["screening"], *academy["exercises"]]
+    assert [Path(s["media_url"]).stem for s in slots] == [
+        "posture_levels", "breath_360", "tab1_step1_frontal", "tab1_step2_sagittal",
+        "tab1_step3_bend90", "tab1_step4_gait", "arm_abduction", "arm_v_w",
+        "elevated_push_ups", "leg_abduction", "leg_lunge", "squats",
+    ]
+    for slot in slots:
+        assert slot["media_status"] == "BUILT_IN_VERIFIED" and slot["alt_vi"].strip()
+        assert slot["media_type"] == "webm_loop"
+        for key, suffix in [("media_url", ".webm"), ("poster_url", ".webp")]:
+            url = slot[key]
+            assert url.startswith("/assets/") and url.endswith(suffix) and ".." not in url
+            asset = REPO_ROOT / "web/static" / url[1:]
+            assert asset.stat().st_size and asset.read_bytes() == (site / url[1:]).read_bytes()
+            if key == "poster_url":
+                assert cv2.imread(str(asset)) is not None
+            elif asset.parent.name == "academy_loops":
+                assert asset.stat().st_size < 300_000
+                video = cv2.VideoCapture(str(asset))
+                try:
+                    assert video.read()[0]
+                    duration = video.get(cv2.CAP_PROP_FRAME_COUNT) / video.get(cv2.CAP_PROP_FPS)
+                    assert duration == (12 if asset.stem == "breath_360" else 6)
+                finally:
+                    video.release()
 
 
 def test_portal_content_and_news_offline_fallback(tmp_path: Path) -> None:

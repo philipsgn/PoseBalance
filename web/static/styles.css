@@ -51,20 +51,41 @@ html { scroll-behavior: smooth; }
 .breath-guide { padding: 28px 16px; text-align: center; background: linear-gradient(150deg,#f3f8f4,#e2f2ed); color: #164e44; }
 #breathPattern, #breathNote { display: block; font-size: 14px; }
 #breathNote { max-width: 42ch; margin: 16px auto 0; }
-#breathDial {
-  width: min(218px, 80%); aspect-ratio: 1; margin: 20px auto;
-  display: grid; place-content: center; position: relative; isolation: isolate;
+#breathDial { display: flex; justify-content: center; align-items: baseline; gap: 12px; margin: 10px auto; }
+.academy-player { position: relative; overflow: hidden; background: #f2f7f0; }
+.academy-player video { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: contain; }
+#academy .academy-player button {
+  position: absolute; right: 8px; bottom: 8px; margin: 0; padding: 0 14px;
+  color: white; background: #102f36e8; border-radius: 24px; font-size: 13px;
 }
-#breathDial::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%;
-  background: radial-gradient(circle at 45% 36%, #fafffc 4%, #b7e5d4 66%, #92cabb);
-  box-shadow: 0 0 0 9px #88cbb42b, 0 0 0 18px #88cbb418;
-  transform: scale(.77);
+#academy .academy-player button[hidden] { display: none; }
+#academyBreath { margin: 18px auto 0; max-width: 390px; }
+#academyPosture { max-width: 480px; }
+.academy-overview { margin-bottom: clamp(36px, 6vw, 84px); }
+#academySteps { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; }
+#academySteps figure { margin: 0; }
+#academySteps figcaption { padding: 10px 0; font-weight: 650; }
+/* Keep the original skeleton frames, replacing embedded English captions
+   with Vietnamese headings and controls outside the movement area. */
+#academySteps .academy-player, #academyMoves .academy-player { background: #08121e; }
+#academySteps video, #academyMoves video {
+  aspect-ratio: 1;
+  clip-path: inset(9.5% 0 9%);
+  margin: -6% 0 -7%;
 }
-#breathDial.started::before { animation: academy-breathe 12s ease-in-out infinite paused; }
-#breathDial.running::before { animation-play-state: running; }
-@keyframes academy-breathe { 0%,100% { transform: scale(.77); } 33.333%,50% { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { #breathDial.started::before { animation: none; } }
+#academy :is(#academyMoves, #academySteps) .academy-player button {
+  position: static; display: block; margin: auto; width: 100%; border-radius: 0;
+}
+#academy :is(#academyMoves, #academySteps) .academy-player button[hidden] { display: none; }
+#academyMoves .academy-player { max-width: 320px; margin: auto; }
+@media (max-width: 760px) {
+  #academySteps { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+  #academySteps figcaption { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #academy .academy-player button { display: none; }
+  html { scroll-behavior: auto; }
+}
 #breathPhase { font-size: 18px; }
 #breathSeconds { font-size: 22px; font-variant-numeric: tabular-nums; }
 #academy #breathCue { min-height: 3.3em; margin: 0 auto 12px; max-width: 36ch; }

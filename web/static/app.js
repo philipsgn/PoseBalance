@@ -883,8 +883,73 @@ async function loadScoliosisNews() {
 
 let pauseBreathing = () => {};
 
-function initBreathGuide({ title, phases, note }) {
-  const dial = $("#breathDial");
+function academyPlayer(slot, paced = false) {
+  const box = document.createElement("div");
+  box.className = "academy-player";
+  const video = document.createElement("video");
+  video.muted = video.defaultMuted = video.loop = video.playsInline = true;
+  video.preload = "none";
+  video.poster = slot.poster_url;
+  video.setAttribute("aria-label", slot.alt_vi);
+  const button = document.createElement("button");
+  button.type = "button";
+  box.append(video);
+  if (!paced) box.append(button);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let visible = false, requested = !paced, failed = false;
+  let position = 0;
+  function label() {
+    button.textContent = video.paused ? "Phát" : "Tạm dừng";
+    button.setAttribute("aria-label", button.textContent + " · " + slot.alt_vi);
+  }
+  function sync() {
+    button.hidden = reduced.matches || failed;
+    if (reduced.matches || failed) {
+      if (video.hasAttribute("src")) {
+        video.removeAttribute("src");
+        video.load();
+      }
+      return;
+    }
+    if (!visible || document.hidden || !requested) {
+      video.pause();
+      return;
+    }
+    if (!video.hasAttribute("src")) video.src = slot.media_url;
+    if (paced) video.currentTime = position;
+    video.play().catch(error => {
+      if (error.name !== "AbortError") label();
+    });
+  }
+  video.onplay = video.onpause = label;
+  video.onerror = () => { failed = true; sync(); };
+  button.onclick = () => { requested = video.paused; sync(); };
+  label();
+  const observer = new IntersectionObserver(entries => {
+    const entry = entries[entries.length - 1];
+    visible = entry.isIntersecting && entry.intersectionRatio >= 0.01;
+    sync();
+  }, { threshold: 0.01 });
+  observer.observe(video);
+  reduced.addEventListener("change", sync);
+  document.addEventListener("visibilitychange", sync);
+  sync();
+  return { box, pace(seconds, running) {
+    position = seconds;
+    if (requested !== running) {
+      requested = running;
+      sync();
+    }
+    if (visible && !document.hidden && video.readyState && (!running || Math.abs(video.currentTime - seconds) > 0.2)) {
+      video.currentTime = seconds;
+    }
+  } };
+}
+
+function initBreathGuide(slot) {
+  const { title, phases, note } = slot;
+  const player = academyPlayer(slot, true);
+  $("#academyBreath").append(player.box);
   const toggle = $("#breathToggle");
   const cycle = phases.reduce((sum, p) => sum + p.seconds * 1000, 0);
   $("#breathTitle").textContent = title;
@@ -895,6 +960,7 @@ function initBreathGuide({ title, phases, note }) {
   // Derive the phase from the clock so delayed callbacks never accumulate drift.
   function draw() {
     let offset = (elapsed + (started === null ? 0 : performance.now() - started)) % cycle;
+    player.pace(offset / 1000, started !== null);
     for (const phase of phases) {
       const duration = phase.seconds * 1000;
       if (offset < duration) {
@@ -914,21 +980,18 @@ function initBreathGuide({ title, phases, note }) {
     elapsed = (elapsed + performance.now() - started) % cycle;
     started = null;
     clearTimeout(timer);
-    dial.classList.remove("running");
     toggle.textContent = "Tiếp tục";
     draw();
   };
   toggle.onclick = () => {
     if (started !== null) return pauseBreathing();
     started = performance.now();
-    dial.classList.add("started", "running");
     toggle.textContent = "Tạm dừng";
     draw();
   };
   $("#breathReset").onclick = () => {
     pauseBreathing();
     elapsed = 0;
-    dial.classList.remove("started");
     toggle.textContent = "Bắt đầu";
     draw();
   };
@@ -941,6 +1004,14 @@ function initBreathGuide({ title, phases, note }) {
 function renderAcademy(data) {
   const root = $("#academy");
   if (!data || !root?.hidden) return;
+  $("#academyPosture").append(academyPlayer(data.observation).box);
+  for (const item of data.screening) {
+    const figure = document.createElement("figure");
+    const caption = document.createElement("figcaption");
+    caption.textContent = item.title;
+    figure.append(academyPlayer(item).box, caption);
+    $("#academySteps").append(figure);
+  }
   function section(parent, title, body) {
     const row = document.createElement("details");
     const heading = document.createElement("summary");
@@ -955,6 +1026,8 @@ function renderAcademy(data) {
   $("#academySafety").textContent = data.safety;
   for (const move of data.exercises) {
     const row = section($("#academyMoves"), move.title, move.focus + " " + move.breath);
+    row.querySelector("summary").after(academyPlayer(move).box);
+    row.open = move.id === 1;
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = IS_STATIC_PAGES ? "Xem minh họa bài tập →" : "Mở bài tập →";
