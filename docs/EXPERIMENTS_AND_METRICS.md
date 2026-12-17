@@ -1,5 +1,11 @@
 # Experiments, Decision Gates, Ablations & Metrics — PoseBalance
 
+**Phase 7b P0 · CPU attribution DONE, Phase 7 IN_PROGRESS** — At 34 ms (GT / MoCap / pixel / FT-1), Ex5 348 / 200 / 255 / 249, Ex4 420 / 378 / 326 / 354, Ex2 416 / 438 / 490 / 473. Replay of 130 views matches Sprint 0 FT-1 events at native, 34 and 55 ms. No retraining, threshold or runtime change. Solo n = 1, Branch 5C OPEN. Live and clinical validity remain UNVERIFIED.
+
+34 ms FT-1 misses / extras: Ex5 124 / 25, Ex4 92 / 26, Ex2 27 / 84. In Ex5, 186/198 MoCap misses and 95/124 FT-1 misses lack a return above 155° within the labeled interval. Ex4 c17/c18 FT-1 counts 213/141 vs 210 each. Ex2 extras: 42 transition, 24 gap candidates, 10 boundary ambiguity and 8 same-segment splits. Missing annotation remains UNVERIFIED.
+
+FT-1 matched form 54.33% (1791 pairs). Single-check vetoes on GT-correct matched events C1/C2/C3 by Ex1–6: 0/18/3, 112/2/6, 65/0/1, 20/16/3, 32/0/1, 22/64/7. Rep labels do not identify individual checkpoint truth. On fixed GT windows Ex2 C1-only vetoes fall to 5, while C3-only reaches 36. Interpret segmentation and form jointly.
+
 **Phase 7 · IN_PROGRESS (0-GPU diagnostics DONE; GPU finetunes pending)** — Local deployment replay, 130 views, 1-thread FT-1 edge. Native / 34 / 55 ms raw counts 2044 / 2045 / 2075 vs 2144 view-reps. After valid-mask filtering 2026 / 2027 / 2065. Clean GT 2114 (15 masked per camera), filtered MAE 3.000 / 2.992 / 2.731 reps per view. NB2 test NLL / ECE-15 / Macro-F1 at T=1: 0.9620 / 0.1598 / 0.5057. Keep raw. WebSocket Ex2 primary and fallback pass with mocked inference. Solo n = 1, Branch 5C OPEN. Live accuracy and participant independence UNVERIFIED.
 
 The 130-view filtered clean exact rates were 23.08% / 22.31% / 30.00%. At 34 ms, Ex2 counted 473 vs 416 and Ex5 counted 249 vs 348. Filtered matched form agreement was 54.72% / 54.33% / 56.10% on 1789 / 1791 / 1829 positive temporal IoU pairs. Report unmatched events separately. No held-out claim.

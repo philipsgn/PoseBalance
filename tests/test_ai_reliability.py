@@ -41,6 +41,47 @@ TAB3_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab3_ft1_coldstart_aud
 SPRINT = REPO_ROOT / "results/2026-12-17/phase7_sprint0"
 GT_REPORT = SPRINT / "tab3_rep_gt_130views.json"
 CAL_REPORT = SPRINT / "tab1_calibration_v2_diagnostic.json"
+CAUSE_REPORT = SPRINT / "tab3_rep_root_cause_p0.json"
+
+
+@pytest.mark.skipif(not CAUSE_REPORT.is_file(), reason="Local Phase 7b deployment replay absent")
+def test_phase7b_root_cause_p0():
+    report = json.loads(CAUSE_REPORT.read_text(encoding="utf8"))
+    assert report["masked"] == {"c17": 15, "c18": 15}
+    assert report["ft1_event_parity"] and report["threads"] == 1 and report["pad_mode"] == "edge"
+    for cadence, expected in [("native_30fps", 2002), ("paced_34ms", 2003), ("paced_55ms", 2041)]:
+        rows = report["views"][cadence]
+        assert len(rows) == len({r["view"] for r in rows}) == 130
+        assert len({r["person_id"] for r in rows}) == 10
+        summary = report["cadences"][cadence]
+        assert len(summary["by_person"]) == 10
+        assert summary["Ex5"]["not_recorded"] == ["1", "10"]
+        assert summary["overall"]["ft1_integrated"]["Pred"] == expected
+        for stream in ("mocap_3d_gt", "pixel_2d_raw", "ft1_integrated"):
+            assert summary["overall"][stream]["GT"] == 2114
+            for i in range(1, 7):
+                ex = summary[f"Ex{i}"]
+                s = ex["overall"][stream]
+                assert s["Pred"] - s["GT"] == s["extras"] - s["misses"]
+                assert s["misses"] == sum(s["miss_reasons"].values())
+                assert s["extras"] == sum(s["extra_reasons"].values())
+                assert s["form"]["matched"]["n"] == s["GT"] - s["misses"]
+                assert set(s["form"]["fixed"]["checkpoints"]) == {"C1", "C2", "C3"}
+                assert set(ex["camera"]) == {"c17", "c18"}
+                for group in ("camera", "person_id"):
+                    for key in ("GT", "Pred", "views"):
+                        assert sum(v[stream][key] for v in ex[group].values()) == s[key]
+
+
+def test_phase7b_ex5_return_does_not_require_peak():
+    from scripts.diagnose_tab3_rep_causes import PX, trace, miss_detail
+
+    x = np.repeat(np.array([170, 130, 160], dtype=np.float32)[:, None], 9, axis=1)
+    events, states = trace(5, x, x, np.arange(3), PX)
+    assert len(events) == 1 and "PEAK" not in states
+    partial = miss_detail(5, x[:, 6], states, 0, 2)
+    assert partial["never_reached_peak"]
+    assert partial["reason"] == "never_returned_above_ret"
 
 
 def test_phase7_event_matching_and_mask():

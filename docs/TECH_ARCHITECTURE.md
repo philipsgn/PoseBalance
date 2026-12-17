@@ -1,5 +1,9 @@
 # Technical Architecture & Interface Contracts — PoseBalance
 
+**Phase 7b P0 · CPU attribution DONE, Phase 7 IN_PROGRESS** — At 34 ms (GT / MoCap / pixel / FT-1), Ex5 348 / 200 / 255 / 249, Ex4 420 / 378 / 326 / 354, Ex2 416 / 438 / 490 / 473. Replay of 130 views matches Sprint 0 FT-1 events at native, 34 and 55 ms. No retraining, threshold or runtime change. Solo n = 1, Branch 5C OPEN. Live and clinical validity remain UNVERIFIED.
+
+Same filtered frame indices for all three paths, edge windows and one-thread CPU ORT. Continuous WebExerciseCoach, score_ft1_rep for integrated form, positive one-to-one temporal IoU. The frozen Ex4/5 can complete from ECCENTRIC without PEAK. Their return tests use the smaller bilateral angle. MoCap also shares timing and missing frames, pixel includes pose estimation errors.
+
 **Phase 7 · IN_PROGRESS (0-GPU diagnostics DONE; GPU finetunes pending)** — Local deployment replay, 130 views, 1-thread FT-1 edge. Native / 34 / 55 ms raw counts 2044 / 2045 / 2075 vs 2144 view-reps. After valid-mask filtering 2026 / 2027 / 2065. Clean GT 2114 (15 masked per camera), filtered MAE 3.000 / 2.992 / 2.731 reps per view. NB2 test NLL / ECE-15 / Macro-F1 at T=1: 0.9620 / 0.1598 / 0.5057. Keep raw. WebSocket Ex2 primary and fallback pass with mocked inference. Solo n = 1, Branch 5C OPEN. Live accuracy and participant independence UNVERIFIED.
 
 scripts/audit_tab3_rep_ground_truth.py uses cached valid_mask as a rejection proxy. Only the integration tests send JPEGs via /ws/tab3/coach. Rejected frames carry coach=null and preserve buffers. At Cobb >= 40° exercise_locked applies, CHEST_INCOMPLETE sets forward_blocked.

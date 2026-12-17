@@ -1,5 +1,11 @@
 # Agent Workflows & Adjusted 10-Week Execution Playbook — PoseBalance
 
+**Phase 7b P0 · CPU attribution DONE, Phase 7 IN_PROGRESS** — At 34 ms (GT / MoCap / pixel / FT-1), Ex5 348 / 200 / 255 / 249, Ex4 420 / 378 / 326 / 354, Ex2 416 / 438 / 490 / 473. Replay of 130 views matches Sprint 0 FT-1 events at native, 34 and 55 ms. No retraining, threshold or runtime change. Solo n = 1, Branch 5C OPEN. Live and clinical validity remain UNVERIFIED.
+
+Run scripts/diagnose_tab3_rep_causes.py after the 130-view benchmark. Inspect results/2026-12-17/phase7_sprint0/tab3_rep_root_cause_p0.json for three cadences, camera and participant breakdowns, signed margins and paired form. Use pytest --basetemp=.pytest_cache/phase7b_tmp, docs, Node, Pages, LF locks and diff checks.
+
+**Phase 7b P0 · Protocol** — Entry e0fdced, prior 130-view report. Allowed: scripts/diagnose_tab3_rep_causes.py, tests/test_ai_reliability.py, local JSON and governance sync. No training or runtime changes. Identical filtered frame indices across MoCap, pixel and FT-1. Retain continuous state, clean-mask scoring and one-to-one temporal IoU matching. Compare matched form and fixed GT intervals. Exit requires prior FT-1 parity, 130 views, 6 locks, docs, Node, Pages, full pytest and diff check.
+
 **Phase 7 · IN_PROGRESS (0-GPU diagnostics DONE; GPU finetunes pending)** — Local deployment replay, 130 views, 1-thread FT-1 edge. Native / 34 / 55 ms raw counts 2044 / 2045 / 2075 vs 2144 view-reps. After valid-mask filtering 2026 / 2027 / 2065. Clean GT 2114 (15 masked per camera), filtered MAE 3.000 / 2.992 / 2.731 reps per view. NB2 test NLL / ECE-15 / Macro-F1 at T=1: 0.9620 / 0.1598 / 0.5057. Keep raw. WebSocket Ex2 primary and fallback pass with mocked inference. Solo n = 1, Branch 5C OPEN. Live accuracy and participant independence UNVERIFIED.
 
 Run scripts/audit_tab3_rep_ground_truth.py and scripts/analyze_tab1_calibration_v2.py with the project Python. Outputs under results/2026-12-17/phase7_sprint0/. Recheck pytest with --basetemp=.pytest_cache/phase7_tmp, six LF locks, verify_docs --stage all, Node UI and Pages build.
