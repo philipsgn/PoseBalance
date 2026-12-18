@@ -62,7 +62,7 @@ def evaluate_cobb_safety(
             else ""
         )
         advisory_text = (
-            f"Ước lượng góc Cobb: {cobb_raw:.1f}° (phân vị lỗi p90 |AE| trên 97 ảnh holdout: {unc_val:.1f}°; "
+            f"Ước lượng góc Cobb: {cobb_raw:.1f}° (phân vị lỗi p90 |AE| trên 97 ảnh holdout: {HOLDOUT_COBB_P90_AE_DEG:.2f}°; "
             f"có thể lệch một bậc AAFP, lệch >= 2 bậc 2/97 ca) — chạm mốc tham khảo chuyển khám AAFP ≥ 20°{high_note}. "
             "Hệ thống không tự khóa bài tập; hãy mang phim gốc đi khám chuyên khoa "
             "và xác nhận đã đọc khuyến nghị này trước khi tập."
@@ -73,7 +73,7 @@ def evaluate_cobb_safety(
         assert unc_val is not None
         advisory_text = (
             f"Ước lượng góc Cobb: {cobb_raw:.1f}° (< mốc tham khảo chuyển khám AAFP 20°; "
-            f"phân vị lỗi p90 |AE| holdout: {unc_val:.1f}°, có thể lệch một bậc, lệch >= 2 bậc 2/97 ca). "
+            f"phân vị lỗi p90 |AE| holdout: {HOLDOUT_COBB_P90_AE_DEG:.2f}°, có thể lệch một bậc, lệch >= 2 bậc 2/97 ca). "
             "Tập các bài đối xứng REHAB24-6 trong giới hạn thoải mái và dừng ngay nếu đau."
         )
 

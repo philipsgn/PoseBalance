@@ -9,6 +9,7 @@ import urllib.request
 from typing import Any
 
 from src.advisor.reconciliation import extract_cobb_uncertainty
+from src.tab3_coach.safety_guardrails import HOLDOUT_COBB_P90_AE_DEG
 from src.tab3_coach.safety_guardrails import check_user_query_safety, evaluate_cobb_safety
 
 DISCLAIMER_VI = "Công cụ sàng lọc và hỗ trợ vận động, không thay thế bác sĩ."
@@ -88,7 +89,7 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
         elif cobb is not None:
             conv_str = f" ({convexity})" if convexity else ""
             err_note = (
-                f" (p90 |AE| holdout: {safety['cobb_uncertainty_deg']:.1f} độ; có thể lệch một bậc AAFP, lệch >= 2 bậc 2/97 ca)"
+                f" (p90 |AE| holdout: {HOLDOUT_COBB_P90_AE_DEG:.2f} độ; có thể lệch một bậc AAFP, lệch >= 2 bậc 2/97 ca)"
                 if safety.get("cobb_uncertainty_deg") is not None
                 else ""
             )
@@ -99,11 +100,10 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
         else:
             parts.append("Chưa có số đo góc Cobb toàn trục hợp lệ.")
         if safety["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY" and cobb is not None:
-            unc_val = safety["cobb_uncertainty_deg"]
             early_note = " (cần khám chuyên khoa sớm khi ước lượng từ 40 độ trở lên)" if cobb >= 40.0 else ""
             parts.append(
                 f"Khuyến nghị chuyển khám theo mốc tham khảo AAFP (≥ 20°): ước lượng {cobb:.1f}° "
-                f"(p90 |AE| holdout: {unc_val:.1f}°; có thể lệch một bậc, lệch >= 2 bậc 2/97 ca){early_note}. "
+                f"(p90 |AE| holdout: {HOLDOUT_COBB_P90_AE_DEG:.2f}°; có thể lệch một bậc, lệch >= 2 bậc 2/97 ca){early_note}. "
                 "Vui lòng đối chiếu phim gốc với bác sĩ chuyên khoa trước khi tự tập."
             )
         parts.append(SPECIALIST_REFERRAL_VI)
@@ -127,9 +127,8 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
         if errors:
             parts.append("Lỗi tư thế cần chỉnh ở hiệp sau: " + ", ".join(str(e) for e in errors[:3]) + ".")
         if safety["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY" and cobb is not None:
-            unc_val = safety["cobb_uncertainty_deg"]
             parts.append(
-                f"Khuyến nghị theo mốc AAFP (ước lượng {cobb:.1f}°, p90 |AE| holdout: {unc_val:.1f}°; có thể lệch một bậc, lệch >= 2 bậc 2/97 ca): "
+                f"Khuyến nghị theo mốc AAFP (ước lượng {cobb:.1f}°, p90 |AE| holdout: {HOLDOUT_COBB_P90_AE_DEG:.2f}°; có thể lệch một bậc, lệch >= 2 bậc 2/97 ca): "
                 "chỉ tập các bài đối xứng nhẹ sau khi xác nhận đã đọc khuyến nghị khám chuyên khoa, tránh vặn xoắn sâu."
             )
         else:

@@ -1349,7 +1349,7 @@ async function refreshProfile() {
     if (prevCobb !== state.cobbMaxDeg) state.cobbAdvisoryAcknowledged = false;
     state.t3SafetyStop = null;
     $("#profTab2Summary").textContent = cobb != null
-      ? `${cobb}° · p90 |AE| ${(state.cobbUncertaintyDeg ?? 14.15).toFixed(1)}° (${t2.convexity_direction || ""})`
+      ? `${cobb}° · p90 |AE| 14,15° (${t2.convexity_direction || ""})`
       : friendlyScope(state.filmScopeStatus);
     updateTab3SafetyBanner();
   }
@@ -1399,9 +1399,6 @@ function updateTab3SafetyBanner() {
     banner.innerHTML = `<strong>Chưa có phim X-quang toàn trục:</strong> Đang chạy chế độ hỗ trợ bình thường kèm khuyến cáo sàng lọc chuyên khoa và <strong>tránh tự ý tập Yoga vặn xoắn sâu</strong>.`;
   } else if (state.cobbMaxDeg >= 20) {
     const cobbStr = Number(state.cobbMaxDeg).toFixed(1);
-    const uncVal = state.cobbUncertaintyDeg != null && Number.isFinite(Number(state.cobbUncertaintyDeg))
-      ? Number(state.cobbUncertaintyDeg).toFixed(1)
-      : "14.2";
     const severeNote = state.cobbMaxDeg >= 40
       ? " (lưu ý mốc ≥ 40° cần khám Chuyên khoa Chấn thương Chỉnh hình sớm)"
       : "";
@@ -1410,7 +1407,7 @@ function updateTab3SafetyBanner() {
       <div class="safety-advisory-body">
         <p style="margin:0 0 8px;">
           <strong>Khuyến nghị chuyển khám (mốc tham khảo AAFP ≥ 20°):</strong>
-          Góc Cobb ước lượng <strong>${cobbStr}°</strong> (phân vị lỗi p90 |AE| trên 97 ảnh holdout: ${uncVal}°; có thể lệch một bậc AAFP, lệch &gt;= 2 bậc 2/97 ca)${severeNote}.
+          Góc Cobb ước lượng <strong>${cobbStr}°</strong> (phân vị lỗi p90 |AE| trên 97 ảnh holdout: 14,15°; có thể lệch một bậc AAFP, lệch &gt;= 2 bậc 2/97 ca)${severeNote}.
           Hệ thống không tự khóa bài tập; hãy mang phim gốc tới bác sĩ chuyên khoa để xác nhận trực tiếp.
         </p>
         <label class="ack-check-row" for="t3AdvisoryAckCheck">
@@ -1424,11 +1421,8 @@ function updateTab3SafetyBanner() {
     });
   } else {
     const cobbStr = Number(state.cobbMaxDeg).toFixed(1);
-    const uncVal = state.cobbUncertaintyDeg != null && Number.isFinite(Number(state.cobbUncertaintyDeg))
-      ? Number(state.cobbUncertaintyDeg).toFixed(1)
-      : "14.2";
     banner.classList.add("safety-normal");
-    banner.innerHTML = `<strong>Mức theo dõi nhẹ (Cobb ước lượng ${cobbStr}° &lt; mốc chuyển khám AAFP 20° · p90 |AE| ${uncVal}°; có thể lệch một bậc, lệch &gt;= 2 bậc 2/97 ca):</strong> Cho phép luyện tập các bài đối xứng REHAB24-6 trong ngưỡng thoải mái.`;
+    banner.innerHTML = `<strong>Mức theo dõi nhẹ (Cobb ước lượng ${cobbStr}° &lt; mốc chuyển khám AAFP 20° · p90 |AE| 14,15°; có thể lệch một bậc, lệch &gt;= 2 bậc 2/97 ca):</strong> Cho phép luyện tập các bài đối xứng REHAB24-6 trong ngưỡng thoải mái.`;
   }
 }
 

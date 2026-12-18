@@ -8,6 +8,7 @@ Outputs:
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 from pathlib import Path
 import sys
@@ -21,7 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.train_tab2_cloud import ROOT as AASCE_ROOT, SPLIT_PATH as AASCE_SPLIT_PATH, load_aasce
+from scripts.train_tab2_cloud import ROOT as AASCE_ROOT, SPLIT_PATH as AASCE_SPLIT_PATH, validate_split
 from src.tab2_xray.cobb_solver import _midline_vectors, _points
 
 OUT_DIR = REPO_ROOT / "results/2026-12-18/step0_claims_audit"
@@ -116,27 +117,41 @@ def _summarize_errors(gt: np.ndarray, pred: np.ndarray) -> dict[str, Any]:
 
 
 def run_cv384_solver_audit() -> dict[str, Any]:
-    bundle = load_aasce(AASCE_ROOT, AASCE_SPLIT_PATH)
-    holdout_set = set(bundle["holdout"])
+    split = json.loads(AASCE_SPLIT_PATH.read_text(encoding="utf-8"))
+    holdout = split["holdout_filenames"]
+    holdout_set = set(holdout)
+    annotations = AASCE_ROOT / "train_txt"
+    names = np.loadtxt(annotations / "filenames.csv", delimiter=",", dtype=str, ndmin=1).reshape(-1).tolist()
+    train_pool = [name for name in names if name not in holdout_set]
+    validate_split(names, train_pool, holdout, split["cv_folds_on_train_pool"])
+    if len(holdout_set) != 97 or len(train_pool) != 384:
+        raise RuntimeError("Expected frozen 384/97 split")
     cv_records = []
-    for idx, fname in enumerate(bundle["filenames"]):
-        if fname in holdout_set:
-            continue
-        gray = cv2.imread(str(bundle["image_paths"][idx]), cv2.IMREAD_GRAYSCALE)
-        if gray is None or not gray.size:
-            raise RuntimeError(f"Failed reading AASCE CV image {fname}")
-        h, w = gray.shape[:2]
-        true_flat = bundle["landmarks"][idx].reshape(136)
-        pts_px = _points(true_flat, width=float(w), height=float(h))
-        diag = max(1e-6, float(np.linalg.norm(pts_px.max(axis=0) - pts_px.min(axis=0))))
-        cv_records.append({
-            "filename": str(fname),
-            "gt_main": float(bundle["angles"][idx][0]),
-            "pts_px": pts_px,
-            "diag": diag,
-            "w": float(w),
-            "h": float(h),
-        })
+    with (annotations / "landmarks.csv").open(newline="", encoding="utf-8") as lm_file, (
+        annotations / "angles.csv"
+    ).open(newline="", encoding="utf-8") as angle_file:
+        for fname, points, angles in zip(names, csv.reader(lm_file), csv.reader(angle_file), strict=True):
+            if fname in holdout_set:
+                continue
+            gray = cv2.imread(str(AASCE_ROOT / "train" / fname), cv2.IMREAD_GRAYSCALE)
+            if gray is None or not gray.size:
+                raise RuntimeError(f"Failed reading AASCE CV image {fname}")
+            h, w = gray.shape[:2]
+            true_flat = np.asarray(points, dtype=np.float32).reshape(136)
+            gt_main = float(np.float32(angles[0]))
+            if not np.isfinite(true_flat).all() or not np.isfinite(gt_main):
+                raise RuntimeError(f"Nonfinite AASCE CV annotations: {fname}")
+            true_flat = np.clip(true_flat, 0.0, 1.0)
+            pts_px = _points(true_flat, width=float(w), height=float(h))
+            diag = max(1e-6, float(np.linalg.norm(pts_px.max(axis=0) - pts_px.min(axis=0))))
+            cv_records.append({
+                "filename": str(fname),
+                "gt_main": gt_main,
+                "pts_px": pts_px,
+                "diag": diag,
+                "w": float(w),
+                "h": float(h),
+            })
 
     if len(cv_records) != 384:
         raise RuntimeError(f"Expected strictly 384 AASCE CV images, got {len(cv_records)}")
