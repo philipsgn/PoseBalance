@@ -507,12 +507,6 @@ def train_one_run(
 
     model = build_phase8_model(head_mode=head_mode).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=DEFAULT_LR, weight_decay=DEFAULT_WD)
-    if hasattr(torch, "amp") and hasattr(torch.amp, "GradScaler"):
-        scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda"))
-        autocast_ctx = lambda: torch.amp.autocast("cuda", enabled=(device == "cuda"))  # noqa: E731
-    else:
-        scaler = torch.cuda.amp.GradScaler(enabled=(device == "cuda"))
-        autocast_ctx = lambda: torch.cuda.amp.autocast(enabled=(device == "cuda"))  # noqa: E731
 
     if head_mode == "binary":
         pos_w = torch.tensor([neg_neu_count / max(1.0, pos_count)], dtype=torch.float32, device=device)
@@ -546,26 +540,24 @@ def train_one_run(
         for bx, bp, by in loader:
             bx, bp, by = bx.to(device), bp.to(device), by.to(device)
             opt.zero_grad(set_to_none=True)
-            with autocast_ctx():
-                logits = model(bx, bp)
-                if head_mode == "binary":
-                    target = (by == 2).float().unsqueeze(1)
-                    loss = criterion(logits, target)
-                elif loss_mode == "logit_adjustment":
-                    loss = criterion(logits + logit_adj_offset, by)
-                else:
-                    loss = criterion(logits, by)
+            logits = model(bx, bp)
+            if head_mode == "binary":
+                target = (by == 2).float().unsqueeze(1)
+                loss = criterion(logits, target)
+            elif loss_mode == "logit_adjustment":
+                loss = criterion(logits + logit_adj_offset, by)
+            else:
+                loss = criterion(logits, by)
             _require(bool(torch.isfinite(loss)), f"Non-finite loss for {spec['id']}, seed {seed}, epoch {epoch + 1}")
-            scale = scaler.get_scale() if probe_steps is not None else None
-            scaler.scale(loss).backward()
-            scaler.step(opt)
-            scaler.update()
-            if scale is not None:
-                _require(scaler.get_scale() >= scale, f"AMP skipped probe step for {spec['id']}")
+            loss.backward()
+            if probe_steps is not None:
+                bad_grad = any(p.grad is not None and not bool(torch.isfinite(p.grad).all()) for p in model.parameters())
+                _require(not bad_grad, f"Non-finite gradient in probe step for {spec['id']}")
+            opt.step()
             steps_taken += 1
             if probe_steps is not None and steps_taken >= probe_steps:
                 peak_mib = float(torch.cuda.max_memory_allocated() / (1024 ** 2)) if device == "cuda" else 0.0
-                return {"probe_steps": steps_taken, "loss": float(loss.detach().item()), "peak_vram_mib": round(peak_mib, 2)}
+                return {"probe_steps": steps_taken, "precision": "fp32", "loss": float(loss.detach().item()), "peak_vram_mib": round(peak_mib, 2)}
 
     result = {"state_dict": {k: v.detach().cpu().clone() for k, v in model.state_dict().items()},
               "epochs_trained": epochs}
