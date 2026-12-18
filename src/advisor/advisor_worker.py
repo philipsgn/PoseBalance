@@ -8,6 +8,7 @@ import os
 import urllib.request
 from typing import Any
 
+from src.advisor.reconciliation import extract_cobb_uncertainty
 from src.tab3_coach.safety_guardrails import check_user_query_safety, evaluate_cobb_safety
 
 DISCLAIMER_VI = "Công cụ sàng lọc và hỗ trợ vận động, không thay thế bác sĩ."
@@ -37,7 +38,8 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
     cobb = round(raw_cobb, 2) if (raw_cobb is not None and forward_allowed) else None
     convexity = data.get("convexity_direction") if (forward_allowed and data.get("convexity_direction")) else None
 
-    safety = evaluate_cobb_safety(cobb_deg=cobb, film_scope_status=scope)
+    unc = extract_cobb_uncertainty(data)
+    safety = evaluate_cobb_safety(cobb_deg=cobb, film_scope_status=scope, cobb_uncertainty_deg=unc)
     query_text = data.get("user_question") or data.get("query") or ""
     query_safety = check_user_query_safety(query_text) if query_text else {"blocked": False, "guidance_vi": ""}
 
@@ -68,13 +70,20 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
             parts.append(f"Phim chụp tách vùng{tilt_str} chỉ mang tính tham khảo cục bộ và không mở khóa bài tập ở Tab 3.")
         elif cobb is not None:
             conv_str = f" ({convexity})" if convexity else ""
-            parts.append(f"Góc Cobb ước lượng kỹ thuật là {cobb:.1f} độ{conv_str}. Ảnh chụp lại qua màn hình chỉ là mô phỏng kỹ thuật, chưa thay thế thẩm định lâm sàng.")
+            unc_str = f" ± {safety['cobb_uncertainty_deg']:.1f} độ" if safety.get("cobb_uncertainty_deg") is not None else ""
+            parts.append(
+                f"Góc Cobb ước lượng kỹ thuật là {cobb:.1f}{unc_str}{conv_str}. "
+                "Ảnh chụp lại qua màn hình chỉ là mô phỏng kỹ thuật, chưa thay thế thẩm định lâm sàng."
+            )
         else:
             parts.append("Chưa có số đo góc Cobb toàn trục hợp lệ.")
-        if safety["safety_tier"] == "LOCKED":
-            parts.append("Cảnh báo an toàn: góc Cobb >= 40 độ — hệ thống khóa hướng dẫn bài tập tại nhà. Ngưng tự tập hoặc nắn chỉnh và đi khám ngay.")
-        elif safety["safety_tier"] == "WARNING_BANNER":
-            parts.append("Cảnh báo: góc Cobb nằm trong khoảng 25–40 độ — không tự tập Yoga vặn xoắn cột sống sâu hoặc bài tập lệch một bên.")
+        if safety["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY" and cobb is not None:
+            unc_val = safety["cobb_uncertainty_deg"]
+            early_note = " (cần khám chuyên khoa sớm khi ước lượng từ 40 độ trở lên)" if cobb >= 40.0 else ""
+            parts.append(
+                f"Khuyến nghị chuyển khám theo mốc tham khảo AAFP (≥ 20°): {cobb:.1f}° ± {unc_val:.1f}°{early_note}. "
+                "Do sai số ước lượng AI trung bình ~6,9°, vui lòng đối chiếu phim gốc với bác sĩ chuyên khoa trước khi tự tập."
+            )
         parts.append(SPECIALIST_REFERRAL_VI)
     else:
         ex = str(data.get("exercise") or "bài tập phục hồi")
@@ -95,10 +104,12 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
         errors = data.get("common_form_errors") or []
         if errors:
             parts.append("Lỗi tư thế cần chỉnh ở hiệp sau: " + ", ".join(str(e) for e in errors[:3]) + ".")
-        if safety["safety_tier"] == "LOCKED":
-            parts.append("Góc Cobb >= 40 độ: bài tập đang bị khóa an toàn.")
-        elif safety["safety_tier"] == "WARNING_BANNER":
-            parts.append("Lưu ý góc Cobb 25–40 độ: giữ biên độ vừa phải và theo dõi sát.")
+        if safety["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY" and cobb is not None:
+            unc_val = safety["cobb_uncertainty_deg"]
+            parts.append(
+                f"Khuyến nghị theo mốc AAFP (ước lượng {cobb:.1f}° ± {unc_val:.1f}°): "
+                "chỉ tập các bài đối xứng nhẹ sau khi xác nhận đã đọc khuyến nghị khám chuyên khoa, tránh vặn xoắn sâu."
+            )
         else:
             parts.append("Lưu ý an toàn: tránh tự ý tập các động tác Yoga vặn xoắn sâu hoặc ép lệch một bên khi chưa có chỉ định chuyên khoa.")
         parts.append(SPECIALIST_REFERRAL_VI)

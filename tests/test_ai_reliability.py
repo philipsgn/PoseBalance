@@ -115,9 +115,14 @@ def test_phase7c2_W_reset_and_safety(windowed):
         adapter.reset()
         tracker.reset()
         assert tracker._ex2_w_min_elbow is None
-        assert adapter.coach.safety["exercise_locked" if cobb else "forward_blocked"]
-        for e in [85, 155, 85]:
-            assert adapter.coach.update(_trial_frame(e))["total_reps"] == 0
+        assert adapter.coach.safety["exercise_locked"] is False
+        assert adapter.coach.safety["forward_blocked"] is (scope == "CHEST_INCOMPLETE")
+        if cobb is not None:
+            assert adapter.coach.safety["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY"
+            assert adapter.coach.safety["acknowledgement_required"] is True
+        else:
+            for e in [85, 155, 85]:
+                assert adapter.coach.update(_trial_frame(e))["total_reps"] == 0
 
 
 def _trial_frame(elbow=85, tilt=5, knees=(175, 175)):
@@ -173,8 +178,11 @@ def test_phase7c_locks_survive_reset(cobb, scope):
             for i, elbow in enumerate((85, 155, 85)):
                 a = _trial_frame(elbow, knees=(90, 110) if not i else (175, 175))
                 trial.step(i, a, a)
-            assert trial.coach.safety["forward_blocked" if cobb is None else "exercise_locked"]
-            assert not trial.events and not trial._rep_pixel and not trial._rep_integrated
+            assert trial.coach.safety["exercise_locked"] is False
+            assert trial.coach.safety["forward_blocked"] is (scope == "CHEST_INCOMPLETE")
+            if scope == "CHEST_INCOMPLETE":
+                assert not trial.events
+            assert not trial._rep_pixel and not trial._rep_integrated
             trial.reset()
 
 
@@ -385,13 +393,18 @@ def test_phase7_ws_ex2_full_payload_and_reject(primary, tmp_path, monkeypatch):
         assert snapshot() == before
         rep = send(85)
         assert (rep["total_reps"], rep["correct_reps"], rep["wrong_reps"]) == (1, 1, 0)
-        for cobb, scope, flag in [(40, "FULL_SPINE_OK", "exercise_locked"),
-                                  (None, "CHEST_INCOMPLETE", "forward_blocked")]:
-            ws.send_json(dict(type="config", exercise_id=2, cobb_deg=cobb, film_scope_status=scope))
-            assert ws.receive_json()["safety"][flag]
-            for elbow in (85, 155, 85):
-                locked = send(elbow)
-                assert locked[flag] and locked["total_reps"] == 0
+        ws.send_json(dict(type="config", exercise_id=2, cobb_deg=40, cobb_uncertainty_deg=5.8, film_scope_status="FULL_SPINE_OK"))
+        ack_advisory = ws.receive_json()["safety"]
+        assert ack_advisory["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY"
+        assert ack_advisory["exercise_locked"] is False
+        assert ack_advisory["acknowledgement_required"] is True
+        assert ack_advisory["cobb_uncertainty_deg"] == 5.8
+
+        ws.send_json(dict(type="config", exercise_id=2, cobb_deg=None, film_scope_status="CHEST_INCOMPLETE"))
+        assert ws.receive_json()["safety"]["forward_blocked"] is True
+        for elbow in (85, 155, 85):
+            locked = send(elbow)
+            assert locked["forward_blocked"] and not locked["exercise_locked"] and locked["total_reps"] == 0
 FINAL_DIR = REPO_ROOT / "results/2026-12-17/final_acceptance"
 TAB3_CROSS_CADENCE_REP = FINAL_DIR / "tab3_ft1_cross_cadence_130views.json"
 TAB2_GATE_C_RECHECKS = tuple(FINAL_DIR / f"tab2_gate_c_recheck_run{i}.json" for i in (1, 2, 3))
@@ -611,13 +624,15 @@ def test_tab2_risk_coverage_report_integrity() -> None:
         assert bounds["expected"] == rep[expected_key]
 
 
-@pytest.mark.parametrize("cobb, locked", [(45.0, True), (30.0, False)])
-def test_ft1_reset_keeps_safety_context(cobb, locked):
+@pytest.mark.parametrize("cobb, tier, ack", [(45.0, "SPECIALIST_REFERRAL_ADVISORY", True), (30.0, "SPECIALIST_REFERRAL_ADVISORY", True), (15.0, "NORMAL", False)])
+def test_ft1_reset_keeps_safety_context(cobb, tier, ack):
     adapter = Ft1WebCoachAdapter(None, None, 6, cobb_deg=cobb, film_scope_status="CHEST_INCOMPLETE")
     before = adapter.coach.safety.copy()
     adapter.reset()
     assert adapter.coach.safety == before
-    assert adapter.coach.safety["exercise_locked"] is locked
+    assert adapter.coach.safety["exercise_locked"] is False
+    assert adapter.coach.safety["safety_tier"] == tier
+    assert adapter.coach.safety["acknowledgement_required"] is ack
     assert adapter.coach.safety["forward_blocked"] is True
 
 

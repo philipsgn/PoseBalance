@@ -1,22 +1,97 @@
 """Deterministic non-clinical safety guardrails for exercise coaching."""
 from __future__ import annotations
+
+import math
 import re
 
-def evaluate_cobb_safety(cobb_deg=None, film_scope_status="FULL_SPINE_OK"):
-    if cobb_deg is None:
-        tier, locked, warning = "UNSCREENED_NORMAL", False, None
-    elif float(cobb_deg) >= 40.0:
-        tier, locked, warning = "LOCKED", True, None
-    elif float(cobb_deg) >= 25.0:
-        tier, locked = "WARNING_BANNER", False
-        warning = "Cobb estimate is 25–40 degrees. Pause for specialist advice before continuing."
-    else:
-        tier, locked, warning = "NORMAL", False, None
+DEFAULT_COBB_UNCERTAINTY_DEG = 6.94
+AAFP_REFERRAL_MILESTONE_DEG = 20.0
+SPECIALIST_REVIEW_NOTE_DEG = 40.0
+
+
+def _clean_uncertainty(val: float | None) -> float:
+    if val is None or isinstance(val, bool):
+        return DEFAULT_COBB_UNCERTAINTY_DEG
+    try:
+        parsed = float(val)
+    except (TypeError, ValueError):
+        return DEFAULT_COBB_UNCERTAINTY_DEG
+    return round(abs(parsed), 2) if math.isfinite(parsed) else DEFAULT_COBB_UNCERTAINTY_DEG
+
+
+def evaluate_cobb_safety(
+    cobb_deg: float | None = None,
+    film_scope_status: str = "FULL_SPINE_OK",
+    cobb_uncertainty_deg: float | None = None,
+) -> dict[str, object]:
+    """Build neutral specialist-referral advisory policy (never hard-locks on AI Cobb).
+
+    Holdout AI Main Cobb MAE is ~6.94 deg relative to the 40 deg AAFP surgical milestone,
+    so AI Cobb estimates must never automatically hard-lock exercises or show red/yellow alarms.
+    Instead, estimates >= 20 deg require explicit user acknowledgement of a neutral referral
+    advisory showing estimated Cobb +/- diagnostic uncertainty. CHEST_INCOMPLETE still blocks
+    unscreened forwarding until a full-spine film is evaluated.
+    """
+    cobb_raw: float | None = None
+    cobb_val: float | None = None
+    if cobb_deg is not None and not isinstance(cobb_deg, bool):
+        parsed = float(cobb_deg)
+        if math.isfinite(parsed):
+            cobb_raw = parsed
+            cobb_val = round(parsed, 2)
+
     incomplete = film_scope_status == "CHEST_INCOMPLETE"
-    return {"safety_tier": tier, "exercise_locked": locked, "warning_banner": warning,
-            "forward_blocked": incomplete,
-            "notice": "Chest film may not show the full spine; coaching is blocked until full-spine screening." if incomplete else None,
-            "cobb_warning_threshold_deg": 25.0, "cobb_lock_threshold_deg": 40.0}
+    unc_val = _clean_uncertainty(cobb_uncertainty_deg) if cobb_raw is not None else None
+
+    if cobb_raw is None:
+        tier = "UNSCREENED_NORMAL"
+        ack_req = False
+        advisory_text = (
+            "Chưa có phim X-quang toàn trục. Có thể tập các bài đối xứng REHAB24-6 trong tầm thoải mái; "
+            "tránh tự ý tập Yoga vặn xoắn sâu khi chưa có đánh giá chuyên khoa."
+        )
+    elif cobb_raw >= AAFP_REFERRAL_MILESTONE_DEG:
+        tier = "SPECIALIST_REFERRAL_ADVISORY"
+        ack_req = True
+        assert unc_val is not None
+        high_note = (
+            f" (tham khảo mốc ≥ {int(SPECIALIST_REVIEW_NOTE_DEG)}° cần khám Chuyên khoa Chấn thương Chỉnh hình sớm)"
+            if cobb_raw >= SPECIALIST_REVIEW_NOTE_DEG
+            else ""
+        )
+        advisory_text = (
+            f"Ước lượng góc Cobb: {cobb_raw:.1f}° ± {unc_val:.1f}° — chạm mốc tham khảo chuyển khám AAFP ≥ 20°{high_note}. "
+            "Do sai số kỹ thuật AI trung bình ~6,9°, hệ thống không tự khóa bài tập; hãy mang phim gốc đi khám chuyên khoa "
+            "và xác nhận đã đọc khuyến nghị này trước khi tập."
+        )
+    else:
+        tier = "NORMAL"
+        ack_req = False
+        assert unc_val is not None
+        advisory_text = (
+            f"Ước lượng góc Cobb: {cobb_raw:.1f}° ± {unc_val:.1f}° (< mốc tham khảo chuyển khám AAFP 20°). "
+            "Tập các bài đối xứng REHAB24-6 trong giới hạn thoải mái và dừng ngay nếu đau."
+        )
+
+    return {
+        "safety_tier": tier,
+        "exercise_locked": False,
+        "warning_banner": None,
+        "forward_blocked": incomplete,
+        "notice": (
+            "Chest film may not show the full spine; coaching is blocked until full-spine screening."
+            if incomplete
+            else None
+        ),
+        "advisory_tone": "neutral",
+        "advisory_text": advisory_text,
+        "acknowledgement_required": ack_req,
+        "cobb_estimate_deg": cobb_val,
+        "cobb_uncertainty_deg": unc_val,
+        "referral_milestone_deg": AAFP_REFERRAL_MILESTONE_DEG,
+        "cobb_warning_threshold_deg": AAFP_REFERRAL_MILESTONE_DEG,
+        "cobb_lock_threshold_deg": None,
+    }
 
 _TWIST = re.compile(r"yoga|twist|xoay|vặn|nắn|manipulat|chiropract|asymmetr|một bên", re.I)
 def check_user_query_safety(text):

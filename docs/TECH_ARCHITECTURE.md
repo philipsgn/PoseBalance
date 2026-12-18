@@ -20,7 +20,7 @@ Same filtered frame indices for all three paths, edge windows and one-thread CPU
 
 **Phase 7 · IN_PROGRESS (0-GPU diagnostics DONE; GPU finetunes pending)** — Local deployment replay, 130 views, 1-thread FT-1 edge. Native / 34 / 55 ms raw counts 2044 / 2045 / 2075 vs 2144 view-reps. After valid-mask filtering 2026 / 2027 / 2065. Clean GT 2114 (15 masked per camera), filtered MAE 3.000 / 2.992 / 2.731 reps per view. NB2 test NLL / ECE-15 / Macro-F1 at T=1: 0.9620 / 0.1598 / 0.5057. Keep raw. WebSocket Ex2 primary and fallback pass with mocked inference. Solo n = 1, Branch 5C OPEN. Live accuracy and participant independence UNVERIFIED.
 
-scripts/audit_tab3_rep_ground_truth.py uses cached valid_mask as a rejection proxy. Only the integration tests send JPEGs via /ws/tab3/coach. Rejected frames carry coach=null and preserve buffers. At Cobb >= 40° exercise_locked applies, CHEST_INCOMPLETE sets forward_blocked.
+scripts/audit_tab3_rep_ground_truth.py uses cached valid_mask as a rejection proxy. Only the integration tests send JPEGs via /ws/tab3/coach. Rejected frames carry coach=null and preserve buffers. At Cobb >= 20° SPECIALIST_REFERRAL_ADVISORY requires user acknowledgement_required with exercise_locked=false, while CHEST_INCOMPLETE sets forward_blocked=true.
 
 **Phase 6 `AcademyMediaSlot` Contract (Implemented after `0d8d278`):** Additive media fields on Academy items inside `PortalContentPayload` (`media_url` authored as `/assets/...` and rewritten to `./assets/...` by `scripts/build_gh_pages.py`, `poster_url`, `media_type` in `webm_loop | webp_anim | ai_video_slot`, `media_status` in `BUILT_IN_VERIFIED | EXTERNAL_AI_SLOT_OPTIONAL`, `alt_vi`). Client playback enforces `preload="none"`, `IntersectionObserver` viewport gating, `visibilitychange` auto-pause, and `prefers-reduced-motion` static poster fallback with identical behavior across FastAPI and GitHub Pages `_site/`. Zero edits to the 6 locked Phase 4 FT-1 files.
 
@@ -371,7 +371,7 @@ PoseBalance/
 ### 3.4. Tab 3 — Causal 2D-to-3D Calibration & `REHAB24-6` Coach (`src/tab3_coach/`)
 - **Domain-Matched Training Data (`REHAB24-6`):** Extracts 2D `COCO-17` inputs directly from the `130` `30fps` MP4 videos (`Camera17-30fps.mp4` `1920×1080` and `Camera18-30fps-transposed.mp4` upright `1080×1920` [`0°` extra rotation, all `65/65` recordings matched with documented tail clipping, `373,066` total frames]) using **`MediaPipeTasksRunner(model_variant="full", num_poses=2)` + `PersonTracker`** when `extra_person==3` (`63` reps) — keeping `2d_joints.zip` strictly as **Oracle-2D** (`11.1910° MAE / 19.2378° RMSE` raw baseline across `126,808` clean frames) — aligned against `30fps` **`3D MoCap`**, masking all **`15` full repetitions marked `mocap_erroneous = 1`** (`11` in Ex3, `4` in Ex6 in `PM_113`/`PM_121`) via `loss_weight = 0` from calibration loss while reporting downstream rep-correctness `F1` across **`1,057` clean-MoCap reps**.
 - **Causal Architecture Constraint:** Compact causal sliding-window (`W = 21`, `D = 24` `[9 angles/180, 9 vis confidences, 6 exercise one-hot]`, zero future lookahead) residual network (**`Residual MLP`** / `Causal TCN` / small unidirectional `GRU` — explicitly **NO Transformer**) predicting residual $\Delta\theta_t$ over the `9` strictly **2D-observable joint angles** (`left/right elbow, shoulder, hip, knee` + `trunk_tilt_deg`, zero axial rotation).
-- **`Kinematic State-Machine`, `Smart Mirror 3-Column UX` (`WorkoutSetTracker`), `3D Anatomy .webm Loops` & `Safety Guardrails`:** Supports all `6` verified `REHAB24-6` exercises (`1: Arm Abduction`, `2: Arm V-W`, `3: Elevated Push-ups [90° profile]`, `4: Leg Abduction`, `5: Leg Lunge`, `6: Squats`). Instead of real-time WebGL (`Three.js` removed to protect CPU/RAM), Tab 1 (`4` steps) and Tab 3 (`6` exercises) render a **3-Column layout**: Left panel plays offline pre-rendered `480×480` `3–4s` `.webm` 3D Anatomy Motion Loops (`<video autoplay loop muted playsinline>` mapped via `web/static/assets/anatomy_loops/<id>.webm` from `REHAB24-6` `3d_joints.zip` and Tab 1 skeleton keyframes + `0°`/`90°` camera cues); Center panel renders live COCO-17 skeleton, angle pill-badges (`°`), corrective arrows, and `Rep X/Y · đúng A · sai B`; Right panel renders numbered `① ② ③` checkpoint cards (`XANH/ĐỎ/XÁM`). Runs `< 0.5 ms` `set_analytics.py` (`WorkoutSetTracker`: `10–15 Hz` Left/Right waveform, asymmetric `1`-hand-up/`1`-hand-down `2.0s` gesture, `Chart.js` Post-Set Summary); enforces unscreened fallback (`cobb_max_deg = null` -> `UNSCREENED_NORMAL` with persistent reminder) plus 3 screened Cobb tiers (`< 25°` `NORMAL`, `25°–40°` red warning banner `WARNING_BANNER`, `>= 40°` hard lockout `LOCKED` via **`cobb_lock_threshold_deg = 40.0`**), and warns against deep `Yoga` spinal twists / asymmetric routines.
+- **`Kinematic State-Machine`, `Smart Mirror 3-Column UX` (`WorkoutSetTracker`), `3D Anatomy .webm Loops` & `Safety Guardrails`:** Supports all `6` verified `REHAB24-6` exercises (`1: Arm Abduction`, `2: Arm V-W`, `3: Elevated Push-ups [90° profile]`, `4: Leg Abduction`, `5: Leg Lunge`, `6: Squats`). Instead of real-time WebGL (`Three.js` removed to protect CPU/RAM), Tab 1 (`4` steps) and Tab 3 (`6` exercises) render a **3-Column layout**: Left panel plays offline pre-rendered `480×480` `3–4s` `.webm` 3D Anatomy Motion Loops (`<video autoplay loop muted playsinline>` mapped via `web/static/assets/anatomy_loops/<id>.webm` from `REHAB24-6` `3d_joints.zip` and Tab 1 skeleton keyframes + `0°`/`90°` camera cues); Center panel renders live COCO-17 skeleton, angle pill-badges (`°`), corrective arrows, and `Rep X/Y · đúng A · sai B`; Right panel renders numbered `① ② ③` checkpoint cards (`XANH/ĐỎ/XÁM`). Runs `< 0.5 ms` `set_analytics.py` (`WorkoutSetTracker`: `10–15 Hz` Left/Right waveform, asymmetric `1`-hand-up/`1`-hand-down `2.0s` gesture, `Chart.js` Post-Set Summary); enforces unscreened fallback (`cobb_max_deg = null` -> `UNSCREENED_NORMAL` with persistent reminder), `< 20°` `NORMAL`, and neutral specialist-referral advisory at AAFP referral milestones (`>= 20°` / urgent review note at `>= 40°` -> `SPECIALIST_REFERRAL_ADVISORY` displaying estimated Cobb ± `cobb_uncertainty_deg` with `acknowledgement_required = true`, zero AI Cobb hard lock / red alarm because holdout MAE is `~6.94°`, keeping `CHEST_INCOMPLETE` `forward_blocked` intact), and warns against deep `Yoga` spinal twists / asymmetric routines.
 
 ### 3.5. Asynchronous Vietnamese AI Advisor, `SpineProfile` & Offline PDF (`src/advisor/`)
 - Bounded background queue (`queue.Queue` / `asyncio.Queue`) off the vision thread; persists local `SpineProfile` records linking Tab 1 ↔ Tab 2 reconciliation (software-correctness check only), exports deterministic Vietnamese PDF reports via `fpdf2`, and defaults to deterministic Vietnamese **`template fallback`** grounded in Tab 1–3 JSON metrics and disclaimers.
@@ -487,8 +487,12 @@ PoseBalance/
   "schema": "ExerciseCoachOutput",
   "dataset_grounding": "REHAB24-6",
   "exercise": "Arm V-W",
-  "cobb_warning_threshold_deg": 25.0,
-  "cobb_lock_threshold_deg": 40.0,
+  "referral_milestone_deg": 20.0,
+  "cobb_warning_threshold_deg": 20.0,
+  "cobb_uncertainty_deg": 6.94,
+  "acknowledgement_required": false,
+  "advisory_tone": "neutral",
+  "cobb_lock_threshold_deg": null,
   "safety_tier": "NORMAL",
   "exercise_locked": false,
   "observable_2d_angle_deg": 141.2,
@@ -545,6 +549,8 @@ PoseBalance/
   },
   "tab2_xray": {
     "cobb_max_deg": 18.7,
+    "cobb_uncertainty_deg": 6.94,
+    "acknowledgement_required": false,
     "convexity_direction": "Lồi Phải",
     "safety_tier": "NORMAL"
   },
@@ -711,3 +717,41 @@ Pair 5 folds × seeds 42/123/777 × 2 arms, same CLAHE, affine phone augmentatio
 CPU exit requires real split preflight, Python310 pytest test_tab2_phase7f, venv deployment/web tests, verify_docs --stage all, JS syntax and scan tests, Pages build and git diff --check. GPU metrics UNVERIFIED. Solo n=1 and Branch 5C OPEN remain unchanged.
 
 **PREFLIGHT_VERIFIED / GPU_PENDING** · Local Python 3.10, torch 2.0.0+cpu, timm 1.0.30. Both source and unpacked Notebook 07 reproduced the same real training-image CPU backward check (random initialization, loss 42.423836, gradient norm 423.193665). Validation sizes 77/77/77/77/76. Split LF SHA-256 `a73cbea4cd1d584b6e4b55ea31bd744edb678987ce195a5b0ea854ce12af3d35`. No holdout scoring. Six Phase 7f tests passed. Evidence in `results/phase7f/preflight.json`. Run private Notebook 07 with one T4, Internet on and AASCE attached. Resume completed folds from the matching diagnostics archive only. Preserve the holdout marker across sessions. GPU probe, CV, candidate parity and laptop latency remain UNVERIFIED.
+
+### Phase 7f · 2026-12-18 · HOLD_CV_VERIFIED · deploy: false
+
+This result supersedes GPU_PENDING above. Private Kaggle run `phanphat/notebook505e52bb81` used one visible Tesla T4, torch 2.11.0+cu130 and timm 1.0.30. Final log timestamp 11,440.76 s (3 h 10 min 41 s, including notebook overhead). Preflight passed (loss 42.423836, gradient norm 421.443939). Two AMP probe updates passed, peak allocated 2,158,610,432 bytes (2.010 GiB) during probe only. Full training peak UNVERIFIED. All 900 epochs and 35,100 optimizer updates accounted for, no reported NaN, Inf or OOM.
+Frozen split LF SHA-256 `a73cbea4cd1d584b6e4b55ea31bd744edb678987ce195a5b0ea854ce12af3d35`. Validated 384 grouped CV images (77/77/77/77/76 validation), 97 held out, no overlap under the filename grouping rule. Local image, label, source and solver digests match. The 30 fold JSON records match cv.json and all 30 checkpoint hashes, strict loads and tensor finiteness checks passed. Replayed decide(rows) on CPU from recorded metrics. Both runs returned passed=false, seed=null, deploy=false. All means match. Two seed SDs differ by 1.11e-16 from floating-point rounding. No independent retraining or inference rescoring.
+ZIP integrity passed (64/64 entries). Full paired fold records and seed dispersions are local only.
+
+Equal-weight fold mean per seed, then mean ± sample SD across 42/123/777. Changes are candidate minus control.
+
+| Metric | Control 0 | Candidate 0.25 | Change |
+|---|---:|---:|---:|
+| Main_Cobb_MAE | 9.7519 ± 0.9376 | 10.5365 ± 0.6081 | +0.7846 |
+| PT_Cobb_MAE | 8.9609 ± 0.8991 | 9.8286 ± 0.6545 | +0.8677 |
+| TL_Cobb_MAE | 11.3461 ± 1.0917 | 11.3934 ± 0.1912 | +0.0474 |
+| NME | 0.02244173 ± 0.00000441 | 0.02290161 ± 0.00035248 | +0.00045988 |
+| SMAPE | 28.5635 ± 2.0317 | 29.1068 ± 0.8875 | +0.5433 |
+| Convexity_Accuracy (%) | 91.9287 ± 0.2649 | 92.5393 ± 0.3983 | +0.6106 pp |
+
+| Seed | Main MAE (°) | PT (°) | TL (°) | NME | SMAPE | Convexity (%) | Main wins |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 42 | 10.7741 → 11.1417 | 9.9122 → 10.4454 | 12.5896 → 11.2070 | 0.022437 → 0.022711 | 30.3901 → 29.1870 | 92.1941 → 92.4539 | 2/5 |
+| 123 | 8.9320 → 10.5422 | 8.1250 → 9.8984 | 10.5453 → 11.5891 | 0.022443 → 0.023308 | 26.3752 → 29.9514 | 91.9275 → 92.1907 | 1/5 |
+| 777 | 9.5496 → 9.9255 | 8.8456 → 9.1421 | 10.9034 → 11.3842 | 0.022445 → 0.022685 | 28.9251 → 28.1819 | 91.6644 → 92.9733 | 2/5 |
+
+Paired changes for each zero-based fold. Each cell gives ΔMain (°) / ΔNME / ΔConvexity (percentage points).
+
+| Fold | Seed 42 | Seed 123 | Seed 777 |
+|---|---:|---:|---:|
+| 0 | +1.7098 / +0.000272 / -1.299 | +2.7708 / +0.002418 / +1.299 | -1.3047 / +0.000879 / +0.000 |
+| 1 | +1.8694 / +0.001597 / +0.000 | -1.2019 / -0.000350 / -1.299 | +0.8903 / -0.000559 / +2.597 |
+| 2 | -1.9028 / +0.000093 / +2.597 | +1.8956 / +0.000644 / +1.299 | -1.3304 / +0.000959 / +1.299 |
+| 3 | -1.7175 / -0.000697 / +0.000 | +1.8839 / +0.000136 / -1.299 | +1.2913 / -0.000218 / -1.299 |
+| 4 | +1.8795 / +0.000108 / +0.000 | +2.7028 / +0.001477 / +1.316 | +2.3333 / +0.000142 / +3.947 |
+
+Main worsened for all three seed means and 10/15 pairs. Fold 4 worsened for all seeds (+2.3052° mean), accounting for 58.8% of the net increase. NME worsened in 11/15 pairs. Convexity passed on average (7 wins, 4 ties, 4 losses). Improved direction classification alone cannot satisfy the joint gate. The loss constrains normalized vectors while evaluation uses pixel geometry. This mismatch is a hypothesis, not an established cause.
+The log confirms CV HOLD. No candidate refit, holdout scoring, export, parity or laptop benchmark. Keep deployed HRNet-W18 FP32 SHA-256 `d5a7826d4a205917ca8a1d0c351d89b695d24c6452eecc3463203475f0b28b9d`. Evidence in `results/phase7f/audit_18_12/gate_cpu.json` and `results/phase7f/kaggle_output_18_12/`. Phase 7e HOLD_VERIFIED, Branch 5C OPEN, solo n=1 and clinical validity UNVERIFIED remain unchanged.
+
+**Focus Studio · 2026-12-18** Dark peripheral panels surround unblurred live overlays. Tab 1 prioritizes Vietnamese voices, suppresses queued adjustments and announces hold entry once per attempt. Tab 3 uses shared mute, rep feedback and camera guards for profile and socket locks. Branch 5C OPEN. Physical webcam latency and speaker playback for this revision remain UNVERIFIED.

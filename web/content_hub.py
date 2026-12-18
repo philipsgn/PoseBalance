@@ -176,7 +176,7 @@ CURATED_ARTICLES: list[dict[str, Any]] = [
         "category": "Hình ảnh học X-Quang",
         "title": "Góc Cobb là gì? Vì sao phim chụp phổi (CHEST) không thay thế phim toàn trục",
         "summary": (
-            "Hiểu rõ các ngưỡng góc Cobb (<10°, 25–40°, >=40°), lý do bác sĩ cần nhìn đủ 17 đốt sống T1–L5 "
+            "Hiểu rõ các mốc tham khảo chuyển khám AAFP (<10°, 20°, >=40°), lý do bác sĩ cần nhìn đủ 17 đốt sống T1–L5 "
             "và giới hạn của phim chụp thiếu đoạn."
         ),
         "read_time_min": 5,
@@ -321,7 +321,7 @@ CURATED_ARTICLES: list[dict[str, Any]] = [
                 "body": (
                     "Khi tập đúng kỹ thuật, nhịp độ cần chậm rãi và có kiểm soát thay vì dùng đà giật cục. "
                     "Nếu một bên vai luôn bị kéo cao hơn bên kia khi đưa tay lên, hãy giảm biên độ xuống mức hai tay vẫn giữ ngang bằng nhau. "
-                    "Đặc biệt với người đã có hồ sơ xác nhận góc Cobb từ 25–40 độ cần tuân thủ sát dặn dò bác sĩ, và nếu góc Cobb từ 40 độ trở lên thì phải ngưng hoàn toàn việc tự tập theo hướng dẫn chung."
+                    "Đặc biệt với người đã có hồ sơ xác nhận góc Cobb chạm mốc chuyển khám AAFP (từ 20° hoặc từ 40° cần khám sớm) cần tuân thủ sát dặn dò bác sĩ và tránh tự tập động tác vặn xoắn mạnh."
                 ),
             },
             {
@@ -403,7 +403,7 @@ CURATED_NEWS_FALLBACK: list[dict[str, Any]] = [
                 "heading": "Ý nghĩa với việc tự tập luyện an toàn tại nhà",
                 "body": (
                     "Nhờ đối chiếu góc 2D từ webcam với chuẩn đo phòng lab 3D MoCap [6], người tập nhận được phản hồi trực quan khi vai bị lệch cao hoặc tập quá nhanh dùng đà. "
-                    "Những người có góc Cobb >= 40 độ vẫn luôn được yêu cầu ngưng tập tự do và khám chuyên khoa Chấn thương Chỉnh hình."
+                    "Với góc Cobb ước lượng chạm mốc chuyển khám AAFP (≥ 20° hoặc ≥ 40°), hệ thống hiển thị ước lượng ± độ bất định để người dùng chủ động khám chuyên khoa Chấn thương Chỉnh hình thay vì tự khóa bằng AI."
                 ),
             }
         ],
@@ -510,7 +510,7 @@ SCOLIOSIS_FAQS: list[dict[str, str]] = [
         "question": "Góc Cobb là gì và vì sao phim chụp phổi (CHEST) không đo thay phim toàn trục?",
         "answer": (
             "Góc Cobb đo độ nghiêng giữa hai đốt sống giới hạn trên và dưới của đường cong, yêu cầu nhìn trọn 17 đốt sống T1–L5. "
-            "Phim chụp phổi hoặc phim tách vùng thường bị cắt mất đoạn thắt lưng nên hệ thống chỉ hiển thị cảnh báo phạm vi cục bộ và không mở khóa bài tập Tab 3."
+            "Phim chụp phổi hoặc phim tách vùng thường bị cắt mất đoạn thắt lưng nên hệ thống chỉ hiển thị cảnh báo phạm vi cục bộ và chặn chuyển tiếp dữ liệu phim chưa đủ toàn trục sang Tab 3."
         ),
     },
     {
@@ -528,10 +528,10 @@ SCOLIOSIS_FAQS: list[dict[str, str]] = [
         ),
     },
     {
-        "question": "Khi nào hệ thống cảnh báo đỏ hoặc khóa hoàn toàn bài tập tại nhà?",
+        "question": "Ứng dụng xử lý như thế nào khi góc Cobb ước lượng chạm mốc chuyển khám?",
         "answer": (
-            "Với góc Cobb trong khoảng 25–40 độ, cảnh báo đỏ thận trọng luôn hiển thị và nhắc tránh bài tập lệch một bên. "
-            "Khi góc Cobb ước lượng từ 40 độ trở lên, Tab 3 sẽ khóa hoàn toàn hướng dẫn tập tự do và điều hướng bạn đi khám chuyên khoa ngay."
+            "Vì ước lượng góc Cobb từ AI có sai số trung bình khoảng ±6,9°, ứng dụng không hiển thị cảnh báo đỏ hay tự khóa bài tập chỉ dựa trên số đo AI. "
+            "Khi đạt mốc tham khảo chuyển khám AAFP (từ 20°, đặc biệt lưu ý khám sớm từ 40°), hệ thống hiện khuyến nghị khám trung tính kèm ước lượng ± độ bất định và yêu cầu xác nhận đã đọc trước khi mở gương tập."
         ),
     },
 ]
@@ -579,7 +579,7 @@ ACADEMY = {
         ],
         "note": "Chọn tư thế thoải mái. Nếu thấy chóng mặt hoặc khó chịu, hãy dừng và thở tự nhiên.",
     },
-    "safety": "Tránh tư thế yoga vặn xoắn sâu và bài tập bất đối xứng. Với động tác từng bên, đổi bên đều nhau. Dừng nếu đau. Từ 25° đến dưới 40° Cobb, ứng dụng cảnh báo đỏ và vẫn cho tập. Từ 40° trở lên, ứng dụng khóa tập luyện.",
+    "safety": "Tránh tư thế yoga vặn xoắn sâu và bài tập bất đối xứng. Với động tác từng bên, đổi bên đều nhau. Dừng nếu đau. Vì sai số ước lượng Cobb AI khoảng ±6,9°, khi đạt mốc chuyển khám AAFP (từ 20°, lưu ý khám sớm từ 40°), hệ thống chỉ hiện khuyến nghị khám trung tính kèm độ bất định và yêu cầu xác nhận đã đọc.",
     "exercises": [
         {**_loop("arm_abduction", "Hai tay dang ngang rồi hạ xuống."), "id": 1, "name": "Arm Abduction", "title": "Dang tay ngang",
          "focus": "Cơ bụng chéo giữ thân thẳng khi vai mở.", "breath": "Thở ra khi dang hai tay, hít vào khi hạ tay."},

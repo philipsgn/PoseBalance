@@ -328,10 +328,12 @@ def test_websocket_tab3_coach_and_tab1_posture(tmp_path: Path) -> None:
                     "use_calibrator": True,
                 }
             )
-            ack_locked = ws.receive_json()
-            assert ack_locked["type"] == "config_ack"
-            assert ack_locked["safety"]["exercise_locked"] is True
-            assert ack_locked["baseline_badge"] == "Baseline v1 · Cross-View đang tối ưu"
+            ack_advisory = ws.receive_json()
+            assert ack_advisory["type"] == "config_ack"
+            assert ack_advisory["safety"]["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY"
+            assert ack_advisory["safety"]["acknowledgement_required"] is True
+            assert ack_advisory["safety"]["exercise_locked"] is False
+            assert ack_advisory["baseline_badge"] == "Baseline v1 · Cross-View đang tối ưu"
 
             ws.send_json(
                 {
@@ -391,7 +393,8 @@ def test_academy_offline_content() -> None:
     for move in academy["exercises"]:
         assert move["focus"] and all(s in move["breath"].lower() for s in ("hít vào", "thở ra"))
     text = json.dumps(academy, ensure_ascii=False).lower()
-    assert all(s in text for s in ("iap", "360°", "25°", "40°", "unverified", "khóa tập luyện"))
+    assert all(s in text for s in ("iap", "360°", "20°", "40°", "unverified", "xác nhận đã đọc"))
+    assert "cảnh báo đỏ" not in text and "khóa tập luyện" not in text
     assert not re.search(r"(?<![^\W\d_])(?:cm|mm)\b|phác đồ điều trị|chẩn đoán ngang bằng|"
                          r"đầu tiên tại việt nam|chữa khỏi|thay thế bác sĩ", text)
     assert "chẩn đoán" not in text.replace("không thay thế chẩn đoán của bác sĩ", "")

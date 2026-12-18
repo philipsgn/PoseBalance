@@ -103,17 +103,24 @@ def run(model_dir: Path, geometry_path: Path, cache_path: Path, dimensions_path:
         gc.collect()
 
     boundary = {}
-    for degree in (24.999, 25.0, 39.999, 40.0):
+    for degree in (19.999, 20.0, 39.999, 40.0):
         state = evaluate_cobb_safety(degree)
         boundary[str(degree)] = state
-    locked_coach = ExerciseCoach(6, cobb_deg=40.0)
     pattern = np.asarray([[165, 165, 40, 40, 165, 165, k, k, 15]
                           for k in (170, 125, 88, 130, 170)], dtype=np.float32)
+    advisory_coach = ExerciseCoach(6, cobb_deg=40.0)
     for angles in pattern:
-        locked_result = locked_coach.update(angles)
-    if not locked_result["exercise_locked"] or locked_result["total_reps"] != 0:
-        raise ValueError("40-degree Cobb lockout did not block exercise coaching")
-    if not boundary["40.0"]["exercise_locked"] or boundary["39.999"]["exercise_locked"]:
+        advisory_result = advisory_coach.update(angles)
+    if advisory_result["exercise_locked"] or advisory_result["safety_tier"] != "SPECIALIST_REFERRAL_ADVISORY":
+        raise ValueError("Cobb >= 20 must use neutral SPECIALIST_REFERRAL_ADVISORY without exercise_locked")
+    blocked_coach = ExerciseCoach(6, film_scope_status="CHEST_INCOMPLETE")
+    for angles in pattern:
+        blocked_result = blocked_coach.update(angles)
+    if not blocked_result["forward_blocked"] or blocked_result["total_reps"] != 0:
+        raise ValueError("CHEST_INCOMPLETE film scope gate did not block exercise coaching")
+    if (boundary["19.999"]["acknowledgement_required"] or not boundary["20.0"]["acknowledgement_required"]
+            or boundary["40.0"]["exercise_locked"]
+            or boundary["40.0"]["safety_tier"] != "SPECIALIST_REFERRAL_ADVISORY"):
         raise ValueError("Cobb safety boundary drifted")
 
     config_summary = {}

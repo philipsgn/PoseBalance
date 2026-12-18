@@ -1,3 +1,8 @@
+**Step 0 Claims Audit & Neutral Guardrail Refactor (2026-12-18, 0 GPU):**
+1. **Guardrail Refactor (`AGENTS.md`, `PRD.md`, `verify_docs.py`, `safety_guardrails.py`, `src/advisor/*`, `web/*`):** Removed red/yellow AI Cobb warning banners (`25°–40°`) and automated AI Cobb hard lockouts (`>= 40°`), replacing them with a **neutral specialist-referral advisory** (`SPECIALIST_REFERRAL_ADVISORY`) displaying estimated Cobb ± uncertainty (`cobb_uncertainty_deg`, fallback holdout MAE `6.94°`) and requiring explicit user acknowledgement (`xác nhận đã đọc`) at AAFP milestones (`>= 20°`, with urgent specialist review noted at `>= 40°`) — because holdout AI Cobb MAE is `6.9357°` (`18.56%` flip rate at `40°`, `50.0%` within `±5°`) and AAFP `10° / 20° / 40°` thresholds are referral milestones. Kept `CHEST_INCOMPLETE` (`forward_blocked`), `Yoga` twist guard, and `6/6` Phase 4 SHA-256 locks intact.
+2. **Step 0 Claims Audit (`scripts/audit_step0_claims_table.py`, `results/2026-12-18/step0_claims_audit/`):** (a) **Tab 1 (`Scoliosis1K-Pose`):** Deployed `0.5057` is single seed 43 only; representative 3-seed `ST-GCN-lite` Macro-F1 is **`0.4759 ± 0.0774`** (`[0.3880, 0.5057, 0.5339]`), constant-Positive floor is `0.2392`, `ECE-15 = 0.1598` (`T = 1.0`), **AUROC Positive-vs-Rest = `0.8134`** (Neutral OvR `0.4914`), **Sensitivity @ Spec ≥ 80% = `0.6611`**, **@ Spec ≥ 90% = `0.4200`** (`TEST_SET n=749` was previously used in prior-shift/calibration diagnostics and has `55.94% Positive` shifted prior); (b) **Tab 2 (`AASCE`, 97 holdout):** Main Cobb MAE `6.9357°`, Spearman NME vs Main error `ρ = 0.3897`, per-band AAFP MAE `3.74° (<10°) / 17.33° (10–20°) / 5.81° (20–40°) / 5.00° (≥40°)`, boundary flip rates `3.09% (10°) / 13.40% (20°) / 18.56% (40°)` (`4-tier` exact `67.01%`), `94.85%` convexity vs 68-landmark GT (not independent radiologist labels), Gate C `≤ 1,000 ms` pre-locked (`650.61–863.91 ms`); (c) **Tab 3 (`REHAB24-6`):** Out-of-subject `60` Cross-View / `30` LOSO folds separate strictly from `130`-view deployment replay (runtime cadence only, ~0.25–0.5 rep Count MAE delta, `PM_008` `29→28` 1 rep, `Squats live 10/10` is `solo n = 1`); FT-1 out-of-subject `c17→c18` paired subject CI includes `0` (`chưa chứng minh lợi ích hiệu chỉnh`), Squats NB4 raw MAE is `26.30°` (`34.14° c18→c17`, while FT-1 Cross-View Form F1 clean is `0.3395 → 0.5062`, CI `[+0.0900, +0.2356]`), Phase 7d/7e outcomes are consistent with (*phù hợp với*) FSM/2D projection bottlenecks rather than causal proof.
+3. **Phase 8 Protocol Locked (No Kaggle Push Before Review):** `Tab 1` model selection strictly via 5-fold CV over `744` train sequences (`3` seeds; mirror augmentation marked as *giả thuyết cần kiểm chứng*), `VALIDATION_SET (149)` calibration-only, `TEST_SET (749)` scored strictly ONCE on CV winner.
+
 Phase 5 Tab 1 uses rule-based framing, stillness and step transitions for the five-step webcam scan. Guided Scan v2 adds rear standing, median/IQR posture measurements and a webcam gait motion check with an explicit skip. The summary pairs completed posture measurements with local browser images. Model softmax is shown as a score. Live accuracy, volunteer repeatability and rear-bend clinical validity remain UNVERIFIED for this revision.
 
 **Phase 7d · HOLD_VERIFIED (2026-12-17)** — Keep B0 + FT-1. Private Kaggle run `phanphat/17-12-phase7d`, 18/18 inner fits, Tesla T4 ×1, 529.0 s notebook measurement (0.147 T4-h before packaging). At 34 ms, Ex4 c17→c18 MAE 6.222 → 6.361 (3/9 people improved, 0/3 cadences improved). Ex5 pooled MAE 10.704 → 9.019 (6/8 improved) but extras 12.67 → 18.33 per seed and matched specificity 0.4803 → 0.4758. No isolated export, outer scoring, refit or runtime change. Branch 5C OPEN, solo n = 1, clinical validity and Tab 1 subject-disjointness UNVERIFIED.
@@ -457,3 +462,41 @@ Pair 5 folds × seeds 42/123/777 × 2 arms, same CLAHE, affine phone augmentatio
 CPU exit requires real split preflight, Python310 pytest test_tab2_phase7f, venv deployment/web tests, verify_docs --stage all, JS syntax and scan tests, Pages build and git diff --check. GPU metrics UNVERIFIED. Solo n=1 and Branch 5C OPEN remain unchanged.
 
 **PREFLIGHT_VERIFIED / GPU_PENDING** · Local Python 3.10, torch 2.0.0+cpu, timm 1.0.30. Both source and unpacked Notebook 07 reproduced the same real training-image CPU backward check (random initialization, loss 42.423836, gradient norm 423.193665). Validation sizes 77/77/77/77/76. Split LF SHA-256 `a73cbea4cd1d584b6e4b55ea31bd744edb678987ce195a5b0ea854ce12af3d35`. No holdout scoring. Six Phase 7f tests passed. Evidence in `results/phase7f/preflight.json`. Run private Notebook 07 with one T4, Internet on and AASCE attached. Resume completed folds from the matching diagnostics archive only. Preserve the holdout marker across sessions. GPU probe, CV, candidate parity and laptop latency remain UNVERIFIED.
+
+### Phase 7f · 2026-12-18 · HOLD_CV_VERIFIED · deploy: false
+
+This result supersedes GPU_PENDING above. Private Kaggle run `phanphat/notebook505e52bb81` used one visible Tesla T4, torch 2.11.0+cu130 and timm 1.0.30. Final log timestamp 11,440.76 s (3 h 10 min 41 s, including notebook overhead). Preflight passed (loss 42.423836, gradient norm 421.443939). Two AMP probe updates passed, peak allocated 2,158,610,432 bytes (2.010 GiB) during probe only. Full training peak UNVERIFIED. All 900 epochs and 35,100 optimizer updates accounted for, no reported NaN, Inf or OOM.
+Frozen split LF SHA-256 `a73cbea4cd1d584b6e4b55ea31bd744edb678987ce195a5b0ea854ce12af3d35`. Validated 384 grouped CV images (77/77/77/77/76 validation), 97 held out, no overlap under the filename grouping rule. Local image, label, source and solver digests match. The 30 fold JSON records match cv.json and all 30 checkpoint hashes, strict loads and tensor finiteness checks passed. Replayed decide(rows) on CPU from recorded metrics. Both runs returned passed=false, seed=null, deploy=false. All means match. Two seed SDs differ by 1.11e-16 from floating-point rounding. No independent retraining or inference rescoring.
+ZIP integrity passed (64/64 entries). Full paired fold records and seed dispersions are local only.
+
+Equal-weight fold mean per seed, then mean ± sample SD across 42/123/777. Changes are candidate minus control.
+
+| Metric | Control 0 | Candidate 0.25 | Change |
+|---|---:|---:|---:|
+| Main_Cobb_MAE | 9.7519 ± 0.9376 | 10.5365 ± 0.6081 | +0.7846 |
+| PT_Cobb_MAE | 8.9609 ± 0.8991 | 9.8286 ± 0.6545 | +0.8677 |
+| TL_Cobb_MAE | 11.3461 ± 1.0917 | 11.3934 ± 0.1912 | +0.0474 |
+| NME | 0.02244173 ± 0.00000441 | 0.02290161 ± 0.00035248 | +0.00045988 |
+| SMAPE | 28.5635 ± 2.0317 | 29.1068 ± 0.8875 | +0.5433 |
+| Convexity_Accuracy (%) | 91.9287 ± 0.2649 | 92.5393 ± 0.3983 | +0.6106 pp |
+
+| Seed | Main MAE (°) | PT (°) | TL (°) | NME | SMAPE | Convexity (%) | Main wins |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 42 | 10.7741 → 11.1417 | 9.9122 → 10.4454 | 12.5896 → 11.2070 | 0.022437 → 0.022711 | 30.3901 → 29.1870 | 92.1941 → 92.4539 | 2/5 |
+| 123 | 8.9320 → 10.5422 | 8.1250 → 9.8984 | 10.5453 → 11.5891 | 0.022443 → 0.023308 | 26.3752 → 29.9514 | 91.9275 → 92.1907 | 1/5 |
+| 777 | 9.5496 → 9.9255 | 8.8456 → 9.1421 | 10.9034 → 11.3842 | 0.022445 → 0.022685 | 28.9251 → 28.1819 | 91.6644 → 92.9733 | 2/5 |
+
+Paired changes for each zero-based fold. Each cell gives ΔMain (°) / ΔNME / ΔConvexity (percentage points).
+
+| Fold | Seed 42 | Seed 123 | Seed 777 |
+|---|---:|---:|---:|
+| 0 | +1.7098 / +0.000272 / -1.299 | +2.7708 / +0.002418 / +1.299 | -1.3047 / +0.000879 / +0.000 |
+| 1 | +1.8694 / +0.001597 / +0.000 | -1.2019 / -0.000350 / -1.299 | +0.8903 / -0.000559 / +2.597 |
+| 2 | -1.9028 / +0.000093 / +2.597 | +1.8956 / +0.000644 / +1.299 | -1.3304 / +0.000959 / +1.299 |
+| 3 | -1.7175 / -0.000697 / +0.000 | +1.8839 / +0.000136 / -1.299 | +1.2913 / -0.000218 / -1.299 |
+| 4 | +1.8795 / +0.000108 / +0.000 | +2.7028 / +0.001477 / +1.316 | +2.3333 / +0.000142 / +3.947 |
+
+Main worsened for all three seed means and 10/15 pairs. Fold 4 worsened for all seeds (+2.3052° mean), accounting for 58.8% of the net increase. NME worsened in 11/15 pairs. Convexity passed on average (7 wins, 4 ties, 4 losses). Improved direction classification alone cannot satisfy the joint gate. The loss constrains normalized vectors while evaluation uses pixel geometry. This mismatch is a hypothesis, not an established cause.
+The log confirms CV HOLD. No candidate refit, holdout scoring, export, parity or laptop benchmark. Keep deployed HRNet-W18 FP32 SHA-256 `d5a7826d4a205917ca8a1d0c351d89b695d24c6452eecc3463203475f0b28b9d`. Evidence in `results/phase7f/audit_18_12/gate_cpu.json` and `results/phase7f/kaggle_output_18_12/`. Phase 7e HOLD_VERIFIED, Branch 5C OPEN, solo n=1 and clinical validity UNVERIFIED remain unchanged.
+
+**Focus Studio · 2026-12-18** Workspace Focus Studio applies to all three tabs. Live cues are separate from photo retake prompts. Solo n=1, Branch 5C OPEN. Branch 5C OPEN. Physical webcam latency and speaker playback for this revision remain UNVERIFIED.

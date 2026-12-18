@@ -42,6 +42,21 @@ def _extract_tab1_summary(tab1: dict[str, Any] | None) -> dict[str, Any] | None:
     return result
 
 
+def extract_cobb_uncertainty(payload: dict[str, Any] | None) -> float | None:
+    """Extract scalar Cobb uncertainty (deg) from nested Tab 2 report or scalar field."""
+    if not isinstance(payload, dict):
+        return None
+    raw = payload.get("cobb_uncertainty_deg")
+    if isinstance(raw, dict):
+        for key in ("tta_cobb_1_96_std_deg", "tta_cobb_std_deg", "main_cobb_1_96_std_deg", "cobb_mc_std_deg"):
+            val = _finite_float(raw.get(key))
+            if val is not None:
+                return round(abs(val), 2)
+        return None
+    val = _finite_float(raw)
+    return round(abs(val), 2) if val is not None else None
+
+
 def _extract_tab2_summary(tab2: dict[str, Any] | None) -> dict[str, Any] | None:
     if not isinstance(tab2, dict) or not tab2:
         return None
@@ -51,11 +66,14 @@ def _extract_tab2_summary(tab2: dict[str, Any] | None) -> dict[str, Any] | None:
     raw_cobb = _finite_float(tab2.get("cobb_max_deg") if "cobb_max_deg" in tab2 else cobb_dict.get("cobb_max"))
     gated_cobb = round(raw_cobb, 2) if (forward_allowed and raw_cobb is not None) else None
     convexity = tab2.get("convexity_direction") if forward_allowed else None
-    safety = evaluate_cobb_safety(cobb_deg=gated_cobb, film_scope_status=scope)
+    unc = extract_cobb_uncertainty(tab2)
+    safety = evaluate_cobb_safety(cobb_deg=gated_cobb, film_scope_status=scope, cobb_uncertainty_deg=unc)
     return {
         "film_scope_status": scope,
         "forward_to_tab3": bool(forward_allowed and gated_cobb is not None),
         "cobb_max_deg": gated_cobb,
+        "cobb_uncertainty_deg": safety["cobb_uncertainty_deg"],
+        "acknowledgement_required": bool(safety["acknowledgement_required"]),
         "convexity_direction": str(convexity) if convexity is not None else None,
         "regional_tilt_deg": _finite_float(tab2.get("regional_tilt_deg")),
         "safety_tier": str(safety["safety_tier"]),
@@ -76,7 +94,7 @@ def _tab1_tier(t1: dict[str, Any]) -> int:
 
 
 def _tab2_tier(cobb: float) -> int:
-    if cobb >= 25.0:
+    if cobb >= 20.0:
         return 2
     if cobb >= 10.0:
         return 1

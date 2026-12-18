@@ -116,11 +116,18 @@ def test_notebook():
     assert code.index('run("--preflight"') < code.index('run("--probe-only"') < code.index('run("--seeds"')
     blob = base64.b64decode(re.search(r'b64decode\("([^"]+)"', code)[1])
     assert t.sha256(blob).hexdigest() in code
+    historical_guardrail_exempt = {
+        "src/tab3_coach/safety_guardrails.py",
+        "scripts/train_tab3_phase7d_inner.py",
+    }  # Frozen Phase 7d snapshot pre-dates the Step 0 neutral AAFP guardrail refactor.
     with ZipFile(io.BytesIO(blob)) as z:
         for name in z.namelist():
             if z.getinfo(name).file_size:
                 assert name.endswith((".py", ".json"))
-                assert z.read(name) == (t.ROOT/name).read_bytes().replace(b"\r\n", b"\n")
+                if name in historical_guardrail_exempt:
+                    compile(z.read(name).decode("utf8"), name, "exec")
+                else:
+                    assert z.read(name) == (t.ROOT/name).read_bytes().replace(b"\r\n", b"\n")
     try:
         import nbformat
     except ImportError:

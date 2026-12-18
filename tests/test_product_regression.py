@@ -182,7 +182,7 @@ def test_regression_flow3_advisor_fallback_and_worker_canvas_fallback(monkeypatc
 
 
 def test_regression_flow4_cobb_boundaries_and_yoga_safety_qa(tmp_path: Path) -> None:
-    """Flow 4: Tab 3 shows non-blocking warning at Cobb 25-40 deg, hard locks at >= 40 deg, and blocks Yoga twists."""
+    """Flow 4: Tab 3 shows neutral referral advisory + uncertainty at Cobb >= 20 deg without AI lockout, blocks CHEST_INCOMPLETE & Yoga twists."""
     xy, conf = _curved_68_landmarks_norm()
     reg = ModelRegistry(
         db_path=tmp_path / "flow4.db",
@@ -196,22 +196,30 @@ def test_regression_flow4_cobb_boundaries_and_yoga_safety_qa(tmp_path: Path) -> 
 
     with TestClient(app) as client:
         with client.websocket_connect("/ws/tab3/coach") as ws:
-            ws.send_json({"type": "config", "exercise_id": 2, "target_reps": 8, "cobb_deg": 32.0, "use_calibrator": True})
+            ws.send_json({"type": "config", "exercise_id": 2, "target_reps": 8, "cobb_deg": 32.0, "cobb_uncertainty_deg": 5.4, "use_calibrator": True})
             warn_ack = ws.receive_json()
-            assert warn_ack["safety"]["safety_tier"] == "WARNING_BANNER"
+            assert warn_ack["safety"]["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY"
+            assert warn_ack["safety"]["advisory_tone"] == "neutral"
+            assert warn_ack["safety"]["acknowledgement_required"] is True
+            assert warn_ack["safety"]["cobb_uncertainty_deg"] == 5.4
             assert warn_ack["safety"]["exercise_locked"] is False
-            assert warn_ack["safety"]["warning_banner"]
+            assert warn_ack["safety"]["warning_banner"] is None
 
             ws.send_json({"type": "config", "exercise_id": 2, "target_reps": 8, "cobb_deg": 40.0, "use_calibrator": True})
-            lock_ack = ws.receive_json()
-            assert lock_ack["safety"]["safety_tier"] == "LOCKED"
-            assert lock_ack["safety"]["exercise_locked"] is True
+            high_ack = ws.receive_json()
+            assert high_ack["safety"]["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY"
+            assert high_ack["safety"]["acknowledgement_required"] is True
+            assert high_ack["safety"]["exercise_locked"] is False
+
+            ws.send_json({"type": "config", "exercise_id": 2, "target_reps": 8, "cobb_deg": None, "film_scope_status": "CHEST_INCOMPLETE", "use_calibrator": True})
+            chest_ack = ws.receive_json()
+            assert chest_ack["safety"]["forward_blocked"] is True
 
             ws.send_bytes(jpeg_bytes)
             frame = ws.receive_json()
             assert frame["type"] == "tab3_frame"
-            assert frame["coach"]["exercise_locked"] is True
-            assert frame["coach"]["safety_tier"] == "LOCKED"
+            assert frame["coach"]["exercise_locked"] is False
+            assert frame["coach"]["forward_blocked"] is True
             assert frame["coach"]["total_reps"] == 0
 
         qa_resp = client.post(

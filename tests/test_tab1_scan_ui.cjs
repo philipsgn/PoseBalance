@@ -29,7 +29,7 @@ assert.match(context.prescreenSteps[0].cue, /phía trước/);
 assert.match(context.prescreenSteps[0].video_url, /step1_frontal/);
 assert.match(context.prescreenSteps[1].cue, /Quay lưng/);
 assert.equal(context.prescreenSteps.length, 6);
-const guidanceStart = source.indexOf("function computeLiveGuidance(");
+const guidanceStart = source.indexOf("function liveCameraCue(");
 vm.runInContext(source.slice(guidanceStart, source.indexOf("function applyTab1GuidanceUi(", guidanceStart)), context);
 assert.match(context.computeLiveGuidance(null, {}, 5, 0, "WAITING_FOR_START").text, /Bắt đầu thu dáng đi.*Bỏ qua/);
 assert.match(context.computeLiveGuidance({ accepted: true }, {}, 5, 120, "NO_WALKING_MOTION").text, /Chưa phát hiện chuyển động đi bộ/);
@@ -174,6 +174,56 @@ vm.runInContext(source.slice(voiceStart, source.indexOf("function playChime(", v
 assert.match(node("#t1AudioStatus").textContent, /Giọng Việt fixture/);
 context.speakGuide("Thử", { force: true, onPlayback: (event) => voiceEvents.push(event) });
 assert.deepEqual(voiceEvents, ["started", "ended"]);
+{
+  const synth = context.window.speechSynthesis;
+  const natural = { name: "Microsoft Hoài My", lang: "vi-VN" };
+  const spoken = [], sounds = [];
+  synth.getVoices = () => [voice, natural];
+  context.refreshTab1Voice();
+  synth.speak = u => { assert.equal(u.voice, natural); spoken.push(u.text); };
+  context.playChime = type => sounds.push(type);
+  for (const [reason, cue] of [["LOW_LIGHTING", /ánh sáng/], ["PARTIAL_BODY_CLIPPED", /Lùi/], ["UNKNOWN", /giữa/]]) {
+    for (const step of [1, 2, 3, 4, 5]) {
+      const g = context.computeLiveGuidance({ accepted: false, rejection_reasons: [reason],
+        user_prompt_vi: "Hãy chụp lại: lỗi" }, {}, step);
+      assert.match(g.text, cue);
+      assert.doesNotMatch(g.text + g.speech, /chụp lại/i);
+    }
+  }
+  context.announceStep(1, true);
+  assert.match(spoken[0], /Bước 1.*chính diện/);
+  synth.speaking = true;
+  context.state.t1LastSpokenAt = 0;
+  context.speakGuide("Không xếp hàng");
+  assert.equal(spoken.length, 1);
+  synth.speaking = false;
+  const guide = (step, fields) => context.announceGuide(context.computeLiveGuidance({accepted:true}, fields, step));
+  for (let step = 1; step <= 4; step++) {
+    const before = spoken.length;
+    for (const hold_elapsed_s of [.55, 1.4, 2.7]) guide(step, {hold_elapsed_s});
+    assert.equal(spoken.length, before + 1);
+    assert.equal(spoken.at(-1), "Đã khớp khung hình, giữ yên 3 giây.");
+    guide(step, {hold_status: step % 2 ? "MOVING" : "UNSTABLE"});
+    assert.equal(spoken.at(-1), "Vui lòng đứng yên để đếm lại 3 giây.");
+    guide(step, {hold_elapsed_s: .6});
+    assert.equal(spoken.length, before + 3);
+    context.announceStep(step + 1);
+    context.announceStep(step + 1);
+    context.state.t1LastSpokenAt = 0;
+    guide(step + 1, {cooldown_remaining_s: .5});
+    assert.equal(spoken.length, before + 4);
+    assert.match(spoken.at(-1), new RegExp("Hoàn thành bước " + step + ".*Tiếp theo bước " + (step + 1)));
+  }
+  node("#t1ScanSummaryPanel").classList.add("is-hidden");
+  context.finishTab1Scan(fsm, { gait_status: "SKIPPED_SPACE", predicted_class: null }, { run_id: "test" });
+  assert.match(spoken.at(-1), /Hoàn tất lượt sàng lọc/);
+  assert.deepEqual(sounds, ["step", "step", "step", "step", "done"]);
+  context.window.location.search = "?debug=1&t1audio=beep";
+  context.refreshTab1Voice();
+  context.announceStep(1, true);
+  assert.equal(sounds.at(-1), "step");
+  assert.match(spoken.at(-1), /Hoàn tất lượt sàng lọc/);
+}
 console.log("Tab 1 skip/PDF, timing report and mirrored evidence geometry passed");
 
 {

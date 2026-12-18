@@ -516,7 +516,7 @@ All team tracks (**Member A**, **Member B**, **Member C**) and AI coding agents 
 
 - **2D Unit Purity Test:** Assert strictly `normalized_ratio` / `degrees` in `StaticPostureOutput` and `GaitScreeningOutput` payloads (never `cm` or `mm`).
 - **Tab 2 Rule Guards (Non-DL #4):** Verify OpenCV Morphological border `Auto-PII Redaction` masks synthetic text headers (`< 5 ms`), `Film Scope Gatekeeper` flags cropped `CHEST` inputs (`< 12` lower-spine landmarks), Selective Prediction flags unreadable scans (`"Hãy chụp lại"`), and Cobb + `CSVL` computes `Lồi Trái` / `Lồi Phải` cleanly.
-- **Tab 3 Calibration & Guardrails:** Verify zero Transformer layers, zero axial rotation outputs (`axial_rotation_predicted == false`), 3-tier Cobb safety policy (`25°–40°` non-blocking red warning banner; `cobb_max_deg >= 40°` hard lockout via `cobb_lock_threshold_deg = 40.0`), `Yoga` deep twist warnings, deterministic Vietnamese `template fallback` PDF report + local `SpineProfile` Tab 1 ↔ Tab 2 reconciliation consistency, and downstream F1 evaluation across `1,072` reps.
+- **Tab 3 Calibration & Guardrails:** Verify zero Transformer layers, zero axial rotation outputs (`axial_rotation_predicted == false`), neutral AAFP Cobb referral policy (unscreened `UNSCREENED_NORMAL`, `< 20°` `NORMAL`, `>= 20°` / urgent review note `>= 40°` `SPECIALIST_REFERRAL_ADVISORY` displaying estimated Cobb ± uncertainty with mandatory user `acknowledgement_required` and zero red/yellow alarms or AI Cobb hard lock — leaving `CHEST_INCOMPLETE` `forward_blocked` intact), `Yoga` deep twist warnings, deterministic Vietnamese `template fallback` PDF report + local `SpineProfile` Tab 1 ↔ Tab 2 reconciliation consistency, and downstream F1 evaluation across `1,072` reps.
 
 ---
 
@@ -555,7 +555,7 @@ python scripts/train_tab3_cloud.py --train --source both --epochs 12 --batch-siz
 | :--- | :--- | :--- | :--- |
 | **Week 1 – Week 2** | **Phase 0 `[DONE]` → Phase 1 (`Gate B` `[DONE]`)** | **Member A:** Finished Branch 2A Rules + Static Photo (`src/tab1_gait/`, Branch 2B next)<br>**Member B:** Prep `AASCE` (`384/97`) & OpenCV PII design (starts coding in Phase 3)<br>**Member C:** Completed **`Gate B` head-to-head (`MediaPipe full_max640_p1` won over `RTMPose-t/s + YOLOX-tiny`)** + `QualityGate` + `PersonTracker` (`22/22` pytest `[PASS]`) | **Phase 1 Exit `[PASS]`:** `Gate B` locked (`20.716 ms` mean, `28.347 ms` p95, `48.271 FPS`), `QualityGate` & `RTMPoseOnnxRunner` tests pass. |
 | **Week 3 – Week 4** | **Phase 2 (`Gate A` Tab 1) → Phase 3 (`Gate C` Tab 2)** | **Member A:** Build Tab 1 Steps 1–3 FSM + Static Photo, run **Gate A** (`DRF` vs `CTR-GCN-lite` vs `ST-GCN-lite`) + `Ablation 1` on GPU Cloud → `tab1_gait.onnx`<br>**Member B:** Build OpenCV Morphological Top-Hat PII (`< 5 ms`), `Film Scope Gatekeeper`, Cobb/`CSVL`, run **Gate C** (`HRNet-W18` vs `RTMPose-s/m` vs `YOLO11n`) + `Ablation 2` → `tab2_xray_68lm.onnx` | **Phase 2 & 3 Exit:** ONNX parity `<= 1e-4`, `Gate A` & `Gate C` tables + `Risk–Coverage` synced in docs. |
-| **Week 5 – Week 6** | **Phase 4 (`Tab 3` `REHAB24-6`)** | **Member C:** Run `Gate B` winner across `130` `REHAB24-6` `30fps` MP4s (mask `15` erroneous), train causal residual calibrator (no Transformer, `LOSO` & `Cross-View`) vs Oracle-2D (`Ablation 3`) → `tab3_angle_calib.onnx`, build `6`-exercise FSM + `1,072`-rep `F1` eval + 3-tier Cobb safety (`<25°/25°–40°/>=40°`) | **Phase 4 Exit:** ONNX parity `<= 1e-4`, `Rep F1` improvement verified, 40° lockout test passing. |
+| **Week 5 – Week 6** | **Phase 4 (`Tab 3` `REHAB24-6`)** | **Member C:** Run `Gate B` winner across `130` `REHAB24-6` `30fps` MP4s (mask `15` erroneous), train causal residual calibrator (no Transformer, `LOSO` & `Cross-View`) vs Oracle-2D (`Ablation 3`) → `tab3_angle_calib.onnx`, build `6`-exercise FSM + `1,072`-rep `F1` eval + AAFP neutral referral guardrail | **Phase 4 Exit:** ONNX parity `<= 1e-4`, `Rep F1` benchmarked, AAFP referral + `CHEST_INCOMPLETE` safety tests passing. |
 | **Week 7 – Week 8** | **Phase 5 (`Web Platform`, Volunteers, Optional `Gate D` & Final Cloud Deploy)** | **Member C + Team:** Build local product first (FastAPI + Vanilla HTML/CSS/ES JS + `Chart.js`, WebSocket `1-frame-in-flight` JPEG `640`, 3-Column UI, Two-Pass pipeline, Guest-first + optional login `SpineProfile` via `DATABASE_URL` SQLite→Postgres with zero raw X-rays stored, `10` offline `480×480` `.webm` Anatomy Loops, `fpdf2` Vietnamese PDF + offline-first `template fallback` / optional `GEMINI_API_KEY`), `20–30` volunteer technical trial, optional post-core `Gate D` pilot; **Final Step (Branch 5E):** containerize (`Dockerfile` + `Caddy` HTTPS) for **Oracle Cloud Always Free** (`ARM64` primary) / **Hugging Face Spaces** (zero-card fallback) + **Supabase/Neon** Postgres | **Phase 5 Exit:** `< 35 ms/frame` Pass 1 local laptop E2E demo verified + volunteer tables + optional `Gate D` locked; Docker Cloud deploy + `wss://` verified last (`UNVERIFIED` until deployed). |
 | **Week 9 – Week 10** | **Consolidation & Defense** | **All Members (A, B, C):** Consolidate metrics with `95% CI`, finalize clinical disclaimers & `Scoliosis1K` compliance, finish thesis report & defense slides | `python scripts/verify_docs.py --stage all` + full `pytest` `[PASS]` by **Week 10**. |
 
@@ -734,3 +734,49 @@ Pair 5 folds × seeds 42/123/777 × 2 arms, same CLAHE, affine phone augmentatio
 CPU exit requires real split preflight, Python310 pytest test_tab2_phase7f, venv deployment/web tests, verify_docs --stage all, JS syntax and scan tests, Pages build and git diff --check. GPU metrics UNVERIFIED. Solo n=1 and Branch 5C OPEN remain unchanged.
 
 **PREFLIGHT_VERIFIED / GPU_PENDING** · Local Python 3.10, torch 2.0.0+cpu, timm 1.0.30. Both source and unpacked Notebook 07 reproduced the same real training-image CPU backward check (random initialization, loss 42.423836, gradient norm 423.193665). Validation sizes 77/77/77/77/76. Split LF SHA-256 `a73cbea4cd1d584b6e4b55ea31bd744edb678987ce195a5b0ea854ce12af3d35`. No holdout scoring. Six Phase 7f tests passed. Evidence in `results/phase7f/preflight.json`. Run private Notebook 07 with one T4, Internet on and AASCE attached. Resume completed folds from the matching diagnostics archive only. Preserve the holdout marker across sessions. GPU probe, CV, candidate parity and laptop latency remain UNVERIFIED.
+
+### Phase 7f · 2026-12-18 · HOLD_CV_VERIFIED · deploy: false
+
+This result supersedes GPU_PENDING above. Private Kaggle run `phanphat/notebook505e52bb81` used one visible Tesla T4, torch 2.11.0+cu130 and timm 1.0.30. Final log timestamp 11,440.76 s (3 h 10 min 41 s, including notebook overhead). Preflight passed (loss 42.423836, gradient norm 421.443939). Two AMP probe updates passed, peak allocated 2,158,610,432 bytes (2.010 GiB) during probe only. Full training peak UNVERIFIED. All 900 epochs and 35,100 optimizer updates accounted for, no reported NaN, Inf or OOM.
+Frozen split LF SHA-256 `a73cbea4cd1d584b6e4b55ea31bd744edb678987ce195a5b0ea854ce12af3d35`. Validated 384 grouped CV images (77/77/77/77/76 validation), 97 held out, no overlap under the filename grouping rule. Local image, label, source and solver digests match. The 30 fold JSON records match cv.json and all 30 checkpoint hashes, strict loads and tensor finiteness checks passed. Replayed decide(rows) on CPU from recorded metrics. Both runs returned passed=false, seed=null, deploy=false. All means match. Two seed SDs differ by 1.11e-16 from floating-point rounding. No independent retraining or inference rescoring.
+ZIP integrity passed (64/64 entries). Full paired fold records and seed dispersions are local only.
+
+Equal-weight fold mean per seed, then mean ± sample SD across 42/123/777. Changes are candidate minus control.
+
+| Metric | Control 0 | Candidate 0.25 | Change |
+|---|---:|---:|---:|
+| Main_Cobb_MAE | 9.7519 ± 0.9376 | 10.5365 ± 0.6081 | +0.7846 |
+| PT_Cobb_MAE | 8.9609 ± 0.8991 | 9.8286 ± 0.6545 | +0.8677 |
+| TL_Cobb_MAE | 11.3461 ± 1.0917 | 11.3934 ± 0.1912 | +0.0474 |
+| NME | 0.02244173 ± 0.00000441 | 0.02290161 ± 0.00035248 | +0.00045988 |
+| SMAPE | 28.5635 ± 2.0317 | 29.1068 ± 0.8875 | +0.5433 |
+| Convexity_Accuracy (%) | 91.9287 ± 0.2649 | 92.5393 ± 0.3983 | +0.6106 pp |
+
+| Seed | Main MAE (°) | PT (°) | TL (°) | NME | SMAPE | Convexity (%) | Main wins |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 42 | 10.7741 → 11.1417 | 9.9122 → 10.4454 | 12.5896 → 11.2070 | 0.022437 → 0.022711 | 30.3901 → 29.1870 | 92.1941 → 92.4539 | 2/5 |
+| 123 | 8.9320 → 10.5422 | 8.1250 → 9.8984 | 10.5453 → 11.5891 | 0.022443 → 0.023308 | 26.3752 → 29.9514 | 91.9275 → 92.1907 | 1/5 |
+| 777 | 9.5496 → 9.9255 | 8.8456 → 9.1421 | 10.9034 → 11.3842 | 0.022445 → 0.022685 | 28.9251 → 28.1819 | 91.6644 → 92.9733 | 2/5 |
+
+Paired changes for each zero-based fold. Each cell gives ΔMain (°) / ΔNME / ΔConvexity (percentage points).
+
+| Fold | Seed 42 | Seed 123 | Seed 777 |
+|---|---:|---:|---:|
+| 0 | +1.7098 / +0.000272 / -1.299 | +2.7708 / +0.002418 / +1.299 | -1.3047 / +0.000879 / +0.000 |
+| 1 | +1.8694 / +0.001597 / +0.000 | -1.2019 / -0.000350 / -1.299 | +0.8903 / -0.000559 / +2.597 |
+| 2 | -1.9028 / +0.000093 / +2.597 | +1.8956 / +0.000644 / +1.299 | -1.3304 / +0.000959 / +1.299 |
+| 3 | -1.7175 / -0.000697 / +0.000 | +1.8839 / +0.000136 / -1.299 | +1.2913 / -0.000218 / -1.299 |
+| 4 | +1.8795 / +0.000108 / +0.000 | +2.7028 / +0.001477 / +1.316 | +2.3333 / +0.000142 / +3.947 |
+
+Main worsened for all three seed means and 10/15 pairs. Fold 4 worsened for all seeds (+2.3052° mean), accounting for 58.8% of the net increase. NME worsened in 11/15 pairs. Convexity passed on average (7 wins, 4 ties, 4 losses). Improved direction classification alone cannot satisfy the joint gate. The loss constrains normalized vectors while evaluation uses pixel geometry. This mismatch is a hypothesis, not an established cause.
+The log confirms CV HOLD. No candidate refit, holdout scoring, export, parity or laptop benchmark. Keep deployed HRNet-W18 FP32 SHA-256 `d5a7826d4a205917ca8a1d0c351d89b695d24c6452eecc3463203475f0b28b9d`. Evidence in `results/phase7f/audit_18_12/gate_cpu.json` and `results/phase7f/kaggle_output_18_12/`. Phase 7e HOLD_VERIFIED, Branch 5C OPEN, solo n=1 and clinical validity UNVERIFIED remain unchanged.
+
+### Focus Studio · 2026-12-18 · Workspace presentation and Vietnamese prompts
+Entry after Phase 7f HOLD_CV_VERIFIED. Scope limited to web/static/index.html, styles.css, app.js and tests/test_tab1_scan_ui.cjs plus governance sync. Preserve the backend, measurements and thresholds. No blur over live frames. Check live prompts, transitions, audio queue, 25° warning, 40° and CHEST_INCOMPLETE stops. Exit requires JS syntax, scan UI tests, Pages build, verify_docs --stage all, Web API and FT-1 deployment tests, git diff --check and desktop/mobile Playwright captures. Branch 5C OPEN.
+
+**Focus Studio · 2026-12-18** Recheck with node tests/test_tab1_scan_ui.cjs and the Web API + FT-1 deployment suites. Arrays record overflow pixels, filtered live elements and simulated camera requests. Branch 5C OPEN. Physical webcam latency and speaker playback for this revision remain UNVERIFIED.
+
+### Guardrail Refactor & Phase 8 Protocol (`2026-12-18`, Zero Kaggle Push Before Step 0 Review)
+- **Guardrail Refactor (`AGENTS.md`, `PRD.md`, `verify_docs.py`, `safety_guardrails.py`, `src/advisor/*`, `web/*`):** Neutral specialist-referral advisory (`SPECIALIST_REFERRAL_ADVISORY`) + estimated Cobb ± uncertainty (`cobb_uncertainty_deg`) + mandatory user `acknowledgement_required` (`xác nhận đã đọc`) at AAFP milestones (`>= 20°`, urgent review noted at `>= 40°`), zero AI Cobb red/yellow alarm or hard lockout (`CHEST_INCOMPLETE` `forward_blocked` preserved).
+- **Step 0 0-GPU Audit:** Run `.venv\Scripts\python.exe scripts/audit_step0_claims_table.py` -> outputs `results/2026-12-18/step0_claims_audit/{claims_audit.json,claims_table.md}`.
+- **Phase 8 (`Tab 1 · Scoliosis1K-Pose`) Locked Protocol:** Select configuration strictly on **5-fold CV over 744 training sequences (grouped by assumed clusters, 3 seeds)**; `VALIDATION_SET (n=149)` reserved strictly for post-hoc calibration; score single CV winner ONCE on `TEST_SET (n=749)` (disclosing prior diagnostic evaluation). Test one variable at a time: prior shift (`Balanced Sampler` / `Logit Adjustment`), left–right mirror + keypoint swap (*giả thuyết cần kiểm chứng*), jitter/crop, optional skeleton-map CNN, and 3-seed ensemble ONNX. Do NOT push to Kaggle until Step 0 Claims Table is reviewed.

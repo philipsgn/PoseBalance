@@ -177,12 +177,17 @@ def arrays_for(fit, data):
 
 
 def safety():
-    for kwargs, flag in [({"cobb_deg": 40}, "exercise_locked"),
-                         ({"film_scope_status": "CHEST_INCOMPLETE"}, "forward_blocked")]:
-        adapter = Ft1WebCoachAdapter(None, None, 5, **kwargs)
-        for _ in range(2):
-            require(adapter.coach.update(np.ones(9)*90)[flag], "Safety regression")
-            adapter.reset()
+    cobb_adapter = Ft1WebCoachAdapter(None, None, 5, cobb_deg=40)
+    for _ in range(2):
+        out = cobb_adapter.coach.update(np.ones(9)*90)
+        require(out["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY"
+                and not out["exercise_locked"]
+                and cobb_adapter.coach.safety["acknowledgement_required"], "Safety regression")
+        cobb_adapter.reset()
+    blocked_adapter = Ft1WebCoachAdapter(None, None, 5, film_scope_status="CHEST_INCOMPLETE")
+    for _ in range(2):
+        require(blocked_adapter.coach.update(np.ones(9)*90)["forward_blocked"], "Safety regression")
+        blocked_adapter.reset()
     return True
 
 

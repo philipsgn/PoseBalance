@@ -876,3 +876,56 @@ Pair 5 folds × seeds 42/123/777 × 2 arms, same CLAHE, affine phone augmentatio
 CPU exit requires real split preflight, Python310 pytest test_tab2_phase7f, venv deployment/web tests, verify_docs --stage all, JS syntax and scan tests, Pages build and git diff --check. GPU metrics UNVERIFIED. Solo n=1 and Branch 5C OPEN remain unchanged.
 
 **PREFLIGHT_VERIFIED / GPU_PENDING** · Local Python 3.10, torch 2.0.0+cpu, timm 1.0.30. Both source and unpacked Notebook 07 reproduced the same real training-image CPU backward check (random initialization, loss 42.423836, gradient norm 423.193665). Validation sizes 77/77/77/77/76. Split LF SHA-256 `a73cbea4cd1d584b6e4b55ea31bd744edb678987ce195a5b0ea854ce12af3d35`. No holdout scoring. Six Phase 7f tests passed. Evidence in `results/phase7f/preflight.json`. Run private Notebook 07 with one T4, Internet on and AASCE attached. Resume completed folds from the matching diagnostics archive only. Preserve the holdout marker across sessions. GPU probe, CV, candidate parity and laptop latency remain UNVERIFIED.
+
+### Phase 7f · 2026-12-18 · HOLD_CV_VERIFIED · deploy: false
+
+This result supersedes GPU_PENDING above. Private Kaggle run `phanphat/notebook505e52bb81` used one visible Tesla T4, torch 2.11.0+cu130 and timm 1.0.30. Final log timestamp 11,440.76 s (3 h 10 min 41 s, including notebook overhead). Preflight passed (loss 42.423836, gradient norm 421.443939). Two AMP probe updates passed, peak allocated 2,158,610,432 bytes (2.010 GiB) during probe only. Full training peak UNVERIFIED. All 900 epochs and 35,100 optimizer updates accounted for, no reported NaN, Inf or OOM.
+Frozen split LF SHA-256 `a73cbea4cd1d584b6e4b55ea31bd744edb678987ce195a5b0ea854ce12af3d35`. Validated 384 grouped CV images (77/77/77/77/76 validation), 97 held out, no overlap under the filename grouping rule. Local image, label, source and solver digests match. The 30 fold JSON records match cv.json and all 30 checkpoint hashes, strict loads and tensor finiteness checks passed. Replayed decide(rows) on CPU from recorded metrics. Both runs returned passed=false, seed=null, deploy=false. All means match. Two seed SDs differ by 1.11e-16 from floating-point rounding. No independent retraining or inference rescoring.
+ZIP integrity passed (64/64 entries). Full paired fold records and seed dispersions are local only.
+
+Equal-weight fold mean per seed, then mean ± sample SD across 42/123/777. Changes are candidate minus control.
+
+| Metric | Control 0 | Candidate 0.25 | Change |
+|---|---:|---:|---:|
+| Main_Cobb_MAE | 9.7519 ± 0.9376 | 10.5365 ± 0.6081 | +0.7846 |
+| PT_Cobb_MAE | 8.9609 ± 0.8991 | 9.8286 ± 0.6545 | +0.8677 |
+| TL_Cobb_MAE | 11.3461 ± 1.0917 | 11.3934 ± 0.1912 | +0.0474 |
+| NME | 0.02244173 ± 0.00000441 | 0.02290161 ± 0.00035248 | +0.00045988 |
+| SMAPE | 28.5635 ± 2.0317 | 29.1068 ± 0.8875 | +0.5433 |
+| Convexity_Accuracy (%) | 91.9287 ± 0.2649 | 92.5393 ± 0.3983 | +0.6106 pp |
+
+| Seed | Main MAE (°) | PT (°) | TL (°) | NME | SMAPE | Convexity (%) | Main wins |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 42 | 10.7741 → 11.1417 | 9.9122 → 10.4454 | 12.5896 → 11.2070 | 0.022437 → 0.022711 | 30.3901 → 29.1870 | 92.1941 → 92.4539 | 2/5 |
+| 123 | 8.9320 → 10.5422 | 8.1250 → 9.8984 | 10.5453 → 11.5891 | 0.022443 → 0.023308 | 26.3752 → 29.9514 | 91.9275 → 92.1907 | 1/5 |
+| 777 | 9.5496 → 9.9255 | 8.8456 → 9.1421 | 10.9034 → 11.3842 | 0.022445 → 0.022685 | 28.9251 → 28.1819 | 91.6644 → 92.9733 | 2/5 |
+
+Paired changes for each zero-based fold. Each cell gives ΔMain (°) / ΔNME / ΔConvexity (percentage points).
+
+| Fold | Seed 42 | Seed 123 | Seed 777 |
+|---|---:|---:|---:|
+| 0 | +1.7098 / +0.000272 / -1.299 | +2.7708 / +0.002418 / +1.299 | -1.3047 / +0.000879 / +0.000 |
+| 1 | +1.8694 / +0.001597 / +0.000 | -1.2019 / -0.000350 / -1.299 | +0.8903 / -0.000559 / +2.597 |
+| 2 | -1.9028 / +0.000093 / +2.597 | +1.8956 / +0.000644 / +1.299 | -1.3304 / +0.000959 / +1.299 |
+| 3 | -1.7175 / -0.000697 / +0.000 | +1.8839 / +0.000136 / -1.299 | +1.2913 / -0.000218 / -1.299 |
+| 4 | +1.8795 / +0.000108 / +0.000 | +2.7028 / +0.001477 / +1.316 | +2.3333 / +0.000142 / +3.947 |
+
+Main worsened for all three seed means and 10/15 pairs. Fold 4 worsened for all seeds (+2.3052° mean), accounting for 58.8% of the net increase. NME worsened in 11/15 pairs. Convexity passed on average (7 wins, 4 ties, 4 losses). Improved direction classification alone cannot satisfy the joint gate. The loss constrains normalized vectors while evaluation uses pixel geometry. This mismatch is a hypothesis, not an established cause.
+The log confirms CV HOLD. No candidate refit, holdout scoring, export, parity or laptop benchmark. Keep deployed HRNet-W18 FP32 SHA-256 `d5a7826d4a205917ca8a1d0c351d89b695d24c6452eecc3463203475f0b28b9d`. Evidence in `results/phase7f/audit_18_12/gate_cpu.json` and `results/phase7f/kaggle_output_18_12/`. Phase 7e HOLD_VERIFIED, Branch 5C OPEN, solo n=1 and clinical validity UNVERIFIED remain unchanged.
+
+### Focus Studio · 2026-12-18 · Workspace presentation and Vietnamese prompts
+Entry after Phase 7f HOLD_CV_VERIFIED. Scope limited to web/static/index.html, styles.css, app.js and tests/test_tab1_scan_ui.cjs plus governance sync. Preserve the backend, measurements and thresholds. No blur over live frames. Check live prompts, transitions, audio queue, 25° warning, 40° and CHEST_INCOMPLETE stops. Exit requires JS syntax, scan UI tests, Pages build, verify_docs --stage all, Web API and FT-1 deployment tests, git diff --check and desktop/mobile Playwright captures. Branch 5C OPEN.
+
+**Focus Studio · 2026-12-18** UI verification complete on synthetic inputs. `CHEST_INCOMPLETE` blocks forward transfer; AAFP Cobb `>= 20°` uses the neutral specialist-referral advisory (`SPECIALIST_REFERRAL_ADVISORY`) with estimated Cobb ± diagnostic uncertainty and user acknowledgement (`xác nhận đã đọc`), zero AI Cobb lockout or red warning banner. Phase 4 hashes match 6/6. No change to Phase 7f HOLD_CV_VERIFIED. Branch 5C OPEN. Physical webcam latency and speaker playback for this revision remain UNVERIFIED.
+
+### Guardrail Refactor & Phase 8 · 2026-12-18 · Neutral Referral Advisory + Locked Tab 1 Fine-Tune Protocol (`WAITING_FOR_STEP0_REVIEW`)
+- **Guardrail Refactor Scope (`AGENTS.md`, `docs/PRD.md`, `scripts/verify_docs.py`, `src/tab3_coach/safety_guardrails.py`, `src/advisor/*`, `web/*`):** Replaced AI Cobb red/yellow warning banners and automated `>= 40°` hard lockouts with a **neutral specialist-referral advisory** (`SPECIALIST_REFERRAL_ADVISORY`) displaying estimated Cobb ± uncertainty (`cobb_uncertainty_deg`, fallback `6.94°`) and requiring explicit user **`acknowledgement_required`** (`xác nhận đã đọc`) at AAFP clinical referral milestones (`>= 20°`, with urgent specialist review noted at `>= 40°`). Rationale: Tab 2 holdout Main Cobb MAE (`~6.94°`) is large relative to `40°`, and AAFP `10° / 20° / 40°` thresholds are referral milestones rather than automated lockout gates. Preserved `CHEST_INCOMPLETE` (`forward_blocked`) and deep `Yoga`/twist query guards; all `6/6` Phase 4 LF SHA-256 locks remain untouched.
+- **Phase 8 (`Tab 1 · Scoliosis1K-Pose` Fine-Tune — Specification Locked Before Code/GPU):**
+  - **Model Selection Protocol:** Strictly select training recipe/architecture via **5-fold CV on the `744` training sequences (`595 FIT + 149 VAL` grouped by assumed clusters × `3` seeds `42/43/777`)**. Do NOT use `VALIDATION_SET (n=149)` for hyperparameter/recipe selection; reserve `VALIDATION_SET` strictly for post-hoc calibration (Temperature Scaling / screening threshold calibration). Disclose explicitly that `TEST_SET (n=749)` was previously used for prior-shift/calibration diagnostics; evaluate ONLY the single CV-winning configuration on `TEST_SET` strictly ONCE.
+  - **One-Variable-at-a-Time Ablations (All outcomes logged to prevent p-hacking):**
+    1. `8a · Prior Shift:` Compare `Weighted CE` vs `Balanced Batch Sampler` vs `Logit Adjustment`.
+    2. `8b · Mirror Augmentation:` Left–right `x` flip + left/right keypoint swap (**explicitly marked as a hypothesis to test / giả thuyết cần kiểm chứng**).
+    3. `8c · Regularization:` Keypoint jitter / temporal crop (one variable per run).
+    4. `8d · Architecture Check (Optional):` `ST-GCN-lite` vs compact `2D Skeleton-Map CNN` under equal CPU budget (`ms/clip`), testing the DRF representation hypothesis.
+    5. `8e · Ensemble & Calibration:` 3-seed logit-averaged ensemble ONNX + post-hoc Validation calibration, reporting `3-seed Macro-F1 (mean ± SD)`, `AUROC Positive-vs-Rest`, `Sensitivity @ Fixed Specificity (80% / 90%)`, `ECE-15`, and `NLL`.
+  - **Gate Rule:** Do NOT launch Kaggle Phase 8 runs until Step 0 Claims Audit (`results/2026-12-18/step0_claims_audit/claims_table.md`) is reviewed by the user.

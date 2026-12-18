@@ -8,7 +8,7 @@ const COCO_EDGES = [
 ];
 
 const TAB1_LOOPS = {
-  1: { path: "/assets/anatomy_loops/tab1_step1_frontal.webm", deg: "Chính diện · 0°", hint: "Quét 5–10s · cách 1.8–2.5m" },
+  1: { path: "/assets/anatomy_loops/tab1_step1_frontal.webm", deg: "Chính diện · 0°", hint: "Đứng thẳng, thả lỏng vai và nhìn vào camera." },
   2: { path: null, deg: "Quay lưng · 180°", hint: "Quay lưng hẳn về camera và đứng thẳng, thả lỏng vai." },
   3: { path: "/assets/anatomy_loops/tab1_step2_sagittal.webm", deg: "Quay ngang", hint: "Đứng thẳng, xoay cả vai và hông sang ngang." },
   4: { path: "/assets/anatomy_loops/tab1_step3_bend90.webm", deg: "Cúi vừa phải · Nhìn nghiêng 90°", hint: "Giữ gối thẳng, cúi thân gần ngang bàn. Dừng nếu khó chịu." },
@@ -56,6 +56,8 @@ const state = {
   profileId: localStorage.getItem("pb_profile_id") || "",
   email: localStorage.getItem("pb_email") || "",
   cobbMaxDeg: null,
+  cobbUncertaintyDeg: null,
+  cobbAdvisoryAcknowledged: false,
   filmScopeStatus: "FULL_SPINE_OK",
   manualBoxes: [],
   lastXray: null,
@@ -1339,10 +1341,14 @@ async function refreshProfile() {
   }
   if (t2) {
     const cobb = t2.cobb_max_deg;
+    const prevCobb = state.cobbMaxDeg;
     state.filmScopeStatus = t2.film_scope_status || "FULL_SPINE_OK";
-    state.cobbMaxDeg = t2.forward_to_tab3 ? cobb : null;
+    state.cobbMaxDeg = t2.forward_to_tab3 || (cobb != null && cobb >= 20) ? cobb : null;
+    state.cobbUncertaintyDeg = t2.cobb_uncertainty_deg ?? (cobb != null ? 6.94 : null);
+    if (prevCobb !== state.cobbMaxDeg) state.cobbAdvisoryAcknowledged = false;
+    state.t3SafetyStop = null;
     $("#profTab2Summary").textContent = cobb != null
-      ? `${cobb}° (${t2.convexity_direction || ""})`
+      ? `${cobb}° ± ${(state.cobbUncertaintyDeg ?? 6.94).toFixed(1)}° (${t2.convexity_direction || ""})`
       : friendlyScope(state.filmScopeStatus);
     updateTab3SafetyBanner();
   }
@@ -1351,30 +1357,77 @@ async function refreshProfile() {
   updateFooterDockVisibility(Boolean(t1), Boolean(t2));
 }
 
+function tab3Blocked() {
+  return Boolean(state.t3SafetyStop) || state.filmScopeStatus === "CHEST_INCOMPLETE";
+}
+
+function tab3NeedsAck() {
+  return !tab3Blocked() && state.cobbMaxDeg != null && state.cobbMaxDeg >= 20 && !state.cobbAdvisoryAcknowledged;
+}
+
 function updateTab3SafetyBanner() {
   const banner = $("#t3SafetyBanner");
   const lockOverlay = $("#t3LockedOverlay");
+  const blocked = tab3Blocked();
+  const needsAck = tab3NeedsAck();
   banner.className = "safety-banner";
-  lockOverlay.classList.add("is-hidden");
-
-  if (state.filmScopeStatus === "CHEST_INCOMPLETE" || state.filmScopeStatus === "PARTIAL_REGIONAL_ONLY") {
+  lockOverlay.classList.toggle("is-hidden", !blocked);
+  $("#t3CamToggle").disabled = blocked || needsAck;
+  $("#btnT3StartMirror").textContent = blocked
+    ? "Xem thông báo phạm vi phim"
+    : needsAck
+      ? "Xác nhận đã đọc để mở Gương →"
+      : "Mở Gương tập ngay →";
+  $("#btnT3StartMirror").disabled = needsAck;
+  if (blocked) {
+    stopTab3Cam();
+    const reason = state.t3SafetyStop
+      || "Phim ngực chưa đủ toàn trục cột sống. Cần đánh giá phim toàn trục trước khi tập.";
     banner.classList.add("safety-unscreened");
-    banner.innerHTML = `<strong>${friendlyScope(state.filmScopeStatus)}:</strong> Phim Tab 2 chưa đủ toàn trục nên không mở khóa ngưỡng Cobb. Đang chạy cảnh báo chung — tránh Yoga vặn xoắn sâu.`;
+    banner.textContent = "Chặn phim chưa đủ phạm vi · " + reason;
+    lockOverlay.querySelector("p").textContent = reason;
+    return;
+  }
+  if (state.filmScopeStatus === "PARTIAL_REGIONAL_ONLY") {
+    banner.classList.add("safety-advisory");
+    banner.textContent = "Phim chỉ đo được từng vùng. Chưa có góc Cobb toàn trục. Tránh Yoga vặn xoắn sâu.";
     return;
   }
   if (state.cobbMaxDeg == null) {
     banner.classList.add("safety-unscreened");
     banner.innerHTML = `<strong>Chưa có phim X-quang toàn trục:</strong> Đang chạy chế độ hỗ trợ bình thường kèm khuyến cáo sàng lọc chuyên khoa và <strong>tránh tự ý tập Yoga vặn xoắn sâu</strong>.`;
-  } else if (state.cobbMaxDeg >= 40) {
-    banner.classList.add("safety-locked");
-    banner.innerHTML = `<strong>KHÓA AN TOÀN (Cobb ${state.cobbMaxDeg}° &gt;= 40°):</strong> Ngưng tập tại nhà và đi khám chuyên khoa Chấn thương Chỉnh hình ngay.`;
-    lockOverlay.classList.remove("is-hidden");
-  } else if (state.cobbMaxDeg >= 25) {
-    banner.classList.add("safety-warning");
-    banner.innerHTML = `<strong>CẢNH BÁO ĐỎ (Cobb ${state.cobbMaxDeg}° trong vùng 25°–40°):</strong> Thận trọng biên độ, không tập Yoga vặn xoắn sâu/lệch bên và hỏi ý kiến bác sĩ chuyên khoa.`;
+  } else if (state.cobbMaxDeg >= 20) {
+    const cobbStr = Number(state.cobbMaxDeg).toFixed(1);
+    const uncVal = state.cobbUncertaintyDeg != null && Number.isFinite(Number(state.cobbUncertaintyDeg))
+      ? Number(state.cobbUncertaintyDeg).toFixed(1)
+      : "6.9";
+    const severeNote = state.cobbMaxDeg >= 40
+      ? " (lưu ý mốc ≥ 40° cần khám Chuyên khoa Chấn thương Chỉnh hình sớm)"
+      : "";
+    banner.classList.add("safety-advisory");
+    banner.innerHTML = `
+      <div class="safety-advisory-body">
+        <p style="margin:0 0 8px;">
+          <strong>Khuyến nghị chuyển khám (mốc tham khảo AAFP ≥ 20°):</strong>
+          Góc Cobb ước lượng <strong>${cobbStr}° ± ${uncVal}°</strong>${severeNote}.
+          Vì sai số ước lượng AI trung bình ~6,9°, hệ thống không tự khóa bài tập; hãy mang phim gốc tới bác sĩ chuyên khoa để xác nhận trực tiếp.
+        </p>
+        <label class="ack-check-row" for="t3AdvisoryAckCheck">
+          <input id="t3AdvisoryAckCheck" type="checkbox" ${state.cobbAdvisoryAcknowledged ? "checked" : ""}>
+          <span>Tôi đã đọc ước lượng Cobb ± độ bất định và khuyến nghị khám chuyên khoa trước khi tập.</span>
+        </label>
+      </div>`;
+    $("#t3AdvisoryAckCheck")?.addEventListener("change", (ev) => {
+      state.cobbAdvisoryAcknowledged = Boolean(ev.target.checked);
+      updateTab3SafetyBanner();
+    });
   } else {
+    const cobbStr = Number(state.cobbMaxDeg).toFixed(1);
+    const uncVal = state.cobbUncertaintyDeg != null && Number.isFinite(Number(state.cobbUncertaintyDeg))
+      ? Number(state.cobbUncertaintyDeg).toFixed(1)
+      : "6.9";
     banner.classList.add("safety-normal");
-    banner.innerHTML = `<strong>Mức theo dõi nhẹ (Cobb ${state.cobbMaxDeg}° &lt; 25°):</strong> Cho phép luyện tập các bài đối xứng REHAB24-6 trong ngưỡng thoải mái.`;
+    banner.innerHTML = `<strong>Mức theo dõi nhẹ (Cobb ước lượng ${cobbStr}° ± ${uncVal}° &lt; mốc chuyển khám AAFP 20°):</strong> Cho phép luyện tập các bài đối xứng REHAB24-6 trong ngưỡng thoải mái.`;
   }
 }
 
@@ -1440,6 +1493,7 @@ function syncCanvasToVideo(canvas, videoEl, stageEl = null) {
   }
   if (stageEl && vw > 0 && vh > 0) {
     stageEl.style.setProperty("--cam-ar", String(vw / vh));
+    stageEl.closest(".scan-split-grid")?.style.setProperty("--feed-ratio", String(vw / vh));
   }
 }
 
@@ -1707,7 +1761,10 @@ let tab1VietnameseVoice = null;
 function refreshTab1Voice() {
   const voices = window.speechSynthesis?.getVoices() || [];
   const lang = (voice) => voice.lang.toLowerCase().replaceAll("_", "-");
-  tab1VietnameseVoice = voices.find((voice) => lang(voice) === "vi-vn")
+  const preferred = voice => /natural|online|google|hoai\s*my|nam\s*minh/i.test(
+    voice.name.normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+  tab1VietnameseVoice = voices.find(voice => lang(voice) === "vi-vn" && preferred(voice))
+    || voices.find(voice => lang(voice) === "vi-vn")
     || voices.find((voice) => lang(voice) === "vi" || lang(voice).startsWith("vi-"))
     || null;
   const query = new URLSearchParams(window.location.search);
@@ -1727,7 +1784,9 @@ refreshTab1Voice();
 function speakGuide(text, { force = false, onPlayback } = {}) {
   if (!state.t1VoiceEnabled || !text) return;
   const now = Date.now();
-  if (!force) {
+  if (force) window.speechSynthesis?.cancel();
+  else {
+    if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending) return;
     if (text === state.t1LastSpoken && now - state.t1LastSpokenAt < 5000) return;
     if (now - state.t1LastSpokenAt < 2800) return;
   }
@@ -1738,11 +1797,10 @@ function speakGuide(text, { force = false, onPlayback } = {}) {
     return;
   }
   try {
-    if (force) window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = tab1VietnameseVoice.lang;
     utter.voice = tab1VietnameseVoice;
-    utter.rate = 1.05;
+    utter.rate = 1.0;
     utter.onstart = () => onPlayback?.("started");
     utter.onend = () => onPlayback?.("ended");
     utter.onerror = (event) => {
@@ -1757,6 +1815,46 @@ function speakGuide(text, { force = false, onPlayback } = {}) {
   }
 }
 
+const poseInstructions = [
+  "",
+  "Bước 1, đứng thẳng chính diện, thả lỏng hai vai và nhìn thẳng camera.",
+  "Bước 2, mời bạn quay lưng về phía camera và đứng thẳng.",
+  "Bước 3, xoay ngang 90 độ, đứng thẳng và nhìn về một bên.",
+  "Bước 4, giữ góc ngang và cúi người vừa phải về phía trước.",
+  "Bước 5, chọn Bắt đầu thu dáng đi hoặc Bỏ qua."
+];
+const transitions = [
+  "",
+  "Hoàn thành bước 1 chính diện. Tiếp theo bước 2, mời bạn quay lưng về phía camera.",
+  "Hoàn thành bước 2 mặt sau. Tiếp theo bước 3, xoay cả người sang ngang 90 độ.",
+  "Hoàn thành bước 3 nhìn ngang. Tiếp theo bước 4, giữ góc ngang và cúi người về phía trước.",
+  "Hoàn thành bước 4 cúi người. Tiếp theo bước 5, chọn Bắt đầu thu dáng đi hoặc Bỏ qua."
+];
+
+function announceStep(step, initial = false) {
+  if (!initial && step <= state.t1LastAutoStep) return;
+  state.t1LastAutoStep = step;
+  state.t1Holding = false;
+  if (!initial || !tab1VietnameseVoice) playChime("step");
+  speakGuide(initial ? poseInstructions[step] : transitions[step-1], { force: true });
+}
+
+function announceGuide(guide) {
+  const wasHolding = state.t1Holding;
+  state.t1Holding = guide.status === "locked";
+  if (state.t1Holding) {
+    if (!wasHolding) {
+      if (!tab1VietnameseVoice) playChime("cue");
+      speakGuide("Đã khớp khung hình, giữ yên 3 giây.", { force: true });
+    }
+  } else if (guide.speech) {
+    if (wasHolding && guide.interrupted) {
+      if (!tab1VietnameseVoice) playChime("cue");
+      speakGuide(guide.speech, { force: true });
+    } else speakGuide(guide.speech);
+  }
+}
+
 function playChime(type = "step") {
   if (!state.t1VoiceEnabled || typeof window === "undefined") return;
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -1765,7 +1863,7 @@ function playChime(type = "step") {
     if (!state.t1AudioCtx) state.t1AudioCtx = new Ctx();
     const ctx = state.t1AudioCtx;
     if (ctx.state === "suspended") ctx.resume().catch(() => {});
-    const notes = type === "done" ? [523.25, 659.25, 783.99] : type === "cue" ? [659.25] : [523.25, 659.25];
+    const notes = type === "warning" ? [440, 330] : type === "done" ? [523.25, 659.25, 783.99] : type === "cue" ? [659.25] : [523.25, 659.25];
     const base = ctx.currentTime;
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
@@ -1790,17 +1888,32 @@ function setTab1StepUi(step) {
   const loop = TAB1_LOOPS[s];
   if (loop) {
     const video = $("#t1AnatomyVideo");
-    video?.parentElement.classList.toggle("is-hidden", !loop.path);
+    const ref = $("#t1PoseStill");
+    const plate = ["", "pose_front", "spine_symmetry", "pose_side", "pose_bend", "pose_gait"][s];
+    ref.src = `/assets/mannequin_3d/${plate}_3d.webp`;
+    ref.alt = loop.deg;
+    video.pause();
     $("#t1RearReference")?.classList.toggle("is-hidden", Boolean(loop.path));
-    if (video && loop.path && video.getAttribute("src") !== loop.path) video.src = loop.path;
+
     if ($("#t1CamDegBadge")) $("#t1CamDegBadge").textContent = loop.deg;
     if ($("#t1AnatomyHint")) $("#t1AnatomyHint").textContent = loop.hint;
   }
 }
 
+function liveCameraCue(qg) {
+  const reasons = (qg?.rejection_reasons || qg?.reasons || []).join(" ");
+  const issue = reasons || qg?.user_prompt_vi || "";
+  if (/LOW_LIGHTING|BLURRY_IMAGE|thiếu sáng|tối|mờ/i.test(issue))
+    return "Tăng ánh sáng phía trước và đứng yên trong khung hình.";
+  if (/OVEREXPOSED|quá sáng/i.test(issue)) return "Giảm ánh sáng chiếu trực tiếp vào camera.";
+  if (/PARTIAL_BODY_CLIPPED|INSUFFICIENT_JOINT_VISIBILITY|khớp|toàn thân/i.test(issue))
+    return "Lùi ra sau một chút để thấy trọn vai, hông, gối và cổ chân.";
+  return "Di chuyển vào chính giữa khung hình.";
+}
+
 function computeLiveGuidance(qg, fsm, activeStep, gaitFrames = 0, motionStatus) {
   if (fsm?.cooldown_remaining_s > 0) {
-    const cue = activeStep === 5 ? "Chuẩn bị đi bộ" : "Chuyển sang tư thế mẫu";
+    const cue = activeStep === 5 ? "Chọn Bắt đầu thu dáng đi hoặc Bỏ qua" : "Chuyển sang tư thế mẫu";
     return { status: "adjust", text: cue, speech: "", progress: 0 };
   }
   if (activeStep === 5) {
@@ -1815,25 +1928,26 @@ function computeLiveGuidance(qg, fsm, activeStep, gaitFrames = 0, motionStatus) 
     const count = Math.min(120, Math.max(0, Number(gaitFrames) || 0));
     const pct = Math.min(100, (count / 120) * 100);
     if (!qg?.accepted) {
-      return { status: "adjust", text: "Lùi ra giữ toàn thân khi đi bộ", speech: "Lùi ra giữ toàn thân khi đi bộ", progress: pct };
+      const cue = liveCameraCue(qg);
+      return { status: "adjust", text: cue, speech: cue, progress: pct };
     }
     return { status: "gait", text: `Đi bộ tự nhiên · Đã thu ${count}/120 khung`, speech: count < 12 ? "Hãy đi bộ tự nhiên thẳng trục" : "", progress: pct };
   }
 
   if (!qg?.accepted) {
-    const cue = qg?.user_prompt_vi || "Đưa toàn thân vào giữa khung hình";
+    const cue = liveCameraCue(qg);
     return { status: "adjust", text: cue, speech: cue, progress: 0 };
   }
   if (["MOVING", "UNSTABLE"].includes(fsm?.hold_status)) {
-    const cue = "Đứng yên để bắt đầu lại 3 giây";
-    return { status: "adjust", text: cue, speech: cue, progress: 0 };
+    const cue = "Vui lòng đứng yên để đếm lại 3 giây.";
+    return { interrupted: true, status: "adjust", text: cue, speech: cue, progress: 0 };
   }
 
   const holdS = Number(fsm?.hold_elapsed_s || 0);
   if (holdS > 0) {
     const remain = Math.max(0.1, 3.0 - holdS).toFixed(1);
     const pct = Math.min(100, (holdS / 3.0) * 100);
-    return { status: "locked", text: `Đã khớp · Giữ yên ${remain}s`, speech: holdS < 0.25 ? "Đã khớp. Giữ yên 3 giây" : "", progress: pct };
+    return { status: "locked", text: `Đã khớp · Giữ yên ${remain}s`, speech: "", progress: pct };
   }
 
   const alignPrompts = {
@@ -1870,7 +1984,7 @@ function applyTab1GuidanceUi(guide, legacy = false) {
     stage.classList.toggle("is-locked", guide.status === "locked");
     stage.classList.toggle("is-gait", guide.status === "gait");
   }
-  if (guide.speech) speakGuide(guide.speech);
+  announceGuide(guide);
 }
 
 function captureTab1Evidence(source, pose, step, output, side, mirror) {
@@ -2067,9 +2181,9 @@ function finishTab1Scan(fsm, gaitResult, saved) {
     $("#profTab1Summary").textContent = `Vai ${frontShd.toFixed(3)}`;
   }
   updateFooterDockVisibility(true, Boolean(state.lastXray));
-  playChime("done");
-  speakGuide("Hoàn tất lượt sàng lọc.", { force: true });
   stopTab1Cam();
+  playChime("done");
+  speakGuide("Hoàn tất lượt sàng lọc. Mời bạn xem bảng kết quả tổng hợp.", { force: true });
   $("#t1GaitActions")?.classList.add("is-hidden");
   $("#t1ScanGrid")?.classList.add("is-hidden");
   summaryPanel?.classList.remove("is-hidden");
@@ -2343,7 +2457,11 @@ async function startTab1Cam() {
     state.t1LastAutoStep = 1;
     const ws = new WebSocket(wsUrl("/ws/tab1/posture"));
     state.t1Ws = ws;
-    ws.onopen = () => ws.send(JSON.stringify({ type: "config", session_token: state.sessionToken, debug_timing: Boolean(recordTiming) }));
+    ws.onopen = () => {
+      if (state.t1Ws !== ws) return;
+      ws.send(JSON.stringify({ type: "config", session_token: state.sessionToken, debug_timing: Boolean(recordTiming) }));
+      if (!renderAb) announceStep(1, true);
+    };
     ws.onmessage = (ev) => {
       if (state.t1Ws !== ws) return;
       const receivedAt = recordTiming ? performance.now() : 0;
@@ -2394,14 +2512,10 @@ async function startTab1Cam() {
       });
 
       const autoStep = FSM_STATE_TO_STEP[fsm.state] || Number($("[data-t1-step].is-active")?.dataset.t1Step || 1);
-      if (fsm.completed_step) playChime("step");
-      if (autoStep > state.t1LastAutoStep && !fsm.cooldown_remaining_s) {
-        const prevStep = state.t1LastAutoStep;
-        state.t1LastAutoStep = autoStep;
+      if (autoStep > state.t1LastAutoStep) {
         setTab1StepUi(autoStep);
-        if (tab1VietnameseVoice && !renderAb) {
-          speakGuide(`Hoàn thành bước ${prevStep}. Chuyển sang bước ${autoStep}`, { force: true });
-        }
+        if (!renderAb) announceStep(autoStep);
+        else state.t1LastAutoStep = autoStep;
       }
 
       const mirror = state.t1FacingMode === "user";
@@ -2410,6 +2524,7 @@ async function startTab1Cam() {
         canvas.width, canvas.height, sentFrame, msg.pose_frame, { mirror, batchStandingOverlay: candidate });
       const guide = computeLiveGuidance(qg, fsm, autoStep, msg.gait_buffer_frames, msg.gait_motion_status);
       if (renderAb && autoStep >= 2) {
+        guide.status = "adjust";
         guide.text = "Giữ nguyên chính diện để đo A/B";
         guide.speech = "";
       }
@@ -2524,6 +2639,8 @@ async function startTab1Cam() {
 }
 
 function stopTab1Cam() {
+  if (state.t1Ws) window.speechSynthesis?.cancel();
+  state.t1Holding = false;
   clearInterval(state.t1Timer);
   state.t1Timer = null;
   state.t1CancelAdmission?.();
@@ -2552,12 +2669,12 @@ $("#t1FlipCamBtn")?.addEventListener("click", async () => {
   await startTab1Cam();
 });
 
-$("#t1VoiceToggle")?.addEventListener("click", () => {
+for (const toggle of $$("#t1VoiceToggle, #t3VoiceToggle")) toggle.addEventListener("click", () => {
   state.t1VoiceEnabled = !state.t1VoiceEnabled;
-  const btn = $("#t1VoiceToggle");
-  if (btn) {
+  for (const btn of $$("#t1VoiceToggle, #t3VoiceToggle")) {
     btn.setAttribute("aria-pressed", String(state.t1VoiceEnabled));
     btn.classList.toggle("is-muted", !state.t1VoiceEnabled);
+    if (btn.id === "t3VoiceToggle") btn.textContent = state.t1VoiceEnabled ? "Âm báo bật" : "Âm báo tắt";
   }
   if (!state.t1VoiceEnabled && "speechSynthesis" in window) {
     try { window.speechSynthesis.cancel(); } catch {}
@@ -2899,6 +3016,18 @@ $("#t2XrayForm").addEventListener("submit", async (e) => {
   const res = await fetch("/api/tab2/xray", { method: "POST", body: fd, headers: authHeaders() });
   const data = await res.json();
   state.lastXray = data;
+  const ttaStdVal = data.cobb_uncertainty_deg?.tta_cobb_1_96_std_deg
+    ?? data.cobb_uncertainty_deg?.tta_cobb_std_deg
+    ?? data.cobb_uncertainty_deg?.main_cobb_1_96_std_deg
+    ?? 6.94;
+  // Apply the safety context before waiting for the asynchronous advisor.
+  if (data.film_scope_status === "CHEST_INCOMPLETE" || data.cobb_angles_deg?.cobb_max != null) {
+    state.filmScopeStatus = data.film_scope_status;
+    state.cobbMaxDeg = data.cobb_angles_deg?.cobb_max ?? null;
+    state.cobbUncertaintyDeg = Number.isFinite(Number(ttaStdVal)) ? Number(ttaStdVal) : 6.94;
+    state.cobbAdvisoryAcknowledged = false;
+    updateTab3SafetyBanner();
+  }
   $("#t2ScopeBadge").textContent = friendlyScope(data.film_scope_status);
   $("#t2VertebraeCount").textContent = `${data.detected_vertebrae_count ?? 0}/17`;
   const cobbMax = data.cobb_angles_deg?.cobb_max;
@@ -2965,11 +3094,12 @@ $("#btnT3BackSetup")?.addEventListener("click", () => setTab3Step("setup"));
 function syncTab3Config() {
   const exId = Number($("#t3ExerciseSelect").value);
   const ex = TAB3_EXERCISES[exId];
+  $("#t3ExerciseName").textContent = $("#t3ExerciseSelect").selectedOptions[0].textContent;
   $("#t3AnatomyVideo").src = `/assets/anatomy_loops/${ex.path.split("/").pop()}`;
   $("#t3CamDegBadge").textContent = ex.deg;
   const useCalib = $("#t3CalibToggle").checked;
   $("#t3CalibLabel").textContent = useCalib ? "Hiệu chỉnh góc 2D→3D" : "Chỉ góc 2D gốc";
-  $("#t3ModeBadge").textContent = useCalib ? "Calibrated 2D→3D" : "Raw 2D";
+  $("#t3ModeBadge").textContent = useCalib ? "Hiệu chỉnh 2D→3D" : "Góc 2D gốc";
 
   if (state.t3Ws?.readyState === WebSocket.OPEN) {
     state.t3Ws.send(JSON.stringify({
@@ -2977,6 +3107,7 @@ function syncTab3Config() {
       exercise_id: exId,
       target_reps: 10,
       cobb_deg: state.cobbMaxDeg,
+      cobb_uncertainty_deg: state.cobbUncertaintyDeg,
       film_scope_status: state.filmScopeStatus,
       use_calibrator: useCalib
     }));
@@ -2985,8 +3116,10 @@ function syncTab3Config() {
 
 $("#t3ExerciseSelect").addEventListener("change", syncTab3Config);
 $("#t3CalibToggle").addEventListener("change", syncTab3Config);
+syncTab3Config();
 
 async function startTab3Cam() {
+  if (tab3Blocked() || tab3NeedsAck()) { updateTab3SafetyBanner(); return; }
   if (IS_STATIC_PAGES) {
     ensureStaticPagesBanner();
     $("#t3CamOverlay")?.classList.remove("is-hidden");
@@ -2998,11 +3131,17 @@ async function startTab3Cam() {
   state.t3Starting = true;
   $("#t3CamOverlay")?.classList.add("is-hidden");
   try {
+    if (tab3Blocked()) return;
     state.t3Stream = await acquireCameraStream(state.t3FacingMode);
+    if (tab3Blocked() || state.t3Step !== "mirror" || !$("#tab3").classList.contains("is-active") || !isWorkspaceVisible()) {
+      stopTab3Cam();
+      return;
+    }
     await updateCameraFlipAvailability();
     const v = $("#t3WebcamVideo");
     v.srcObject = state.t3Stream;
     await v.play();
+    if (tab3Blocked() || !state.t3Stream) return;
     const c = $("#t3OverlayCanvas");
     const stage = $("#t3CamStage");
     syncCanvasToVideo(c, v, stage);
@@ -3015,7 +3154,7 @@ async function startTab3Cam() {
     const jpegCapture = createWebcamJpegCapture(v, useWorker, debug && params.get("fresh") === "1");
     state.t3Capture = jpegCapture;
     await jpegCapture.ready();
-    if (state.t3Capture !== jpegCapture) return;
+    if (state.t3Capture !== jpegCapture || tab3Blocked()) return;
     const repDownload = $("#t3DebugRepDownload");
     repDownload.classList.toggle("is-hidden", !debug);
     repDownload.disabled = true;
@@ -3025,7 +3164,7 @@ async function startTab3Cam() {
     const fallbackReasons = {};
     let checkpointSignature = "";
     const evidence = $("#t3EvidenceJson");
-    let lastRep;
+    let lastRep, soundedTotal = 0, soundedWrong = 0;
     $("#t3RepCounter").textContent = "Rep 0/10 · đúng 0 · sai 0";
     repDownload.onclick = () => {
       const report = { browser: navigator.userAgent, exercise_id: Number($("#t3ExerciseSelect").value),
@@ -3051,10 +3190,16 @@ async function startTab3Cam() {
         return;
       }
       if (msg.type !== "tab3_frame") return;
+      const safety = [msg.safety, msg.coach].find(s => s?.exercise_locked || s?.forward_blocked);
+      if (safety) {
+        state.t3SafetyStop = safety.notice || "Đã dừng hướng dẫn vì điều kiện an toàn. Hãy kiểm tra lại hồ sơ.";
+        updateTab3SafetyBanner();
+        return;
+      }
       const canvas = $("#t3OverlayCanvas");
       const qg = msg.quality_gate || {};
       $("#t3RetakeBanner").classList.toggle("is-hidden", Boolean(qg.accepted));
-      if (qg.user_prompt_vi) $("#t3RetakeBanner").textContent = qg.user_prompt_vi;
+      if (!qg.accepted) $("#t3RetakeBanner").textContent = liveCameraCue(qg);
 
       const cps = msg.checkpoints || [];
       const errJoints = msg.coach?.active_error_joints || [];
@@ -3069,6 +3214,11 @@ async function startTab3Cam() {
       $("#t3LatencyHud").textContent = `${msg.latency_ms} ms`;
       if (msg.coach) {
         $("#t3RepCounter").textContent = msg.coach.rep_label;
+        if (msg.coach.total_reps > soundedTotal) {
+          playChime(msg.coach.wrong_reps > soundedWrong ? "warning" : "step");
+          soundedTotal = msg.coach.total_reps;
+          soundedWrong = msg.coach.wrong_reps;
+        }
         if (debug && msg.coach.total_reps !== lastRep) {
           lastRep = msg.coach.total_reps;
           repEvents.push({ timestamp_ms: Date.now(), total: lastRep, correct: msg.coach.correct_reps,

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PoseBalance — Cổng Kiến thức & Sàng lọc Cột sống</title>
   <link rel="icon" type="image/png" href="/assets/posebalance-logo.png">
-  <link rel="stylesheet" href="/static/styles.css?v=20261218_spine">
+  <link rel="stylesheet" href="/static/styles.css?v=20261218_focus">
   <script src="/vendor/chart.umd.min.js" defer></script>
 </head>
 <body>
@@ -218,7 +218,7 @@
             <p>Mang phim gốc và báo cáo PDF đến chuyên khoa chấn thương chỉnh hình hoặc phục hồi chức năng khi có các dấu hiệu sau.</p>
             <ul>
               <li>Vai hoặc hông mất cân đối rõ khi đứng thẳng tự nhiên.</li>
-              <li>Phim toàn trục ghi nhận góc Cobb ước lượng từ 25° trở lên.</li>
+              <li>Phim toàn trục ghi nhận góc Cobb ước lượng từ 20° trở lên (mốc chuyển khám AAFP; lưu ý sai số AI ±6,9°).</li>
               <li>Có đau lưng kéo dài, tê lan hoặc hạn chế hô hấp khi vận động.</li>
             </ul>
             <p class="helper-text" style="margin-bottom:0;">
@@ -276,7 +276,7 @@
                 <path d="M4.5 13c0-4.6 4.4-8.2 9.4-8.2 3.8 0 6.1 2.2 6.1 5.6 0 4.8-4.3 9.1-9.5 9.1-3.6 0-6-2.6-6-6.5z" fill="#CFE6D8"/>
                 <path d="M8 12.6l2.8 2.8 5.7-6.4" stroke="#0F2942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              Khóa an toàn khi Cobb &gt;= 40°
+              Khuyến nghị chuyển khám AAFP kèm độ bất định Cobb
             </span>
           </div>
         </div>
@@ -326,7 +326,7 @@
                 </svg>
                 <h3>Gương tập Phục hồi Hằng ngày</h3>
               </div>
-              <p>6 bài đối xứng kèm mẫu 3D, đếm nhịp và khóa an toàn &gt;= 40°.</p>
+              <p>6 bài đối xứng kèm mẫu 3D, đếm nhịp và khuyến nghị chuyển khám AAFP.</p>
             </div>
             <svg class="quick-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m0 0-4.5-4.5M18 12l-4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -385,20 +385,21 @@
       <!-- TAB 1: 2-MODE (SCAN 5-10S | UPLOAD PHOTO/CLIP) -->
       <section id="tab1" class="tab-panel is-active" role="tabpanel">
         <div class="panel-header panel-header-compact panel-header-end">
+          <h2>Sàng lọc tư thế</h2>
           <div id="t1ModeTabs" class="ws-mode-tabs" role="tablist" aria-label="Chọn chế độ sàng lọc Tab 1">
             <button class="ws-mode-tab is-active" data-t1-mode="scan" role="tab" aria-selected="true" type="button" title="Quét trực tiếp" aria-label="Quét trực tiếp">
               <svg class="mode-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
                 <line x1="7" y1="12" x2="17" y2="12"/>
               </svg>
-            </button>
+            <span>Webcam</span></button>
             <button class="ws-mode-tab" data-t1-mode="upload" role="tab" aria-selected="false" type="button" title="Tải ảnh hoặc video" aria-label="Tải lên">
               <svg class="mode-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="17 8 12 3 7 8"/>
                 <line x1="12" y1="3" x2="12" y2="15"/>
               </svg>
-            </button>
+            <span>Tải lên</span></button>
           </div>
         </div>
 
@@ -418,10 +419,11 @@
                 <button id="t1RefCloseBtn" class="ref-close-btn is-hidden" type="button" title="Ẩn khung mẫu 3D" aria-label="Ẩn khung mẫu 3D">×</button>
               </div>
               <div class="ref-3d-video">
-                <video id="t1AnatomyVideo" src="/assets/anatomy_loops/tab1_step1_frontal.webm" autoplay loop muted playsinline></video>
+                <img id="t1PoseStill" src="/assets/mannequin_3d/pose_front_3d.webp" alt="Đứng chính diện">
+                <video id="t1AnatomyVideo" class="is-hidden" preload="none" muted playsinline></video>
               </div>
               <p id="t1RearReference" class="is-hidden">Đứng quay lưng lại camera, nhìn thẳng về phía trước.</p>
-              <p id="t1AnatomyHint" class="ref-hint">Quét 5–10s · cách 1.8–2.5m</p>
+              <p id="t1AnatomyHint" class="ref-hint">Đứng thẳng, thả lỏng vai và nhìn vào camera.</p>
             </aside>
 
             <div id="t1CamStage" class="cam-scan-frame">
@@ -647,6 +649,7 @@
       <!-- TAB 2: 2-STEP CLINICAL X-RAY FLOW -->
       <section id="tab2" class="tab-panel" role="tabpanel">
         <div class="panel-header panel-header-compact panel-header-end">
+          <h2>Soi phim X-Quang</h2>
           <div id="t2StepTabs" class="ws-stepper" role="tablist" aria-label="Tiến trình soi phim X-Quang">
             <button class="ws-step-pill is-active" data-t2-step="upload" role="tab" aria-selected="true" type="button">
               <span class="step-idx">1</span>
@@ -679,7 +682,7 @@
                 <span id="t2XrayDropMeta" class="dropzone-meta">Ưu tiên phim toàn trục gốc · Ảnh chụp màn hình chỉ mô phỏng kỹ thuật</span>
               </label>
               <label class="checkbox-row"><input id="t2PiiToggle" type="checkbox" checked> Tự che thông tin 4 viền (Auto-PII)</label>
-              <label class="checkbox-row"><input id="t2ClaheToggle" type="checkbox" checked> Cân bằng tương phản (ảnh chụp màn hình)</label>
+              <label class="checkbox-row"><input id="t2ClaheToggle" type="checkbox" checked> Cân bằng tương phản (CLAHE)</label>
               <button class="btn btn-primary btn-lg" type="submit">Phân tích phim X-Quang →</button>
             </form>
           </div>
@@ -732,6 +735,7 @@
       <!-- TAB 3: 2-STEP SETUP -> FOCUS CINEMA SMART MIRROR + FLOATING 3D PiP -->
       <section id="tab3" class="tab-panel" role="tabpanel">
         <div class="panel-header panel-header-compact panel-header-end">
+          <h2>Tập phục hồi</h2>
           <div id="t3StepTabs" class="ws-stepper" role="tablist" aria-label="Tiến trình tập phục hồi">
             <button class="ws-step-pill is-active" data-t3-step="setup" role="tab" aria-selected="true" type="button">
               <span class="step-idx">1</span>
@@ -745,7 +749,7 @@
           </div>
         </div>
 
-        <div id="t3SafetyBanner" class="safety-banner safety-unscreened safety-banner-compact">
+        <div id="t3SafetyBanner" role="alert" class="safety-banner safety-unscreened safety-banner-compact">
           <strong>Chưa có phim X-Quang toàn trục:</strong> Chế độ bình thường kèm khuyến cáo tránh tự tập Yoga vặn xoắn sâu.
         </div>
 
@@ -792,6 +796,10 @@
 
         <!-- Step 2: 30/70 Precision Split Smart Mirror -->
         <div id="t3StepMirror" class="is-hidden">
+          <div class="mirror-tools">
+            <strong id="t3ExerciseName"></strong>
+            <button id="t3VoiceToggle" class="cinema-icon-btn" type="button" aria-pressed="true">Âm báo bật</button>
+          </div>
           <div class="scan-split-grid" id="t3MirrorGrid">
             <aside id="t3RefFrame" class="ref-3d-frame" aria-label="Động tác mẫu và kiểm tra tư thế">
               <div class="ref-3d-head">
@@ -843,9 +851,9 @@
               </div>
 
               <div id="t3RetakeBanner" class="retake-toast is-hidden">Lùi ra sau để đưa toàn thân vào khung hình</div>
-              <div id="t3LockedOverlay" class="lockout-overlay is-hidden">
-                <h3>ĐÃ KHÓA HƯỚNG DẪN TẬP TẠI NHÀ</h3>
-                <p>Góc Cobb ước lượng &gt;= 40°. Hãy ngưng tự tập/nắn chỉnh và đến ngay chuyên khoa Chấn thương Chỉnh hình.</p>
+              <div id="t3LockedOverlay" role="alert" class="lockout-overlay is-hidden">
+                <h3>PHIM CHƯA ĐỦ TOÀN TRỤC CỘT SỐNG</h3>
+                <p>Phim ngực (CHEST_INCOMPLETE) chưa thấy đủ đoạn thắt lưng L1–L5. Cần đánh giá phim toàn trục trước khi dùng gương tập.</p>
               </div>
 
               <div class="rep-pill">
@@ -981,6 +989,6 @@
     </div>
   </div>
 
-  <script type="module" src="/static/app.js?v=20261218_spine"></script>
+  <script type="module" src="/static/app.js?v=20261218_focus"></script>
 </body>
 </html>

@@ -23,6 +23,7 @@ from src.tab3_coach import (
     coco17_joint_confidences_to_angles9,
     compute_angles_coco17,
 )
+from src.tab3_coach.safety_guardrails import evaluate_cobb_safety
 from src.tab3_coach.web_runtime import Ft1WebCoachAdapter, WebAngleCalibratorOnnx, WebExerciseCoach
 from src.tab1_gait.gait_preprocessor import pose_frames_to_array
 
@@ -245,6 +246,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
     exercise_id = 2  # Arm V-W default flagship
     target_reps = 10
     cobb_deg: float | None = None
+    cobb_uncertainty_deg: float | None = None
     film_scope_status = "FULL_SPINE_OK"
     use_calibrator = True
 
@@ -254,6 +256,14 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
     )
     ft1_adapter: Ft1WebCoachAdapter | None = None
     coach: ExerciseCoach
+
+    def _apply_coach_safety(target: ExerciseCoach) -> None:
+        target.safety = evaluate_cobb_safety(
+            cobb_deg=cobb_deg,
+            film_scope_status=film_scope_status,
+            cobb_uncertainty_deg=cobb_uncertainty_deg,
+        )
+
     if ft1_sessions is not None:
         ft1_adapter = Ft1WebCoachAdapter(
             ft1_sessions[0],
@@ -270,6 +280,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
         assert calibrator is not None
         calibrator.reset()
         coach = WebExerciseCoach(exercise_id, target_reps=target_reps, cobb_deg=cobb_deg, film_scope_status=film_scope_status)
+    _apply_coach_safety(coach)
     tracker = WorkoutSetTracker(sample_hz=12.0)
 
     def _badge_text() -> str:
@@ -298,6 +309,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
             assert calibrator is not None
             calibrator.reset()
             coach = WebExerciseCoach(exercise_id, target_reps=target_reps, cobb_deg=cobb_deg, film_scope_status=film_scope_status)
+        _apply_coach_safety(coach)
         tracker = WorkoutSetTracker(sample_hz=12.0)
         prev_rep_count = 0
         rep_start_s = None
@@ -317,6 +329,9 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                         target_reps = int(data["target_reps"])
                     if "cobb_deg" in data:
                         cobb_deg = float(data["cobb_deg"]) if data["cobb_deg"] is not None else None
+                    if "cobb_uncertainty_deg" in data:
+                        raw_unc = data["cobb_uncertainty_deg"]
+                        cobb_uncertainty_deg = float(raw_unc) if raw_unc is not None else None
                     if data.get("film_scope_status"):
                         film_scope_status = str(data["film_scope_status"])
                     if "use_calibrator" in data:

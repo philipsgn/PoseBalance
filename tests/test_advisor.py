@@ -81,7 +81,9 @@ def test_reconciliation_states_and_partial_film_blocking():
         tab2_xray={"film_scope_status": "FULL_SPINE_OK", "cobb_angles_deg": {"cobb_max": 32.0}, "convexity_direction": "Lồi Trái"},
     )
     assert divergent["tab1_tab2_reconciliation"]["agreement_state"] == "DIVERGENT"
-    assert divergent["tab2_xray"]["safety_tier"] == "WARNING_BANNER"
+    assert divergent["tab2_xray"]["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY"
+    assert divergent["tab2_xray"]["acknowledgement_required"] is True
+    assert divergent["tab2_xray"]["cobb_uncertainty_deg"] == 6.94
 
     partial = build_spine_profile_payload(
         "p3",

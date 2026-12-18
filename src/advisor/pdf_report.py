@@ -91,12 +91,17 @@ def generate_vietnamese_pdf(
     t2 = profile_payload.get("tab2_xray")
     if isinstance(t2, dict) and t2:
         cobb = t2.get("cobb_max_deg")
-        cobb_txt = f"{cobb} độ" if cobb is not None else "Không công bố (chưa đạt FULL_SPINE_OK)"
+        unc = t2.get("cobb_uncertainty_deg")
+        cobb_txt = (
+            (f"{cobb} ± {unc} độ" if unc is not None else f"{cobb} độ")
+            if cobb is not None
+            else "Không công bố (chưa đạt FULL_SPINE_OK)"
+        )
         body(
             f"- Trạng thái phạm vi phim: {t2.get('film_scope_status')} | "
             f"Cobb tối đa ước lượng: {cobb_txt} | "
             f"Hướng lồi giải phẫu: {t2.get('convexity_direction') or 'N/A'} | "
-            f"Ngưỡng an toàn Tab 3: {t2.get('safety_tier')}"
+            f"Khuyến nghị Tab 3: {t2.get('safety_tier')}"
         )
         body("- Lưu ý kỹ thuật: Ảnh chụp lại qua màn hình là mô phỏng kỹ thuật, chưa thay thế thẩm định lâm sàng.")
     else:
