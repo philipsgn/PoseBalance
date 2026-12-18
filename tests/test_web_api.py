@@ -455,7 +455,7 @@ def test_portal_content_and_news_offline_fallback(tmp_path: Path) -> None:
 
 
 def test_studio_plates_and_exercise_dispatch(tmp_path: Path) -> None:
-    """Both packaging modes use the same numbered plates and Tab 3 IDs."""
+    """Both builds render six view-only exercise scenes with the matching plates."""
     from scripts.build_gh_pages import build_site
     from web.content_hub import get_portal_content
 
@@ -483,9 +483,16 @@ def test_studio_plates_and_exercise_dispatch(tmp_path: Path) -> None:
         assert 'id="academyMoves"' in dialog and 'id="academySteps"' in dialog
         assert f"const art = {json.dumps(exercises)};" in js
         assert f"const poses = {json.dumps(poses)};" in js
-        assert "button.dataset.exerciseId = move.id" in js
-        assert '$("#t3ExerciseSelect").value = String(move.id)' in js
-        assert 'openWorkspace("tab3")' in js
+        gallery = js.split("for (const move of data.exercises) {", 1)[1].split('$("#academySafety")', 1)[0]
+        assert "const i = move.id - 1;" in gallery
+        assert "scene.append(plate(art[i], move.title), caption)" in gallery
+        assert "stage.append(scene)" in gallery and "move.focus" in gallery and "move.breath" in gallery
+        assert "Tập bài này ngay" not in js and "dataset.exerciseId" not in gallery
+        assert "openWorkspace(" not in gallery and "t3ExerciseSelect" not in gallery
+        assert 'el("button"' not in gallery.split('const caption =', 1)[1]
+        for name in plates:
+            image = cv2.imread(str(folder / f"{name}_3d.webp"))
+            assert abs(image[::959, ::719].astype(int) - [26, 14, 9]).max() <= 4
         prefix = "./assets/" if root == site else "/assets/"
         assert prefix + "mannequin_3d/" in js
 
@@ -526,3 +533,32 @@ def test_breath_360_video_loop_and_pages_bundle(tmp_path: Path) -> None:
         assert "breathExpansionAt" in js
         assert "syncVideoToTime" in js
         assert "video.pause()" in js
+
+
+def test_spine_3d_atlas_and_pages_bundle(tmp_path: Path) -> None:
+    """Hero spine opens 3D detail studio covering C1-S5 and 68 T1-L5 landmarks."""
+    from scripts.build_gh_pages import build_site
+
+    source = REPO_ROOT / "web/static"
+    site = tmp_path / "pages"
+    build_site(site)
+
+    src_js = source / "spine3d.js"
+    site_js = site / "spine3d.js"
+    assert src_js.is_file() and site_js.is_file()
+    assert src_js.read_bytes() == site_js.read_bytes()
+    assert 0 < src_js.stat().st_size < 50_000
+    spine_src = src_js.read_text(encoding="utf-8")
+    assert "http://" not in spine_src and "https://" not in spine_src
+    for marker in ('"C1"', '"C7"', '"T1"', '"T12"', '"L1"', '"L5"', '"S1-S5"', "landmarks68"):
+        assert marker in spine_src
+
+    for root in (source, site):
+        html = (root / "index.html").read_text(encoding="utf-8")
+        js = (root / "app.js").read_text(encoding="utf-8")
+        assert 'id="heroSpineTrigger"' in html and 'role="button"' in html
+        hero_fig = html.split('id="heroSpineTrigger"', 1)[1].split("</figure>", 1)[0]
+        assert "Vùng cổ" in hero_fig and "Vùng ngực" in hero_fig and "Vùng thắt lưng" in hero_fig
+        dialog = html.split('<dialog id="studio"', 1)[1].split("</dialog>", 1)[0]
+        assert 'id="spineGallery"' in dialog
+        assert './spine3d.js' in js and "routeStudioHash" in js and "initHeroSpineTrigger" in js

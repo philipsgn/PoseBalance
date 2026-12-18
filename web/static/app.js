@@ -1058,6 +1058,118 @@ function initBreathGuide({title, phases, note, alt_vi}) {
   draw();
 }
 
+let spineAtlas = null;
+let spineVertebraeList = null;
+let spineLoadPromise = null;
+let studioOpener = null;
+let academyLoaded = false;
+
+async function ensureSpineAtlas() {
+  if (spineAtlas) return spineAtlas;
+  if (!spineLoadPromise) {
+    spineLoadPromise = import("./spine3d.js").then(({ createSpineAtlas, SPINE_VERTEBRAE }) => {
+      spineVertebraeList = SPINE_VERTEBRAE;
+      if ($("#spineGallery")) {
+        spineAtlas = createSpineAtlas($("#spineGallery"), {
+          onSelect: (v) => {
+            if (location.hash.startsWith("#spine")) {
+              history.replaceState(null, "", `#spine/${v.id}`);
+            }
+          },
+        });
+      }
+      return spineAtlas;
+    });
+  }
+  return spineLoadPromise;
+}
+
+function closeStudioModal() {
+  const studio = $("#studio");
+  if (!studio) return;
+  const fromHero = studioOpener?.id === "heroSpineTrigger";
+  history.replaceState(null, "", location.pathname + location.search + (fromHero ? "#portalView" : "#movement"));
+  studio.close();
+  spineAtlas?.setActive(false);
+  studioOpener?.focus({ preventScroll: true });
+  if (!studioOpener && !fromHero) $("#movement")?.scrollIntoView();
+}
+
+function routeStudioHash() {
+  const studio = $("#studio");
+  if (!studio) return;
+  const match = location.hash.match(/^#(spine(?:\/([A-Za-z0-9-]+))?|postures|exercises(?:\/([1-6]))?)$/);
+  if (!match) {
+    studio.close();
+    spineAtlas?.setActive(false);
+    return;
+  }
+  if (document.body.classList.contains("in-workspace")) openPortal();
+  const mode = match[1];
+  const isSpine = mode === "spine" || mode.startsWith("spine/");
+  if (!isSpine && !academyLoaded) return;
+  pauseBreathing();
+  $("#spineGallery").hidden = !isSpine;
+  $("#exerciseGallery").hidden = isSpine || mode === "postures";
+  $("#poseGallery").hidden = isSpine || mode !== "postures";
+  if (isSpine) {
+    $("#studioTitle").textContent = "Giải phẫu Cột sống 3D · 68 mốc";
+    if (!studio.open) studio.showModal();
+    studio.scrollTop = 0;
+    const requestedVertebra = match[2];
+    ensureSpineAtlas().then((atlas) => {
+      if (!atlas || !studio.open || !location.hash.startsWith("#spine")) return;
+      if (requestedVertebra) atlas.select(requestedVertebra);
+      atlas.setActive(true);
+    });
+    return;
+  }
+  spineAtlas?.setActive(false);
+  const exercise = mode !== "postures";
+  $("#studioTitle").textContent = exercise ? "Thư viện bài tập" : "Tư thế sàng lọc";
+  if (exercise) studioSelectExercise(Number(match[3] || 1));
+  if (!studio.open) studio.showModal();
+  studio.scrollTop = 0;
+}
+
+let studioSelectExercise = () => {};
+
+function initHeroSpineTrigger() {
+  const heroTrigger = $("#heroSpineTrigger");
+  const studio = $("#studio");
+  if (!heroTrigger || !studio) return;
+  const openSpine = () => {
+    studioOpener = heroTrigger;
+    if (location.hash.startsWith("#spine")) routeStudioHash();
+    else location.hash = "#spine";
+  };
+  heroTrigger.addEventListener("pointerenter", () => { ensureSpineAtlas().catch(() => {}); }, { once: true });
+  heroTrigger.addEventListener("click", openSpine);
+  heroTrigger.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openSpine();
+    }
+  });
+  $("#studioBack")?.addEventListener("click", closeStudioModal);
+  studio.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    closeStudioModal();
+  });
+  studio.addEventListener("keydown", (e) => {
+    if (!$("#spineGallery").hidden && ["ArrowUp", "ArrowDown"].includes(e.key) && e.target?.type !== "range") {
+      if (!spineAtlas || !spineVertebraeList) return;
+      e.preventDefault();
+      const cur = spineAtlas.getSelected();
+      if (!cur) return;
+      const nextIdx = Math.max(0, Math.min(spineVertebraeList.length - 1, cur.index + (e.key === "ArrowUp" ? -1 : 1)));
+      spineAtlas.select(spineVertebraeList[nextIdx].id);
+    }
+  });
+  window.addEventListener("hashchange", routeStudioHash);
+  if (location.hash.startsWith("#spine")) routeStudioHash();
+}
+
 function renderAcademy(data) {
   const root = $("#academy");
   if (!data || root?.getAttribute("aria-busy") !== "true") return;
@@ -1077,26 +1189,20 @@ function renderAcademy(data) {
   const art = ["ex1_arm_abduction", "ex2_arm_vw", "ex3_elevated_pushup", "ex4_leg_abduction", "ex5_leg_lunge", "ex6_squat"];
   const poses = ["pose_front", "pose_side", "pose_bend", "pose_gait"];
   const hints = ["Quan sát đường vai và hông", "Nghiêng 90° · Tai, vai, hông, cổ chân", "Cúi 90° · Quan sát đường lưng", "Đi đều, thả lỏng hai tay"];
-  let opener, selected = 0;
-  function closeStudio() {
-    history.replaceState(null, "", location.pathname + location.search + "#movement");
-    studio.close();
-    opener?.focus({preventScroll: true});
-    if (!opener) $("#movement").scrollIntoView();
-  }
+  let selected = 0;
   function select(id) {
     selected = id;
-    $("#studioIndex").textContent = "0" + id + " / 06";
     Array.from(menu.children).forEach((button, i) => {
       button.setAttribute("aria-pressed", String(i+1 === id));
       stage.children[i].hidden = i+1 !== id;
     });
     history.replaceState(null, "", "#exercises/" + id);
   }
+  studioSelectExercise = select;
   for (const move of data.exercises) {
     const i = move.id - 1;
     const pick = el("button");
-    pick.append(el("span", "serial", "0"+move.id), el("strong", null, names[i]), el("small", null, groups[i]));
+    pick.append(el("strong", null, names[i]), el("small", null, groups[i]));
     pick.setAttribute("aria-label", names[i] + " · " + groups[i]);
     pick.onclick = () => select(move.id);
     pick.onpointermove = e => {
@@ -1105,56 +1211,29 @@ function renderAcademy(data) {
     menu.append(pick);
     const scene = el("section", "exercise-scene");
     const caption = el("div", "exercise-caption");
-    const button = el("button", "ink-link", "Tập bài này ngay");
-    button.dataset.exerciseId = move.id;
-    button.append(el("span", "pointer"));
-    button.onclick = () => {
-      closeStudio();
-      setTab3Step("setup");
-      $("#t3ExerciseSelect").value = String(move.id);
-      syncTab3Config();
-      openWorkspace("tab3");
-      $("#t3ExerciseSelect").focus({ preventScroll: true });
-    };
-    caption.append(el("h2", null, move.title), el("p", null, move.focus), el("p", "breath-hint", move.breath), button);
+    caption.append(el("h2", null, move.title), el("p", null, move.focus), el("p", "breath-hint", move.breath));
     scene.append(plate(art[i], move.title), caption);
     stage.append(scene);
   }
   $("#academySafety").textContent = data.safety;
   data.screening.forEach((item, i) => {
     const figure = el("figure");
-    figure.append(plate(poses[i], item.title), el("figcaption", null, "0"+(i+1)+"   /   "+item.title), el("p", null, hints[i]));
+    figure.append(plate(poses[i], item.title), el("figcaption", null, item.title), el("p", null, hints[i]));
     $("#academySteps").append(figure);
   });
-  $("#postureStart").onclick = () => { closeStudio(); openWorkspace("tab1"); };
-  $("#studioBack").onclick = closeStudio;
-  studio.oncancel = e => { e.preventDefault(); closeStudio(); };
-  studio.onkeydown = e => {
+  $("#postureStart").onclick = () => { closeStudioModal(); openWorkspace("tab1"); };
+  studio.addEventListener("keydown", e => {
     if ($("#exerciseGallery").hidden || !["ArrowUp","ArrowLeft","ArrowRight","ArrowDown"].includes(e.key)) return;
     e.preventDefault();
     select((selected + (["ArrowLeft","ArrowUp"].includes(e.key) ? 4 : 6)) % 6 + 1);
     menu.children[selected-1].focus({preventScroll:true});
-  };
-  function route() {
-    const match = location.hash.match(/^#(postures|exercises(?:\/([1-6]))?)$/);
-    if (!match) { studio.close(); return; }
-    if (document.body.classList.contains("in-workspace")) openPortal();
-    const exercise = match[1] !== "postures";
-    pauseBreathing();
-    $("#exerciseGallery").hidden = !exercise;
-    $("#poseGallery").hidden = exercise;
-    $("#studioTitle").textContent = exercise ? "Thư viện bài tập" : "Tư thế sàng lọc";
-    if (exercise) select(Number(match[2] || 1));
-    else $("#studioIndex").textContent = "01 — 04";
-    if (!studio.open) studio.showModal();
-    studio.scrollTop = 0;
-  }
+  });
   for (const link of root.querySelectorAll(".gate-link")) {
-    link.onclick = () => { opener = link; };
+    link.onclick = () => { studioOpener = link; };
   }
-  window.addEventListener("hashchange", route);
+  academyLoaded = true;
   root.setAttribute("aria-busy", "false");
-  route();
+  routeStudioHash();
 }
 
 async function initPortalContent(resetPage = false) {
@@ -3192,5 +3271,31 @@ if (isDebugMode) {
 }
 
 renderArticleGrid();
+initHeroSpineTrigger();
 initPortalContent();
 initSession().catch(() => {});
+
+// Portal-only progressive enhancement. Leave content visible without observer support.
+function revealPortalSections() {
+  const portal = document.getElementById("portalView");
+  if (!portal || !window.IntersectionObserver || !window.matchMedia) return;
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (motion.matches) return;
+  const sections = portal.querySelectorAll("#community, #secNews, #secFaq, #secResearch, .spinal-node");
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add("is-visible");
+      observer.unobserve(entry.target);
+    }
+  }, {threshold: 0.08});
+  motion.addEventListener("change", () => {
+    observer.disconnect();
+    sections.forEach(section => section.classList.remove("reveal-ready", "is-visible"));
+  }, {once: true});
+  for (const section of sections) {
+    observer.observe(section);
+    section.classList.add("reveal-ready");
+  }
+}
+revealPortalSections();

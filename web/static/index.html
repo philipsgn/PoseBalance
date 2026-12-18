@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PoseBalance — Cổng Kiến thức & Sàng lọc Cột sống</title>
   <link rel="icon" type="image/png" href="/assets/posebalance-logo.png">
-  <link rel="stylesheet" href="/static/styles.css?v=20261217_studio">
+  <link rel="stylesheet" href="/static/styles.css?v=20261218_spine">
   <script src="/vendor/chart.umd.min.js" defer></script>
 </head>
 <body>
@@ -93,12 +93,12 @@
     <section class="daylight" aria-labelledby="dayTitle">
       <div class="folio lead-grid">
         <div class="lead-copy">
-          <div class="chapter">01 <i></i> Sức khỏe cột sống</div>
+          <div class="chapter">Sức khỏe cột sống</div>
           <h2 id="dayTitle">Hiểu cột sống.<br><em>Sống cân bằng.</em></h2>
-          <p>Bắt đầu từ một nhịp thở. Quan sát tư thế, nhận biết những thay đổi nhỏ và tìm cách vận động phù hợp với bạn.</p>
+          <p>Quan sát tư thế và tìm nhịp vận động phù hợp với bạn.</p>
           <a class="ink-link" href="#secExplore">Khám phá Học viện <span class="pointer" aria-hidden="true"></span></a>
         </div>
-        <figure class="axial-plate">
+        <figure id="heroSpineTrigger" class="axial-plate" role="button" tabindex="0" aria-label="Mở Bản đồ Giải phẫu Cột sống 3D và 68 mốc">
           <img src="/assets/visual_hero_backdrop.webp" width="1600" height="900" fetchpriority="high" alt="Minh họa cột sống nhìn nghiêng">
           <svg viewBox="0 0 800 900" aria-hidden="true">
             <g fill="none" stroke="currentColor" stroke-width="1.5">
@@ -108,24 +108,25 @@
             <g fill="currentColor"><circle cx="381" cy="144" r="6"/><circle cx="450" cy="387" r="6"/><circle cx="366" cy="618" r="6"/></g>
             <text x="54" y="82">Vùng cổ</text><text x="766" y="313" text-anchor="end">Vùng ngực</text><text x="42" y="723">Vùng thắt lưng</text>
           </svg>
+          <span class="axial-cta">Cột sống 3D · 68 mốc <span class="pointer" aria-hidden="true"></span></span>
         </figure>
       </div>
       <div class="folio values">
-        <div><span>01</span><h3>Quan sát tư thế</h3><p>So sánh độ cao hai vai và hai bên hông.</p></div>
-        <div><span>02</span><h3>Điều hòa hơi thở</h3><p>Cảm nhận sườn dưới mở rộng theo nhịp.</p></div>
-        <div><span>03</span><h3>Vận động đối xứng</h3><p>Tập đều hai bên trong tầm thoải mái.</p></div>
+        <div><h3>Quan sát tư thế</h3><p>So sánh độ cao hai vai và hai bên hông.</p></div>
+        <div><h3>Điều hòa hơi thở</h3><p>Cảm nhận sườn dưới mở rộng theo nhịp.</p></div>
+        <div><h3>Vận động đối xứng</h3><p>Tập đều hai bên trong tầm thoải mái.</p></div>
       </div>
     </section>
 
     <div id="academy" aria-busy="true">
       <section id="secExplore" class="obsidian">
         <div class="folio">
-          <div class="chapter">02 <i></i> Học viện 3D</div>
+          <div class="chapter">Học viện 3D</div>
           <div class="study-duo">
             <section>
               <h2>Trục cân bằng</h2>
               <div id="academyPosture"></div>
-              <p>Đứng tự nhiên, nhìn từ sau và so sánh hai bên vai, hông. Đây là hình minh họa, không dùng để đo góc Cobb bằng webcam.</p>
+              <p>So sánh vai và hông từ phía sau. Webcam không đo được góc Cobb.</p>
               <div id="academySpine"></div>
             </section>
             <section id="breathGuide" aria-labelledby="breathTitle">
@@ -142,11 +143,11 @@
       <section class="obsidian" id="movement">
         <div class="folio move-gate">
           <div>
-            <div class="chapter">03 <i></i> Thư viện chuyển động</div>
+            <div class="chapter">Thư viện chuyển động</div>
             <h2>Vận động<br><em>đối xứng.</em></h2>
             <p>Khám phá từng chuyển động qua trục cơ thể và góc khớp.</p>
-            <a href="#exercises" class="gate-link">Mở Thư viện 6 Bài tập <span class="pointer" aria-hidden="true"></span></a>
-            <a href="#postures" class="gate-link">Xem 4 Tư thế Sàng lọc 3D <span class="pointer" aria-hidden="true"></span></a>
+            <a href="#exercises" class="gate-link">Thư viện bài tập <span class="pointer" aria-hidden="true"></span></a>
+            <a href="#postures" class="gate-link">Tư thế sàng lọc <span class="pointer" aria-hidden="true"></span></a>
           </div>
           <div id="movementArt"></div>
         </div>
@@ -155,8 +156,9 @@
     <dialog id="studio" aria-labelledby="studioTitle">
       <div class="folio">
         <div class="studio-head"><button id="studioBack" autofocus><span class="pointer" aria-hidden="true"></span> Quay lại</button>
-          <span id="studioTitle"></span><span id="studioIndex"></span>
+          <span id="studioTitle"></span>
         </div>
+        <div id="spineGallery" hidden></div>
         <div id="exerciseGallery">
           <div id="academyMoves" aria-label="Chọn bài tập"></div>
           <div id="exerciseStage"></div>
@@ -173,9 +175,8 @@
       <div class="band-inner">
         <div class="section-head">
           <div>
-            <span class="kicker">04　 /　 Cộng đồng</span>
             <h2>Cẩm nang cột sống</h2>
-            <p>Những câu chuyện thực tế giúp học sinh, sinh viên hiểu đúng về trục cột sống trước khi thăm khám chuyên khoa.</p>
+            <p>Tìm hiểu tư thế qua những tình huống thường ngày.</p>
           </div>
         </div>
         <div id="articlesGrid" class="articles-grid"></div>
@@ -183,15 +184,14 @@
       </div>
     </section>
 
-    <!-- BAND 3: MIST TEAL CLINICAL NEWS (#EDF4F6) -->
+    <div class="spinal-node" aria-hidden="true"></div>
     <section id="secNews" class="band band-news">
       <div class="band-inner">
         <div class="news-split-head">
           <div class="section-head" style="margin-bottom:0;">
             <div>
-              <span class="kicker">Cập nhật khoa học</span>
               <h2>Tin nghiên cứu</h2>
-              <p id="newsDisclaimer">Tổng hợp chứng cứ y khoa và phục hồi chức năng cập nhật — chọn bản tin để xem chi tiết.</p>
+              <p id="newsDisclaimer">Cập nhật nghiên cứu về cột sống và phục hồi chức năng.</p>
             </div>
           </div>
           <img loading="lazy" src="/assets/visual_news_clinical.webp" alt="Minh họa chứng cứ lâm sàng Cập nhật khoa học và nhịp cơ sinh học" class="news-accent-img">
@@ -200,12 +200,11 @@
       </div>
     </section>
 
-    <!-- BAND 4: WARM STONE FAQ, GROUNDED RAG Q&A & SPECIALIST REFERRAL (#F4F1EA) -->
+    <div class="spinal-node" aria-hidden="true"></div>
     <section id="secFaq" class="band band-faq">
       <div class="band-inner">
         <div class="section-head">
           <div>
-            <span class="kicker">An toàn &amp; Tư vấn Tri thức</span>
             <h2>Hỏi đáp</h2>
             <p>Tìm hiểu giới hạn của từng công cụ và khi nào bạn nên đi khám.</p>
           </div>
@@ -216,7 +215,7 @@
           <aside class="referral-block">
             <img loading="lazy" src="/assets/visual_referral_specialist.webp" alt="Sơ đồ ngưỡng an toàn góc Cobb và điều hướng Chuyên khoa Chấn thương Chỉnh hình" class="referral-visual-img">
             <h3>Khi nào bạn nên đi khám trực tiếp?</h3>
-            <p>Phần mềm chỉ hỗ trợ theo dõi ban đầu. Hãy mang phim X-Quang gốc và báo cáo PDF đến <strong>Chuyên khoa Chấn thương Chỉnh hình</strong> hoặc <strong>Bệnh viện Phục hồi chức năng</strong> khi:</p>
+            <p>Mang phim gốc và báo cáo PDF đến chuyên khoa chấn thương chỉnh hình hoặc phục hồi chức năng khi có các dấu hiệu sau.</p>
             <ul>
               <li>Vai hoặc hông mất cân đối rõ khi đứng thẳng tự nhiên.</li>
               <li>Phim toàn trục ghi nhận góc Cobb ước lượng từ 25° trở lên.</li>
@@ -230,13 +229,12 @@
       </div>
     </section>
 
-    <!-- BAND 5: DEEP NAVY CONTRAST RESEARCH (#0F2942) RIGHT ABOVE DEMO -->
+    <div class="spinal-node" aria-hidden="true"></div>
     <section id="secResearch" class="band band-research">
       <div class="band-inner research-layout">
         <div class="research-aside">
           <div class="section-head" style="margin-bottom:18px;">
             <div>
-              <span class="kicker" style="color:#38BDF8;">05　 /　 Cơ sở học thuật</span>
               <h2>Nghiên cứu khoa học</h2>
               <p>Sáu tài liệu tham khảo và vai trò của từng nghiên cứu trong PoseBalance.</p>
             </div>
@@ -251,10 +249,9 @@
     <section id="secDemo" class="band band-demo">
       <div class="band-inner demo-grid">
         <div>
-          <span class="kicker">Công cụ hỗ trợ AI</span>
           <h2>Công cụ sàng lọc và hướng dẫn tập</h2>
           <p class="hero-lead">
-            Chạy trực tiếp trên trình duyệt — hỗ trợ sàng lọc nhanh, không thay thế chẩn đoán y khoa.
+            PoseBalance hỗ trợ sàng lọc, không thay thế chẩn đoán y khoa.
           </p>
           <div class="hero-cta-row">
             <button id="btnHeroStartAi" class="btn btn-primary btn-lg" type="button">Bắt đầu sàng lọc</button>
@@ -984,6 +981,6 @@
     </div>
   </div>
 
-  <script type="module" src="/static/app.js?v=20261217_studio"></script>
+  <script type="module" src="/static/app.js?v=20261218_spine"></script>
 </body>
 </html>

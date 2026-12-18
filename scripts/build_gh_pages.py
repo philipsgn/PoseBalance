@@ -61,6 +61,7 @@ def _verify_relative_assets(out_dir: Path, texts: list[str]) -> None:
         out_dir / "index.html",
         out_dir / "styles.css",
         out_dir / "app.js",
+        out_dir / "spine3d.js",
         out_dir / "webcam-jpeg-worker.js",
         out_dir / "api" / "content" / "portal.json",
         out_dir / "api" / "content" / "news.json",
