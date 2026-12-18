@@ -83,7 +83,7 @@ def test_reconciliation_states_and_partial_film_blocking():
     assert divergent["tab1_tab2_reconciliation"]["agreement_state"] == "DIVERGENT"
     assert divergent["tab2_xray"]["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY"
     assert divergent["tab2_xray"]["acknowledgement_required"] is True
-    assert divergent["tab2_xray"]["cobb_uncertainty_deg"] == 6.94
+    assert divergent["tab2_xray"]["cobb_uncertainty_deg"] == 14.15
 
     partial = build_spine_profile_payload(
         "p3",

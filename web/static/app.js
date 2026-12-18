@@ -1334,7 +1334,8 @@ async function refreshProfile() {
 
   if (t1) {
     const bits = [];
-    if (t1.gait_class) bits.push(t1.gait_class);
+    const bin = tab1BinarySignal({ predicted_class: t1.gait_class, screening_signal: t1.screening_signal, screening_signal_vi: t1.screening_signal_vi, positive_probability: t1.positive_probability });
+    if (bin.isAvailable) bits.push(bin.labelVi);
     if (t1.shd_norm != null) bits.push(`Vai ${Number(t1.shd_norm).toFixed(3)}`);
     if (t1.trunk_tilt_deg != null) bits.push(`Nghiêng ${Number(t1.trunk_tilt_deg).toFixed(1)}°`);
     $("#profTab1Summary").textContent = bits.join(" · ") || "Đã đo";
@@ -1344,11 +1345,11 @@ async function refreshProfile() {
     const prevCobb = state.cobbMaxDeg;
     state.filmScopeStatus = t2.film_scope_status || "FULL_SPINE_OK";
     state.cobbMaxDeg = t2.forward_to_tab3 || (cobb != null && cobb >= 20) ? cobb : null;
-    state.cobbUncertaintyDeg = t2.cobb_uncertainty_deg ?? (cobb != null ? 6.94 : null);
+    state.cobbUncertaintyDeg = t2.cobb_uncertainty_deg ?? (cobb != null ? 14.15 : null);
     if (prevCobb !== state.cobbMaxDeg) state.cobbAdvisoryAcknowledged = false;
     state.t3SafetyStop = null;
     $("#profTab2Summary").textContent = cobb != null
-      ? `${cobb}° ± ${(state.cobbUncertaintyDeg ?? 6.94).toFixed(1)}° (${t2.convexity_direction || ""})`
+      ? `${cobb}° · p90 |AE| ${(state.cobbUncertaintyDeg ?? 14.15).toFixed(1)}° (${t2.convexity_direction || ""})`
       : friendlyScope(state.filmScopeStatus);
     updateTab3SafetyBanner();
   }
@@ -1400,7 +1401,7 @@ function updateTab3SafetyBanner() {
     const cobbStr = Number(state.cobbMaxDeg).toFixed(1);
     const uncVal = state.cobbUncertaintyDeg != null && Number.isFinite(Number(state.cobbUncertaintyDeg))
       ? Number(state.cobbUncertaintyDeg).toFixed(1)
-      : "6.9";
+      : "14.2";
     const severeNote = state.cobbMaxDeg >= 40
       ? " (lưu ý mốc ≥ 40° cần khám Chuyên khoa Chấn thương Chỉnh hình sớm)"
       : "";
@@ -1409,12 +1410,12 @@ function updateTab3SafetyBanner() {
       <div class="safety-advisory-body">
         <p style="margin:0 0 8px;">
           <strong>Khuyến nghị chuyển khám (mốc tham khảo AAFP ≥ 20°):</strong>
-          Góc Cobb ước lượng <strong>${cobbStr}° ± ${uncVal}°</strong>${severeNote}.
-          Vì sai số ước lượng AI trung bình ~6,9°, hệ thống không tự khóa bài tập; hãy mang phim gốc tới bác sĩ chuyên khoa để xác nhận trực tiếp.
+          Góc Cobb ước lượng <strong>${cobbStr}°</strong> (phân vị lỗi p90 |AE| trên 97 ảnh holdout: ${uncVal}°; có thể lệch một bậc AAFP, lệch &gt;= 2 bậc 2/97 ca)${severeNote}.
+          Hệ thống không tự khóa bài tập; hãy mang phim gốc tới bác sĩ chuyên khoa để xác nhận trực tiếp.
         </p>
         <label class="ack-check-row" for="t3AdvisoryAckCheck">
           <input id="t3AdvisoryAckCheck" type="checkbox" ${state.cobbAdvisoryAcknowledged ? "checked" : ""}>
-          <span>Tôi đã đọc ước lượng Cobb ± độ bất định và khuyến nghị khám chuyên khoa trước khi tập.</span>
+          <span>Tôi đã đọc ước lượng Cobb, lưu ý phân vị lỗi p90 |AE| (có thể lệch một bậc) và khuyến nghị khám chuyên khoa trước khi tập.</span>
         </label>
       </div>`;
     $("#t3AdvisoryAckCheck")?.addEventListener("change", (ev) => {
@@ -1425,9 +1426,9 @@ function updateTab3SafetyBanner() {
     const cobbStr = Number(state.cobbMaxDeg).toFixed(1);
     const uncVal = state.cobbUncertaintyDeg != null && Number.isFinite(Number(state.cobbUncertaintyDeg))
       ? Number(state.cobbUncertaintyDeg).toFixed(1)
-      : "6.9";
+      : "14.2";
     banner.classList.add("safety-normal");
-    banner.innerHTML = `<strong>Mức theo dõi nhẹ (Cobb ước lượng ${cobbStr}° ± ${uncVal}° &lt; mốc chuyển khám AAFP 20°):</strong> Cho phép luyện tập các bài đối xứng REHAB24-6 trong ngưỡng thoải mái.`;
+    banner.innerHTML = `<strong>Mức theo dõi nhẹ (Cobb ước lượng ${cobbStr}° &lt; mốc chuyển khám AAFP 20° · p90 |AE| ${uncVal}°; có thể lệch một bậc, lệch &gt;= 2 bậc 2/97 ca):</strong> Cho phép luyện tập các bài đối xứng REHAB24-6 trong ngưỡng thoải mái.`;
   }
 }
 
@@ -2048,8 +2049,8 @@ function captureTab1Evidence(source, pose, step, output, side, mirror) {
     caption = step === 3 ? `CVA ${degrees(output.craniovertebral_angle_deg)}`
       : `Góc vai–hông–gối ${degrees(output.side_forward_bend_angle_deg)}`;
   } else {
-    const labels = { Negative: "Âm tính", Neutral: "Trung tính", Positive: "Dương tính" };
-    caption = `Dáng đi · ${labels[output.predicted_class] || "Không phân loại"}`;
+    const sig = tab1BinarySignal(output);
+    caption = `Dáng đi · ${sig.isAvailable ? sig.labelVi : "Không phân loại"}`;
   }
   ctx.fillStyle = "#0b1220";
   ctx.fillRect(0, source.height, canvas.width, footerHeight);
@@ -2096,6 +2097,30 @@ $("#t1EvidenceDialog")?.addEventListener("close", (event) => {
   event.currentTarget.querySelector("img").removeAttribute("src");
 });
 
+const TAB1_POS_VS_REST_SPEC90_THR = 0.365628;
+const TAB1_PPV_ASSUMED_NOTE = "PPV minh họa theo prevalence giả định (Sens 0,5728 / Spec 0,8485 với ngưỡng Spec ≥ 90% khóa trên 149 validation): giả định 2% → 7,2%, 5% → 16,6%, 10% → 29,5%. Prevalence thực địa ngoài học đường hiện UNVERIFIED (chưa có nguồn đối chiếu).";
+
+function tab1BinarySignal(gaitResult) {
+  const posRaw = gaitResult?.positive_probability ?? gaitResult?.probabilities?.Positive;
+  const posProb = posRaw != null && Number.isFinite(Number(posRaw)) ? Number(posRaw) : null;
+  const thrRaw = gaitResult?.positive_vs_rest_threshold;
+  const thr = thrRaw != null && Number.isFinite(Number(thrRaw)) ? Number(thrRaw) : TAB1_POS_VS_REST_SPEC90_THR;
+  const sig = gaitResult?.screening_signal;
+  const pred = String(gaitResult?.predicted_class || "").trim().toLowerCase();
+  const isAvailable = Boolean(sig || posProb != null || pred);
+  const isCheck = sig
+    ? sig === "SIGNAL_CHECK"
+    : (posProb != null ? posProb >= thr : pred === "positive");
+  return {
+    isAvailable,
+    isCheck,
+    posProb,
+    threshold: thr,
+    labelVi: isCheck ? "Tín hiệu cần kiểm tra" : "Chưa ghi nhận tín hiệu bất thường rõ",
+    ppvNote: TAB1_PPV_ASSUMED_NOTE,
+  };
+}
+
 function renderTab1Summary(fsm, gaitResult) {
   const outputs = Array.isArray(fsm?.posture_outputs) ? fsm.posture_outputs : [];
   const front = outputs[0] || {};
@@ -2128,26 +2153,29 @@ function renderTab1Summary(fsm, gaitResult) {
   if ($("#t1SumTilt")) $("#t1SumTilt").textContent = tiltVal != null ? `${Number(tiltVal).toFixed(1)}°` : "--°";
   if ($("#t1SumCva")) $("#t1SumCva").textContent = cvaVal != null ? `${Number(cvaVal).toFixed(1)}°` : "--°";
 
-  const pred = gaitResult?.predicted_class;
+  const sig = tab1BinarySignal(gaitResult);
   const sel = gaitResult?.selective_prediction || {};
   let label = "Chưa đủ độ tin cậy phân loại";
   let advice = "Hãy thử quét lại trong không gian đủ sáng và đi bộ tự nhiên 5–10 giây. Kết quả chỉ hỗ trợ sàng lọc, không thay thế khám bác sĩ.";
   if (gaitResult?.gait_status === "SKIPPED_SPACE") {
     label = "Chưa thực hiện (không gian hẹp — có thể tải clip 5–10s sau)";
     advice = "";
-  } else if (pred === "Neutral") {
-    label = "Dáng đi · Trung tính";
-  } else if (pred === "Negative") {
-    label = "Mô hình xếp lớp Âm tính";
-    advice = "Duy trì tư thế cân bằng khi học tập và tập các bài phục hồi đối xứng ở Tab 3. Nếu còn băn khoăn, bạn có thể đối chiếu thêm phim X-Quang ở Tab 2.";
-  } else if (pred === "Positive") {
-    label = "Ghi nhận dấu hiệu lệch trục dáng đi · Cần theo dõi";
-    advice = "Khuyên bạn chuyển sang Tab 2 nếu đã có phim X-Quang toàn trục hoặc đặt lịch khám chuyên khoa Chấn thương Chỉnh hình để bác sĩ xác nhận.";
+  } else if (sig.isAvailable) {
+    label = `Sàng lọc dáng đi (Positive-vs-Rest) · ${sig.labelVi}`;
+    advice = sig.isCheck
+      ? `Khuyên bạn đối chiếu thêm phim X-Quang toàn trục ở Tab 2 hoặc đặt lịch khám chuyên khoa Chấn thương Chỉnh hình để bác sĩ xác nhận. ${sig.ppvNote}`
+      : `Duy trì tư thế cân bằng khi học tập và tập các bài phục hồi đối xứng ở Tab 3. Nếu còn băn khoăn, bạn có thể đối chiếu thêm phim X-Quang ở Tab 2. ${sig.ppvNote}`;
   }
   if ($("#t1SumGaitLabel")) $("#t1SumGaitLabel").textContent = label;
   const confEl = $("#t1SumGaitConf");
   if (confEl) {
-    if (sel.accepted && sel.confidence != null) {
+    if (sig.isAvailable && sig.posProb != null) {
+      const pct = (sig.posProb * 100).toFixed(1).replace(".", ",");
+      const thrPct = (sig.threshold * 100).toFixed(1).replace(".", ",");
+      confEl.textContent = `Xác suất Positive: ${pct}% (ngưỡng Spec ≥ 90% trên val: ${thrPct}%)`;
+      confEl.title = "Điểm xác suất lớp Positive (Positive-vs-Rest), ngưỡng khóa trên validation 149 chuỗi";
+      confEl.classList.remove("is-hidden");
+    } else if (sel.accepted && sel.confidence != null) {
       const probability = Number(sel.confidence) * 100;
       const display = probability > 99.9 ? ">99,9" : probability.toFixed(1).replace(".", ",");
       confEl.textContent = `Điểm mô hình (softmax) ${display}%`;
@@ -2852,9 +2880,10 @@ $("#t1ClipForm").addEventListener("submit", async (e) => {
   const res = await fetch("/api/tab1/clip", { method: "POST", body: fd, headers: authHeaders() });
   const data = await res.json();
   const gs = data.gait_screening || {};
-  state.hasCompletedScan = Boolean(gs.predicted_class);
-  $("#t1ClipResult").textContent = gs.predicted_class
-    ? `Kết quả sàng lọc dáng đi: ${gs.predicted_class} (chỉ tham khảo, bác sĩ xác nhận)`
+  const sig = tab1BinarySignal(gs);
+  state.hasCompletedScan = Boolean(sig.isAvailable);
+  $("#t1ClipResult").textContent = sig.isAvailable
+    ? `Kết quả Positive-vs-Rest: ${sig.labelVi} (ngưỡng Spec ≥ 90% khóa trên validation; chỉ tham khảo, bác sĩ xác nhận). ${sig.ppvNote}`
     : (gs.user_prompt_vi || "Không đủ chất lượng khung hình để chấm clip.");
   $("#t1EvidenceJson").textContent = JSON.stringify(data, null, 2);
   await refreshProfile();
@@ -3019,12 +3048,12 @@ $("#t2XrayForm").addEventListener("submit", async (e) => {
   const ttaStdVal = data.cobb_uncertainty_deg?.tta_cobb_1_96_std_deg
     ?? data.cobb_uncertainty_deg?.tta_cobb_std_deg
     ?? data.cobb_uncertainty_deg?.main_cobb_1_96_std_deg
-    ?? 6.94;
+    ?? 14.15;
   // Apply the safety context before waiting for the asynchronous advisor.
   if (data.film_scope_status === "CHEST_INCOMPLETE" || data.cobb_angles_deg?.cobb_max != null) {
     state.filmScopeStatus = data.film_scope_status;
     state.cobbMaxDeg = data.cobb_angles_deg?.cobb_max ?? null;
-    state.cobbUncertaintyDeg = Number.isFinite(Number(ttaStdVal)) ? Number(ttaStdVal) : 6.94;
+    state.cobbUncertaintyDeg = Number.isFinite(Number(ttaStdVal)) ? Number(ttaStdVal) : 14.15;
     state.cobbAdvisoryAcknowledged = false;
     updateTab3SafetyBanner();
   }
@@ -3039,7 +3068,7 @@ $("#t2XrayForm").addEventListener("submit", async (e) => {
   const confMeta = data.mean_landmark_confidence != null ? ` · Độ tin cậy mốc ${(Number(data.mean_landmark_confidence) * 100).toFixed(1)}%` : "";
   const ttaStd = data.cobb_uncertainty_deg?.tta_cobb_std_deg;
   const ttaMeta = ttaStd !== null && ttaStd !== undefined && ttaStd !== "" && Number.isFinite(Number(ttaStd))
-    ? ` · Độ bất định TTA ±${Number(ttaStd).toFixed(1)}°`
+    ? ` · Độ phân tán TTA (SD) ${Number(ttaStd).toFixed(1)}°`
     : "";
   $("#t2PiiMeta").textContent = `${piiBase}${confMeta}${ttaMeta}`;
 

@@ -108,6 +108,10 @@ async def ws_tab1_posture(websocket: WebSocket) -> None:
             "posture_outputs": [front, rear, side, bend],
             "gait_status": result["gait_status"], "predicted_class": result.get("predicted_class"),
             "gait_class": result.get("predicted_class"), "probabilities": result.get("probabilities"),
+            "positive_probability": result.get("positive_probability"),
+            "positive_vs_rest_threshold": result.get("positive_vs_rest_threshold"),
+            "screening_signal": result.get("screening_signal"),
+            "screening_signal_vi": result.get("screening_signal_vi"),
             "selective_prediction": result.get("selective_prediction"),
         }
         return registry.store.save_screening_run(session_profile, "tab1_static", payload)

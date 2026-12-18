@@ -37,9 +37,10 @@ exports/
 /splits/gate_c_gpu_preflight.json
 /splits/tab3_calibration_results.json
 
-# Local agent instructions and internal project documentation
-/AGENTS.md
-/docs/
+# Local agent instructions drafts & archive kept untracked (AGENTS.md & docs/PRD.md are tracked & verified)
+/docs/PoseBalance_v2_Design_Doc.md
+/docs/superpowers/plans/MANNEQUIN_3D_MEDIA_PROMPTS.md
+/docs/superpowers/plans/archive/
 
 # Generated GitHub Pages static site output
 _site/

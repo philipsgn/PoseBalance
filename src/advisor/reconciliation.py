@@ -36,6 +36,13 @@ def _extract_tab1_summary(tab1: dict[str, Any] | None) -> dict[str, Any] | None:
     }
     if "gait_status" in tab1:
         result["gait_status"] = tab1["gait_status"]
+    for key in ("screening_signal", "screening_signal_vi"):
+        if key in tab1 and tab1[key] is not None:
+            result[key] = str(tab1[key])
+    for key in ("positive_probability", "positive_vs_rest_threshold"):
+        val = _finite_float(tab1.get(key))
+        if val is not None:
+            result[key] = round(val, 6)
     for name in ("shd_rear_norm", "phd_rear_norm", "trunk_tilt_rear_deg", "cva_deg", "side_forward_bend_deg"):
         if name in tab1:
             result[name] = _finite_float(tab1[name])

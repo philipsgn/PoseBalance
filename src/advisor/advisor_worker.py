@@ -45,13 +45,30 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
 
     parts: list[str] = []
     if tab.startswith("tab1"):
+        signal_vi = data.get("screening_signal_vi")
+        signal_code = data.get("screening_signal")
+        pos_prob = _num(data.get("positive_probability"))
+        probs = data.get("probabilities") if isinstance(data.get("probabilities"), dict) else {}
+        if pos_prob is None and probs:
+            pos_prob = _num(probs.get("Positive"))
         gait_cls = data.get("predicted_class") or data.get("gait_class")
         shd = _num(data.get("shd_norm") if "shd_norm" in data else data.get("mean_shd_norm"))
         phd = _num(data.get("phd_norm") if "phd_norm" in data else data.get("mean_phd_norm"))
         tilt = _num(data.get("trunk_tilt_deg") if "trunk_tilt_deg" in data else data.get("mean_trunk_tilt_deg"))
         metrics_txt = []
-        if gait_cls is not None:
-            metrics_txt.append(f"phân loại sàng lọc dáng đi {gait_cls}")
+        if signal_vi:
+            metrics_txt.append(f"tín hiệu dáng đi Positive-vs-Rest: {signal_vi}")
+        elif signal_code == "SIGNAL_CHECK" or (pos_prob is not None and pos_prob >= 0.365628):
+            metrics_txt.append("tín hiệu dáng đi Positive-vs-Rest: Tín hiệu cần kiểm tra")
+        elif signal_code == "NO_SIGNAL" or pos_prob is not None:
+            metrics_txt.append("tín hiệu dáng đi Positive-vs-Rest: Chưa ghi nhận tín hiệu bất thường rõ")
+        elif gait_cls is not None:
+            mapped_gait = (
+                "Tín hiệu cần kiểm tra"
+                if str(gait_cls).strip().lower() == "positive"
+                else "Chưa ghi nhận tín hiệu bất thường rõ"
+            )
+            metrics_txt.append(f"tín hiệu dáng đi: {mapped_gait}")
         if shd is not None:
             metrics_txt.append(f"SHD_norm={shd:.3f}")
         if phd is not None:
@@ -70,9 +87,13 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
             parts.append(f"Phim chụp tách vùng{tilt_str} chỉ mang tính tham khảo cục bộ và không mở khóa bài tập ở Tab 3.")
         elif cobb is not None:
             conv_str = f" ({convexity})" if convexity else ""
-            unc_str = f" ± {safety['cobb_uncertainty_deg']:.1f} độ" if safety.get("cobb_uncertainty_deg") is not None else ""
+            err_note = (
+                f" (p90 |AE| holdout: {safety['cobb_uncertainty_deg']:.1f} độ; có thể lệch một bậc AAFP, lệch >= 2 bậc 2/97 ca)"
+                if safety.get("cobb_uncertainty_deg") is not None
+                else ""
+            )
             parts.append(
-                f"Góc Cobb ước lượng kỹ thuật là {cobb:.1f}{unc_str}{conv_str}. "
+                f"Góc Cobb ước lượng kỹ thuật là {cobb:.1f} độ{conv_str}{err_note}. "
                 "Ảnh chụp lại qua màn hình chỉ là mô phỏng kỹ thuật, chưa thay thế thẩm định lâm sàng."
             )
         else:
@@ -81,8 +102,9 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
             unc_val = safety["cobb_uncertainty_deg"]
             early_note = " (cần khám chuyên khoa sớm khi ước lượng từ 40 độ trở lên)" if cobb >= 40.0 else ""
             parts.append(
-                f"Khuyến nghị chuyển khám theo mốc tham khảo AAFP (≥ 20°): {cobb:.1f}° ± {unc_val:.1f}°{early_note}. "
-                "Do sai số ước lượng AI trung bình ~6,9°, vui lòng đối chiếu phim gốc với bác sĩ chuyên khoa trước khi tự tập."
+                f"Khuyến nghị chuyển khám theo mốc tham khảo AAFP (≥ 20°): ước lượng {cobb:.1f}° "
+                f"(p90 |AE| holdout: {unc_val:.1f}°; có thể lệch một bậc, lệch >= 2 bậc 2/97 ca){early_note}. "
+                "Vui lòng đối chiếu phim gốc với bác sĩ chuyên khoa trước khi tự tập."
             )
         parts.append(SPECIALIST_REFERRAL_VI)
     else:
@@ -107,7 +129,7 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
         if safety["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY" and cobb is not None:
             unc_val = safety["cobb_uncertainty_deg"]
             parts.append(
-                f"Khuyến nghị theo mốc AAFP (ước lượng {cobb:.1f}° ± {unc_val:.1f}°): "
+                f"Khuyến nghị theo mốc AAFP (ước lượng {cobb:.1f}°, p90 |AE| holdout: {unc_val:.1f}°; có thể lệch một bậc, lệch >= 2 bậc 2/97 ca): "
                 "chỉ tập các bài đối xứng nhẹ sau khi xác nhận đã đọc khuyến nghị khám chuyên khoa, tránh vặn xoắn sâu."
             )
         else:

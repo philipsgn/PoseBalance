@@ -70,11 +70,22 @@ def generate_vietnamese_pdf(
     heading("1. Tab 1 — Sàng lọc Tư thế & Dáng đi (Đơn vị chuẩn hóa / độ)")
     t1 = profile_payload.get("tab1_screening")
     if isinstance(t1, dict) and t1:
-        gait_label = t1.get("gait_class") or "Chưa đo"
         if t1.get("gait_status") == "SKIPPED_SPACE":
             gait_label = "Chưa thực hiện (không gian hẹp)"
+        elif t1.get("screening_signal_vi"):
+            gait_label = str(t1["screening_signal_vi"])
+        elif t1.get("screening_signal") == "SIGNAL_CHECK":
+            gait_label = "Tín hiệu cần kiểm tra"
+        elif t1.get("screening_signal") == "NO_SIGNAL":
+            gait_label = "Chưa ghi nhận tín hiệu bất thường rõ"
+        elif str(t1.get("gait_class") or "").strip().lower() == "positive":
+            gait_label = "Tín hiệu cần kiểm tra"
+        elif t1.get("gait_class"):
+            gait_label = "Chưa ghi nhận tín hiệu bất thường rõ"
+        else:
+            gait_label = "Chưa đo"
         body(
-            f"- Phân loại dáng đi: {gait_label} | "
+            f"- Tín hiệu dáng đi (Positive-vs-Rest): {gait_label} | "
             f"SHD_norm: {t1.get('shd_norm') if t1.get('shd_norm') is not None else 'Chưa đo'} | "
             f"PHD_norm: {t1.get('phd_norm') if t1.get('phd_norm') is not None else 'Chưa đo'} | "
             f"Trunk Tilt: {t1.get('trunk_tilt_deg') if t1.get('trunk_tilt_deg') is not None else 'Chưa đo'} độ"
@@ -93,7 +104,7 @@ def generate_vietnamese_pdf(
         cobb = t2.get("cobb_max_deg")
         unc = t2.get("cobb_uncertainty_deg")
         cobb_txt = (
-            (f"{cobb} ± {unc} độ" if unc is not None else f"{cobb} độ")
+            (f"{cobb} độ (p90 |AE| holdout: {unc} độ; có thể lệch một bậc, lệch >= 2 bậc 2/97 ca)" if unc is not None else f"{cobb} độ")
             if cobb is not None
             else "Không công bố (chưa đạt FULL_SPINE_OK)"
         )

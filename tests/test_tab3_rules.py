@@ -9,7 +9,7 @@ def test_exact_cobb_boundary(angle,tier,ack):
     out=evaluate_cobb_safety(angle)
     assert out["safety_tier"]==tier and out["acknowledgement_required"] is ack
     assert out["exercise_locked"] is False and out["warning_banner"] is None
-    assert out["advisory_tone"]=="neutral" and out["cobb_uncertainty_deg"]==6.94
+    assert out["advisory_tone"]=="neutral" and out["cobb_uncertainty_deg"]==14.15
 
 def test_squat_rep_rules_and_chest_incomplete_blocking():
     seq=np.array([[165,165,40,40,165,165,k,k,15] for k in (170,125,88,130,170)],dtype=np.float32)

@@ -403,7 +403,7 @@ CURATED_NEWS_FALLBACK: list[dict[str, Any]] = [
                 "heading": "Ý nghĩa với việc tự tập luyện an toàn tại nhà",
                 "body": (
                     "Nhờ đối chiếu góc 2D từ webcam với chuẩn đo phòng lab 3D MoCap [6], người tập nhận được phản hồi trực quan khi vai bị lệch cao hoặc tập quá nhanh dùng đà. "
-                    "Với góc Cobb ước lượng chạm mốc chuyển khám AAFP (≥ 20° hoặc ≥ 40°), hệ thống hiển thị ước lượng ± độ bất định để người dùng chủ động khám chuyên khoa Chấn thương Chỉnh hình thay vì tự khóa bằng AI."
+                    "Với góc Cobb ước lượng chạm mốc chuyển khám AAFP (≥ 20° hoặc ≥ 40°), hệ thống hiển thị phân vị lỗi p90 |AE| (lưu ý có thể lệch một bậc AAFP, lệch ≥ 2 bậc 2/97 ca) để người dùng chủ động khám chuyên khoa Chấn thương Chỉnh hình thay vì tự khóa bằng AI."
                 ),
             }
         ],
@@ -530,8 +530,8 @@ SCOLIOSIS_FAQS: list[dict[str, str]] = [
     {
         "question": "Ứng dụng xử lý như thế nào khi góc Cobb ước lượng chạm mốc chuyển khám?",
         "answer": (
-            "Vì ước lượng góc Cobb từ AI có sai số trung bình khoảng ±6,9°, ứng dụng không hiển thị cảnh báo đỏ hay tự khóa bài tập chỉ dựa trên số đo AI. "
-            "Khi đạt mốc tham khảo chuyển khám AAFP (từ 20°, đặc biệt lưu ý khám sớm từ 40°), hệ thống hiện khuyến nghị khám trung tính kèm ước lượng ± độ bất định và yêu cầu xác nhận đã đọc trước khi mở gương tập."
+            "Vì ước lượng góc Cobb từ AI có phân vị lỗi p90 |AE| khoảng 14,2° trên 97 ảnh holdout (có thể lệch một bậc AAFP, lệch ≥ 2 bậc ở 2/97 ca), ứng dụng không hiển thị cảnh báo đỏ hay tự khóa bài tập chỉ dựa trên số đo AI. "
+            "Khi đạt mốc tham khảo chuyển khám AAFP (từ 20°, đặc biệt lưu ý khám sớm từ 40°), hệ thống hiện khuyến nghị khám trung tính kèm lưu ý phân vị lỗi và yêu cầu xác nhận đã đọc trước khi mở gương tập."
         ),
     },
 ]
@@ -579,7 +579,7 @@ ACADEMY = {
         ],
         "note": "Chọn tư thế thoải mái. Nếu thấy chóng mặt hoặc khó chịu, hãy dừng và thở tự nhiên.",
     },
-    "safety": "Tránh tư thế yoga vặn xoắn sâu và bài tập bất đối xứng. Với động tác từng bên, đổi bên đều nhau. Dừng nếu đau. Vì sai số ước lượng Cobb AI khoảng ±6,9°, khi đạt mốc chuyển khám AAFP (từ 20°, lưu ý khám sớm từ 40°), hệ thống chỉ hiện khuyến nghị khám trung tính kèm độ bất định và yêu cầu xác nhận đã đọc.",
+    "safety": "Tránh tư thế yoga vặn xoắn sâu và bài tập bất đối xứng. Với động tác từng bên, đổi bên đều nhau. Dừng nếu đau. Vì phân vị lỗi p90 |AE| ước lượng Cobb AI là 14,2° trên 97 ảnh holdout (có thể lệch một bậc, lệch ≥ 2 bậc 2/97 ca), khi đạt mốc chuyển khám AAFP (từ 20°, lưu ý khám sớm từ 40°), hệ thống chỉ hiện khuyến nghị khám trung tính kèm xác nhận đã đọc.",
     "exercises": [
         {**_loop("arm_abduction", "Hai tay dang ngang rồi hạ xuống."), "id": 1, "name": "Arm Abduction", "title": "Dang tay ngang",
          "focus": "Cơ bụng chéo giữ thân thẳng khi vai mở.", "breath": "Thở ra khi dang hai tay, hít vào khi hạ tay."},

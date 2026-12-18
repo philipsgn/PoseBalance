@@ -4,7 +4,8 @@ from __future__ import annotations
 import math
 import re
 
-DEFAULT_COBB_UNCERTAINTY_DEG = 6.94
+HOLDOUT_COBB_P90_AE_DEG = 14.15
+DEFAULT_COBB_UNCERTAINTY_DEG = HOLDOUT_COBB_P90_AE_DEG
 AAFP_REFERRAL_MILESTONE_DEG = 20.0
 SPECIALIST_REVIEW_NOTE_DEG = 40.0
 
@@ -26,10 +27,11 @@ def evaluate_cobb_safety(
 ) -> dict[str, object]:
     """Build neutral specialist-referral advisory policy (never hard-locks on AI Cobb).
 
-    Holdout AI Main Cobb MAE is ~6.94 deg relative to the 40 deg AAFP surgical milestone,
-    so AI Cobb estimates must never automatically hard-lock exercises or show red/yellow alarms.
+    Holdout AI Main Cobb MAE is ~6.94 deg (p90 |AE| 14.15 deg on 97 scans; ~31% off-by-1
+    tier and 2/97 off-by-2+ tiers), so AI Cobb estimates must never automatically hard-lock
+    exercises, show red/yellow alarms, or display +/- MAE as a confidence interval.
     Instead, estimates >= 20 deg require explicit user acknowledgement of a neutral referral
-    advisory showing estimated Cobb +/- diagnostic uncertainty. CHEST_INCOMPLETE still blocks
+    advisory reporting holdout p90 |AE| and tier-shift risk. CHEST_INCOMPLETE still blocks
     unscreened forwarding until a full-spine film is evaluated.
     """
     cobb_raw: float | None = None
@@ -60,8 +62,9 @@ def evaluate_cobb_safety(
             else ""
         )
         advisory_text = (
-            f"Ước lượng góc Cobb: {cobb_raw:.1f}° ± {unc_val:.1f}° — chạm mốc tham khảo chuyển khám AAFP ≥ 20°{high_note}. "
-            "Do sai số kỹ thuật AI trung bình ~6,9°, hệ thống không tự khóa bài tập; hãy mang phim gốc đi khám chuyên khoa "
+            f"Ước lượng góc Cobb: {cobb_raw:.1f}° (phân vị lỗi p90 |AE| trên 97 ảnh holdout: {unc_val:.1f}°; "
+            f"có thể lệch một bậc AAFP, lệch >= 2 bậc 2/97 ca) — chạm mốc tham khảo chuyển khám AAFP ≥ 20°{high_note}. "
+            "Hệ thống không tự khóa bài tập; hãy mang phim gốc đi khám chuyên khoa "
             "và xác nhận đã đọc khuyến nghị này trước khi tập."
         )
     else:
@@ -69,7 +72,8 @@ def evaluate_cobb_safety(
         ack_req = False
         assert unc_val is not None
         advisory_text = (
-            f"Ước lượng góc Cobb: {cobb_raw:.1f}° ± {unc_val:.1f}° (< mốc tham khảo chuyển khám AAFP 20°). "
+            f"Ước lượng góc Cobb: {cobb_raw:.1f}° (< mốc tham khảo chuyển khám AAFP 20°; "
+            f"phân vị lỗi p90 |AE| holdout: {unc_val:.1f}°, có thể lệch một bậc, lệch >= 2 bậc 2/97 ca). "
             "Tập các bài đối xứng REHAB24-6 trong giới hạn thoải mái và dừng ngay nếu đau."
         )
 

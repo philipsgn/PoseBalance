@@ -33,7 +33,7 @@ const guidanceStart = source.indexOf("function liveCameraCue(");
 vm.runInContext(source.slice(guidanceStart, source.indexOf("function applyTab1GuidanceUi(", guidanceStart)), context);
 assert.match(context.computeLiveGuidance(null, {}, 5, 0, "WAITING_FOR_START").text, /Bắt đầu thu dáng đi.*Bỏ qua/);
 assert.match(context.computeLiveGuidance({ accepted: true }, {}, 5, 120, "NO_WALKING_MOTION").text, /Chưa phát hiện chuyển động đi bộ/);
-const start = source.indexOf("function renderTab1Summary(");
+const start = source.indexOf("const TAB1_POS_VS_REST_SPEC90_THR = ");
 vm.runInContext(source.slice(start, source.indexOf("function resetTab1ScanUi(", start)), context);
 const standing = { shd_norm: { value: .02 }, phd_norm: { value: .01 },
   knee_height_diff_norm: { value: .018 }, pelvis_to_ankles_offset_norm: { value: .03 },
@@ -51,6 +51,34 @@ assert.equal(node("#t1SumRearShd").textContent, "0.020");
 assert.equal(node("#t1SumBend").textContent, "90.0°");
 assert.match(node("#t1SumStability").textContent, /Bước 4: 70 khung ổn định/);
 assert.match(node("#t1SumAlignment").textContent, /Mặt trước.*0\.018.*0\.030.*Mặt sau/);
+
+// Point 3 binary Positive-vs-Rest UI checks (validation-locked Spec >= 90% threshold, no "nguy cơ cao", assumed PPV + UNVERIFIED note)
+context.renderTab1Summary(fsm, {
+  gait_status: "CLASSIFIED",
+  predicted_class: "Positive",
+  probabilities: { Negative: 0.2, Neutral: 0.35, Positive: 0.45 },
+  positive_probability: 0.45,
+  positive_vs_rest_threshold: 0.365628,
+  screening_signal: "SIGNAL_CHECK",
+  screening_signal_vi: "Tín hiệu cần kiểm tra",
+  selective_prediction: { accepted: true, confidence: 0.45 },
+});
+assert.match(node("#t1SumGaitLabel").textContent, /Positive-vs-Rest.*Tín hiệu cần kiểm tra/);
+assert.doesNotMatch(node("#t1SumGaitLabel").textContent, /nguy cơ cao|Âm tính|Trung tính|Dương tính/i);
+assert.match(node("#t1SumAdvice").textContent, /PPV minh họa.*UNVERIFIED/);
+assert.doesNotMatch(node("#t1SumAdvice").textContent, /nguy cơ cao/i);
+context.renderTab1Summary(fsm, {
+  gait_status: "CLASSIFIED",
+  predicted_class: "Neutral",
+  probabilities: { Negative: 0.4, Neutral: 0.45, Positive: 0.15 },
+  positive_probability: 0.15,
+  positive_vs_rest_threshold: 0.365628,
+  screening_signal: "NO_SIGNAL",
+  screening_signal_vi: "Chưa ghi nhận tín hiệu bất thường rõ",
+  selective_prediction: { accepted: true, confidence: 0.45 },
+});
+assert.match(node("#t1SumGaitLabel").textContent, /Chưa ghi nhận tín hiệu bất thường rõ/);
+assert.doesNotMatch(node("#t1SumGaitLabel").textContent, /nguy cơ cao|Trung tính/i);
 
 const timingSource = source.slice(source.indexOf("const TAB1_RENDER_AB_ORDER"),
   source.indexOf("async function startTab1Cam("));
