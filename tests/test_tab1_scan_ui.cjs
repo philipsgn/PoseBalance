@@ -79,6 +79,26 @@ context.renderTab1Summary(fsm, {
 });
 assert.match(node("#t1SumGaitLabel").textContent, /Chưa ghi nhận tín hiệu bất thường rõ/);
 assert.doesNotMatch(node("#t1SumGaitLabel").textContent, /nguy cơ cao|Trung tính/i);
+assert.doesNotMatch(node("#t1SumGaitConf").textContent, /%/);
+
+// Codex P0 abstention regression: accepted=false with stale positive_probability MUST fail closed (never show normal)
+const abstainedSig = context.tab1BinarySignal({
+  selective_prediction: { accepted: false },
+  positive_probability: 0.34,
+  screening_signal: null,
+});
+assert.equal(abstainedSig.isAvailable, false);
+assert.equal(abstainedSig.isAbstained, true);
+assert.equal(abstainedSig.posProb, null);
+context.renderTab1Summary(fsm, {
+  selective_prediction: { accepted: false },
+  positive_probability: 0.34,
+  screening_signal: null,
+});
+assert.doesNotMatch(node("#t1SumGaitLabel").textContent, /Chưa ghi nhận tín hiệu bất thường rõ/);
+assert.match(node("#t1SumGaitLabel").textContent, /Chưa đủ độ tin cậy/);
+assert.match(node("#t1SumAdvice").textContent, /quay lại/);
+assert.equal(node("#t1SumGaitConf").classList.contains("is-hidden"), true);
 
 const timingSource = source.slice(source.indexOf("const TAB1_RENDER_AB_ORDER"),
   source.indexOf("async function startTab1Cam("));

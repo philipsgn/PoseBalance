@@ -73,6 +73,11 @@ def generate_vietnamese_pdf(
     if isinstance(t1, dict) and t1:
         if t1.get("gait_status") == "SKIPPED_SPACE":
             gait_label = "Chưa thực hiện (không gian hẹp)"
+        elif t1.get("gait_status") == "ABSTAINED" or (
+            isinstance(t1.get("selective_prediction"), dict)
+            and t1["selective_prediction"].get("accepted") is False
+        ):
+            gait_label = "Chưa đủ độ tin cậy (cần quay lại đoạn đi bộ)"
         elif t1.get("screening_signal_vi"):
             gait_label = str(t1["screening_signal_vi"])
         elif t1.get("screening_signal") == "SIGNAL_CHECK":

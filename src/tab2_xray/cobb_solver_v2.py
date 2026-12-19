@@ -105,7 +105,7 @@ def compute_cobb_v2_output(
     *,
     mode: str | None = None,
 ) -> dict[str, Any]:
-    """Compute Cobb v2 output (centerline spline default, baseline_raw_max fallback) with geom warning."""
+    """Compute Cobb v2 output (baseline_raw_max default, centerline_spline_inflection opt-in) with geom warning."""
     chosen = resolve_cobb_solver_mode(mode)
     base_out = compute_cobb_output(landmarks, width=width, height=height, film_scope_status=film_scope_status)
     geom = count_geom_violations(landmarks)

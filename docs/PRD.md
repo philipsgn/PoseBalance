@@ -117,3 +117,18 @@ Tab 1 dynamic gait scoring has sequence-level benchmark and stored-pose laptop e
   - **Strict `1:1` Uniqueness & Multi-Image Story Standard:** Every article cover AND every inline chapter photograph (`sections[].image_url`) MUST be strictly distinct (`zero` shared/repeated thumbnails across cards or story beats). Standard prompt template for generation: `(1) real young adult/student subject & authentic posture/expression + (2) exact spine/sport story beat (e.g., sitting hunched over desk, mimicking smartphone twist, asymmetrical pickleball lunge, neutral morning stretch) + (3) crisp soft daylight / studio lighting + (4) seamless #FFFFFF white or band-matched gradient studio background + (5) 16:9->16:10 framing, zero text/watermarks/logos`.
 - **Artistic Iconography (`Duotone Editorial Organic SVG`):** Warm editorial duotone SVGs (`#0F2942` organic ink strokes layered with offset `#0891B2` Teal / muted sage tonal fills) for Workspace/Portal cues, paired with clean monochrome `#0F2942` arrows on minimal Explore cards (`0 ms` overhead, zero emojis).
 
+
+
+### Phòng thở cùng bạn · 2026-12-19
+
+From Tập luyện → Thở → Vào phòng thở, users may follow optional Vietnamese cues or captions without a camera. Bật camera opens only the mirrored preview with no microphone. On localhost, Theo dõi chuyển động starts same-machine analysis and Dừng quan sát returns to preview. Pausing pacing does not turn off the mirror. Switching away stops camera and pacing. Exit or Escape releases the session. Pages provides the guide and preview only. The illustrated lungs follow the timer, never the user. Do not score breathing, judge diaphragmatic function, or require breath holding. Stop if uncomfortable. No session recording or profile entry.
+
+BR-2 · Starting observation also starts guidance. Pause stops observation and clears its history. Guidance compares visible movement against the example only, with optional voice and text. If visibility or consistency fails, withhold comparison and let users follow at their own pace.
+
+BR-2 reference check — If the reference is lost or changing scale, suppress pace hints. Speak the short pace reminder only during guided exhalation so it cannot prompt an exhale during inhalation.
+
+BR-2 timing — Similar-duration movement with insufficient directional evidence shows an uncertain message. Opposite movement invites a comfortable restart. No forced synchronization.
+
+BR-2 mirror · The icon-only camera has a Vietnamese accessible name, tooltip and pressed state. Preview and tracking are separate. When tracking is on, the left avatar follows visible head, shoulders, elbows and wrists. Occluded limbs use a rest pose. Loss of pose restores the guide. Small portrait screens stack the two panes. Voice can be muted. A local Vietnamese greeting and fixed guidance clips cover browsers without a Vietnamese voice.
+
+Training UI v1 · The home navigation is transparent over the hero. Sàng lọc remains in the header and the spine opens the atlas. Tập luyện opens a full-screen page with a left selector (above on mobile) and a light stage. Thở retains the optional camera room. Gym and Cơ lõi use the same two bodyweight movements with different cues. Đối xứng features bilateral arm movements. A new exercise calls for professional advice, with a visible stop-if-painful reminder. No personalized prescription.

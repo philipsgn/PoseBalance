@@ -60,17 +60,7 @@ class AngleCalibratorOnnx:
                     import onnxruntime as ort
                 except ImportError as exc:
                     raise RuntimeError("onnxruntime is required to load the calibrator") from exc
-                from src.core_vision.ort_runtime import (
-                    DEFAULT_TAB3_INTRA_OP_THREADS,
-                    TAB3_INTRA_OP_ENV,
-                    build_ort_session_options,
-                    resolve_ort_intra_op_threads,
-                )
-
-                threads = resolve_ort_intra_op_threads(TAB3_INTRA_OP_ENV, DEFAULT_TAB3_INTRA_OP_THREADS)
-                opts = build_ort_session_options(ort, intra_op_threads=threads)
-                self.intra_op_threads = threads
-                self._session = ort.InferenceSession(str(path), sess_options=opts, providers=["CPUExecutionProvider"])
+                self._session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
                 self._input_name = self._session.get_inputs()[0].name
             elif allow_passthrough:
                 self.passthrough = True

@@ -22,11 +22,14 @@ def _finite_float(val: Any) -> float | None:
 def _extract_tab1_summary(tab1: dict[str, Any] | None) -> dict[str, Any] | None:
     if not isinstance(tab1, dict) or not tab1:
         return None
-    gait_class = tab1.get("predicted_class") or tab1.get("gait_class")
+    sel = tab1.get("selective_prediction") if isinstance(tab1.get("selective_prediction"), dict) else {}
+    raw_status = str(tab1.get("gait_status") or "").strip().upper()
+    abstained = (sel.get("accepted") is False) or (raw_status == "ABSTAINED")
+    gait_class = None if abstained else (tab1.get("predicted_class") or tab1.get("gait_class"))
     shd = _finite_float(tab1.get("shd_norm") if "shd_norm" in tab1 else tab1.get("mean_shd_norm"))
     phd = _finite_float(tab1.get("phd_norm") if "phd_norm" in tab1 else tab1.get("mean_phd_norm"))
     tilt = _finite_float(tab1.get("trunk_tilt_deg") if "trunk_tilt_deg" in tab1 else tab1.get("mean_trunk_tilt_deg"))
-    if gait_class is None and shd is None and phd is None and tilt is None:
+    if gait_class is None and shd is None and phd is None and tilt is None and not abstained and raw_status != "SKIPPED_SPACE":
         return None
     result = {
         "gait_class": str(gait_class) if gait_class is not None else None,
@@ -34,15 +37,19 @@ def _extract_tab1_summary(tab1: dict[str, Any] | None) -> dict[str, Any] | None:
         "phd_norm": round(phd, 4) if phd is not None else None,
         "trunk_tilt_deg": round(tilt, 2) if tilt is not None else None,
     }
-    if "gait_status" in tab1:
-        result["gait_status"] = tab1["gait_status"]
-    for key in ("screening_signal", "screening_signal_vi"):
-        if key in tab1 and tab1[key] is not None:
-            result[key] = str(tab1[key])
-    for key in ("positive_probability", "positive_vs_rest_threshold"):
-        val = _finite_float(tab1.get(key))
-        if val is not None:
-            result[key] = round(val, 6)
+    if abstained:
+        result["gait_status"] = "ABSTAINED"
+        result["selective_prediction"] = {"accepted": False, **{k: sel[k] for k in ("reason",) if k in sel}}
+    else:
+        if "gait_status" in tab1:
+            result["gait_status"] = tab1["gait_status"]
+        for key in ("screening_signal", "screening_signal_vi"):
+            if key in tab1 and tab1[key] is not None:
+                result[key] = str(tab1[key])
+        for key in ("positive_probability", "positive_vs_rest_threshold"):
+            val = _finite_float(tab1.get(key))
+            if val is not None:
+                result[key] = round(val, 6)
     for name in ("shd_rear_norm", "phd_rear_norm", "trunk_tilt_rear_deg", "cva_deg", "side_forward_bend_deg"):
         if name in tab1:
             result[name] = _finite_float(tab1[name])

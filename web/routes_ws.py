@@ -253,6 +253,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
     cobb_uncertainty_deg: float | None = None
     film_scope_status = "FULL_SPINE_OK"
     use_calibrator = True
+    advisory_acknowledged = False
 
     ft1_sessions = registry.get_ft1_sessions()
     calibrator: WebAngleCalibratorOnnx | None = (
@@ -262,11 +263,15 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
     coach: ExerciseCoach
 
     def _apply_coach_safety(target: ExerciseCoach) -> None:
-        target.safety = evaluate_cobb_safety(
+        safety = evaluate_cobb_safety(
             cobb_deg=cobb_deg,
             film_scope_status=film_scope_status,
             cobb_uncertainty_deg=cobb_uncertainty_deg,
         )
+        req_ack = bool(safety.get("acknowledgement_required"))
+        safety["advisory_acknowledged"] = bool(advisory_acknowledged) if req_ack else True
+        safety["coaching_paused_for_ack"] = bool(req_ack and not advisory_acknowledged)
+        target.safety = safety
 
     if ft1_sessions is not None:
         ft1_adapter = Ft1WebCoachAdapter(
@@ -327,6 +332,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                 data = json.loads(msg["text"])
                 mtype = data.get("type")
                 if mtype == "config":
+                    prev_cobb = cobb_deg
                     if data.get("exercise_id") is not None:
                         exercise_id = int(data["exercise_id"])
                     if data.get("target_reps") is not None:
@@ -340,6 +346,10 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                         film_scope_status = str(data["film_scope_status"])
                     if "use_calibrator" in data:
                         use_calibrator = bool(data["use_calibrator"])
+                    if "advisory_acknowledged" in data:
+                        advisory_acknowledged = bool(data["advisory_acknowledged"])
+                    elif cobb_deg != prev_cobb:
+                        advisory_acknowledged = False
                     _reset_session()
                     meta = EXERCISE_META[exercise_id]
                     await websocket.send_json(
@@ -354,6 +364,10 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                             "baseline_badge": _badge_text(),
                         }
                     )
+                elif mtype == "acknowledge_advisory":
+                    advisory_acknowledged = bool(data.get("acknowledged", True))
+                    _apply_coach_safety(coach)
+                    await websocket.send_json({"type": "advisory_ack", "safety": coach.safety})
                 elif mtype == "finish_set":
                     summary = tracker.generate_set_summary(
                         exercise=EXERCISE_META[exercise_id]["name"],
@@ -395,6 +409,38 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                         "quality_gate": qg,
                         "coach": coach.update(np.zeros(9, dtype=np.float32), latency_ms=latency_ms) if False else None,
                         "safety": coach.safety,
+                        "gesture_progress": tracker.gesture_progress,
+                        "trigger_finish": False,
+                        "latency_ms": round(latency_ms, 3),
+                        "use_calibrator": use_calibrator,
+                        "baseline_badge": _badge_text(),
+                    }
+                )
+                continue
+
+            if coach.safety.get("coaching_paused_for_ack"):
+                latency_ms = (perf_counter_ns() - t0) / 1e6
+                await websocket.send_json(
+                    {
+                        "type": "tab3_frame",
+                        "pose_frame": pose_frame,
+                        "quality_gate": qg,
+                        "coach": {
+                            "exercise_locked": False,
+                            "forward_blocked": False,
+                            "coaching_paused_for_ack": True,
+                            "total_reps": coach.total_reps,
+                            "correct_reps": coach.correct_reps,
+                            "wrong_reps": coach.wrong_reps,
+                            "fsm_state": "AWAITING_ACK",
+                            "checkpoints": [],
+                            "active_error_joints": [],
+                            "latency_ms": float(latency_ms),
+                        },
+                        "safety": coach.safety,
+                        "coaching_paused_for_ack": True,
+                        "angles_deg": {},
+                        "checkpoints": [],
                         "gesture_progress": tracker.gesture_progress,
                         "trigger_finish": False,
                         "latency_ms": round(latency_ms, 3),
@@ -504,3 +550,62 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
 
 
 _decode_jpeg_bytes = _decode_jpeg_resized
+
+
+@router.websocket("/ws/academy/shoulders")
+async def ws_academy_shoulders(websocket: WebSocket) -> None:
+    """Same-origin loopback only. Fixed RGB frames, no profile or disk writes."""
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+    from .breathing import ShoulderObserver, TorsoMotion, mirror_pose
+
+    host = websocket.headers.get("host", "")
+    local = {"localhost", "127.0.0.1", "::1"}
+    if (not websocket.client or websocket.client.host not in local
+            or websocket.url.hostname not in local
+            or websocket.headers.get("origin") != ("https://" if websocket.url.scheme == "wss" else "http://") + host):
+        await websocket.close(code=1008)
+        return
+    await websocket.accept()
+    loop = asyncio.get_running_loop()
+    worker = ThreadPoolExecutor(max_workers=1)
+    observer = ShoulderObserver()
+    motion = TorsoMotion()
+    runner = None
+
+    def observe(raw, index):
+        nonlocal runner
+        if runner is None:
+            runner = _create_video_runner(websocket.app.state.registry, cpu_threads=3)
+        rgb = np.frombuffer(raw, np.uint8).reshape(288, 384, 4)
+        bgr = cv2.cvtColor(rgb, cv2.COLOR_RGBA2BGR)
+        ms = perf_counter_ns() // 1_000_000
+        pose = runner.process_frame(bgr, index, ms)
+        joints = _pose_frame_to_joints17(pose) if pose else None
+        cue = observer.update(bgr, joints, ms / 1000)
+        report = motion.update(bgr, joints, ms / 1000, cue)
+        return {"cue": cue, "rig": mirror_pose(joints), **({"motion": report} if report else {})}
+
+    try:
+        index = 0
+        while True:
+            msg = await asyncio.wait_for(websocket.receive(), timeout=15)
+            if msg["type"] == "websocket.disconnect":
+                break
+            raw = msg.get("bytes")
+            if not raw or len(raw) != 384*288*4:
+                await websocket.close(code=1003)
+                break
+            response = await loop.run_in_executor(worker, observe, raw, index)
+            await websocket.send_json(response)
+            index += 1
+    except (WebSocketDisconnect, asyncio.TimeoutError):
+        pass
+    except Exception:
+        await websocket.close(code=1011)
+    finally:
+        def cleanup():
+            if runner is not None:
+                runner.close()
+        worker.submit(cleanup)
+        worker.shutdown(wait=False)

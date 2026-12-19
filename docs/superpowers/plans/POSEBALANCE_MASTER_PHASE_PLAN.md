@@ -932,3 +932,43 @@ Entry after Phase 7f HOLD_CV_VERIFIED. Scope limited to web/static/index.html, s
   - **Gate Rule:** Do NOT push or run Notebook 08 on Kaggle until the user reviews `notebooks/08_tab1_phase8_screening_gpu.ipynb`.
 
 **Phase 8 pre-GPU audit (2026-12-18).** Audit the 744 TRAIN folds separately. Select A0–A5 on a fresh 595 FIT grouped CV with fixed epochs, then refit at the same epoch budget. Use 149 VAL only for post-hoc binary temperature scaling and the locked operating point of the winner. OOF operating points for other ablations are descriptive. Assumed clusters do not establish participant disjointness. Persist the candidate hash, thresholds and committed TEST logits for resume. Record NumPy and scikit-learn versions with the fold assignments. Tab 2 solver simulation decodes CV images only and uses historical NME to set noise magnitudes. UI, advisor and PDF display the holdout p90 absolute error of 14.15° separately from optional per-image uncertainty. GPU execution and Phase 8 performance remain UNVERIFIED.
+
+### Portal & Focus Studio · 2026-12-19 · Mint
+Entry — Existing portal, pre-screen and three workspaces. UI only in web/static/index.html, styles.css and app.js. Preserve model selection, thresholds, referrals, camera processing and live overlays.
+Exit — Verify responsive navigation, motion preferences, studio and screening entry on desktop/mobile. Run node syntax + scan UI, Pages build, pytest web API, verify_docs --stage all and git diff --check. Solo n=1, Branch 5C OPEN. Live latency UNVERIFIED.
+
+**Mint UI · 2026-12-19** Portal-only scroll HUD, anatomical orbit, neutral FAQ photograph, reduced-motion shoulder still and three color-coded Focus Studio headers. Screening rules unchanged. Edge headless on FastAPI at 1280×900, 375×812 and 820×1040 (reduced motion) recorded 36 views with zero document overflow, HTTP or console errors (results/ui_polish/mint/verify.log). This checks layout only. Solo n=1, Branch 5C OPEN, physical webcam latency UNVERIFIED.
+
+### Mint exploration · 2026-12-19
+Entry — Extend the Mint portal only. Use existing anatomical mesh for transparent hero views and an illustrated anatomy challenge under web/static. Preserve screening, atlas routes and reduced motion. Exit — check Pages, JS, Edge mobile/desktop, quiz, Web API, docs and diff. No model changes.
+
+**Mint exploration · 2026-12-19** The borderless spine replaces the orbit. A transparent 25-view sprite and three close-ups use the existing illustrative atlas mesh. The C2/T1/L5 discovery quiz links into the atlas and does not affect screening. Edge headless Pages checks (1280×900, 375×812, 820×1040 reduced motion) passed all three questions, replay, incorrect-answer feedback and C2 detail navigation. Nine captures had zero horizontal overflow and no recorded console or HTTP errors (results/ui_polish/atlas/result.log). Web API 11 passed. Solo n=1, Branch 5C OPEN, physical webcam latency UNVERIFIED.
+
+### Calm portal · 2026-12-19
+Entry — Supersede Mint exploration. Static spine, explicit 3D launch, non-scored guidance and three workspace palettes in web/static only. Exit — Edge portal/network and tab checks, JS, Pages, Web API, docs and diff. Preserve clinical rules and camera cadence.
+
+**Calm portal · 2026-12-19** Supersedes the orbit and quiz. The 57,204-byte static profile opens the atlas on demand. A reading guide links to posture, X-ray FAQ and breathing. Tab 1 uses mint, Tab 2 blue and Tab 3 plum/peach. FastAPI Edge headless recorded 21 views across 1280×900, 375×812 and reduced-motion 820×1040 with no document overflow or reported HTTP/console errors. Hover loaded neither spine3d.js nor WebM. Desktop reference clip playback and pause verified in the mirror. See results/ui_polish/calm/verify.log. Web API 11 passed. FPS gains and physical camera latency UNVERIFIED. Solo n=1, Branch 5C OPEN.
+
+### Academy · Breathing Room · 2026-12-19 · approved A+C
+Entry — Calm portal and existing guide, no new DL. Allowed web/static, web/routes_ws.py, web/breathing.py and tests. Two-pane coach, Vietnamese optional guidance, shared 4–2–6 content and voluntary camera. Preview locally, explicit consent before loopback-only pose/flow analysis, no recording/audio upload. Reject unreliable signals. No respiratory correctness or diagnosis. Exit — synthetic quality/pose/motion and WebSocket checks, browser lifecycle and Pages/mobile, node, Web API, docs and diff. Live human accuracy, audio playback and latency UNVERIFIED. Solo n=1, Branch 5C OPEN.
+
+
+### Phòng thở cùng bạn · 2026-12-19
+
+Technical scope implemented with synthetic inputs. Edge coverages and logs are in results/ui_polish/room. Retain the independent Academy guide. No clinical or breathing assessment gate is closed by synthetic checks. Human feedback quality, actual voice playback and laptop latency UNVERIFIED. Branch 5C OPEN, solo n=1. No model promotion.
+
+### BR-2 · 2026-12-19 · Motion-paced coaching
+Entry — existing local room. Allowed web/breathing.py, web/routes_ws.py, room UI under web/static and tests. No new DL, training, external data, participant recording, gate or clinic changes. Implement optical expansion from two torso bands with quality abstention, compare recurring cycles to the guide independently, provide optional voice/text and quiet fallback. Pause clears tracking. Exit — synthetic faster / similar / slower and unreliable-motion controls, replay through local socket and browser, no camera acquisition before consent, Pages preview only, docs, JS, Web API and diff. BR-3 human reference validation requires separate approved paired evidence. No inference of correct diaphragm technique.
+
+BR-2 · BR-2 delivers movement timing only. Keep Branch 5C OPEN. BR-3 remains UNVERIFIED pending approved paired reference and device testing. No automatic escalation to training.
+
+BR-2 reference check — BR-2 zoom control passed on the synthetic replay. No change to Branch 5C OPEN, solo scope or the need for separate human evidence.
+BR-2 timing check — Entry: existing BR-2 camera and 4–2–6 guide. Allowed: web/breathing.py, web/static/breath-room.js, tests and existing docs. Compare visible expansion directions in both guided motion phases at capture time. Exclude holds, ambiguous directions and stale observations. Exit: synthetic aligned, inverted and inconclusive checks, browser replay, API/JS and docs checks. No physiology inference or human capture.
+
+BR-2 timing — Direction and timing checks remain within the BR-2 technical scope. Clinical evidence and physical camera performance remain UNVERIFIED.
+BR-2 mirror upgrade · Entry: local BR-2. Scope: web/static (original static hero, accessible compact call UI, articulated upper body, Vietnamese speech and fixed audio fallback), web/routes_ws.py, web/breathing.py, tests, existing docs. No new DL or human capture. Pose only after observation consent, no persistence. Exit: synthetic mirror and loss, audio, responsive Edge and Pages, web/API, JS, Git and docs checks. No clinical or latency claims.
+
+BR-2 mirror · Keep the FT-1 deployment failure separate from UI signoff. Commit 2bda7fe added ORT options inside frozen calibrator.py. No lock, model or frozen source was changed by this mirror branch. Preserve solo scope and Branch 5C OPEN.
+Training UI v1 · Entry: approved full-screen destination instead of modal cards or homepage library. Files: web/static/index.html, app.js, styles.css and web API tests. Transparent portal header, compact hero, four categories, existing Academy media and optional room. Do not auto-enable camera, change model or remove safety gates. Exit: desktop/mobile visual review, direct links, keyboard, one playback, Pages, JS, API tests and docs.
+
+Training UI v1 · Decision log · User chose a dedicated full-screen practice view over a grid or a small overlay to save portal space. User then selected a light stage over the first dark study. Keep six original exercise assets and the opt-in breathing room. Existing model gates, the FT-1 lock discrepancy and Branch 5C OPEN remain unchanged.

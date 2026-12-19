@@ -1,0 +1,74 @@
+{
+  "schema": "PoseBalanceOnnxManifest",
+  "updated_at": "2026-12-19",
+  "note": "Tracked manifest for gitignored ONNX binaries. Clean checkouts must restore binaries matching these exact SHA-256 digests; ModelRegistry fails closed on unregistered Tab 1 SHAs.",
+  "models": [
+    {
+      "id": "tab1_gait_active_a2",
+      "role": "active",
+      "tab": "tab1_gait",
+      "path": "models/tab1_gait_a2_p8_v1.onnx",
+      "sha256": "253f04be3256ca0da93e3d768236f34230056a1c79267ef3db55a8f83b14c92f",
+      "ort_threads_env": "POSEBALANCE_TAB1_INTRA_OP_THREADS",
+      "default_ort_threads": 1,
+      "temperature": 1.0,
+      "positive_vs_rest_threshold": 0.7740661849134934,
+      "source": "notebooks/08_tab1_phase8_screening_gpu.ipynb -> results/phase8/kaggle_output_19_12/phase8/candidate_models/tab1_phase8_ensemble.onnx"
+    },
+    {
+      "id": "tab1_gait_legacy_fallback",
+      "role": "fallback",
+      "tab": "tab1_gait",
+      "path": "models/tab1_gait.onnx",
+      "sha256": "43abec0afc61a0a16a87d57b43dd1aba3da54a973f1992762d0b0834e0c7a500",
+      "ort_threads_env": "POSEBALANCE_TAB1_INTRA_OP_THREADS",
+      "default_ort_threads": 1,
+      "temperature": 1.0,
+      "positive_vs_rest_threshold": 0.365628,
+      "source": "Legacy Gate A fallback weight kept untouched on disk"
+    },
+    {
+      "id": "tab2_xray_active_hrnet_w18",
+      "role": "active",
+      "tab": "tab2_xray",
+      "path": "models/tab2_xray_68lm.onnx",
+      "sha256": "d5a7826d4a205917ca8a1d0c351d89b695d24c6452eecc3463203475f0b28b9d",
+      "ort_threads_env": "POSEBALANCE_TAB2_INTRA_OP_THREADS",
+      "default_ort_threads": 4,
+      "source": "notebooks/03_tab2_xray_gate_c_gpu.ipynb"
+    },
+    {
+      "id": "tab3_calibrator_nb4_fallback",
+      "role": "fallback",
+      "tab": "tab3_coach",
+      "path": "results/2026-12-12/nb4/PoseBalance/models/tab3_angle_calib.onnx",
+      "sha256": "387c120eae07205d8a14170bb6ed82f4a6dc092e10eefbeb984d118fad76f346",
+      "ort_threads_env": "POSEBALANCE_TAB3_INTRA_OP_THREADS",
+      "default_ort_threads": 1,
+      "source": "notebooks/04_tab3_calibrator_gpu.ipynb"
+    },
+    {
+      "id": "tab3_ft1_geometry",
+      "role": "active",
+      "tab": "tab3_coach",
+      "path": "results/2026-12-14/ft1_aspect_ratio/locked_geometry.onnx",
+      "sha256": "99026ec59852fbe1a05170240983733944d625f7549da7b4914a7de227866aac",
+      "ort_threads_env": "POSEBALANCE_TAB3_INTRA_OP_THREADS",
+      "default_ort_threads": 1,
+      "source": "Phase 4 FT-1 locked geometry export"
+    },
+    {
+      "id": "tab3_ft1_residual",
+      "role": "active",
+      "tab": "tab3_coach",
+      "path": "results/2026-12-14/ft1_aspect_inner/deployment_refit/kaggle_output_download/ft1_deployment_refit/export/tab3_ft1_residual.onnx",
+      "sha256": "9671b72ca6ed09d764dd6d8236fff9a92bf24fd99135e71afd71dc7f48790306",
+      "ort_threads_env": "POSEBALANCE_TAB3_INTRA_OP_THREADS",
+      "default_ort_threads": 1,
+      "source": "Phase 4 FT-1 deployment refit export"
+    }
+  ],
+  "historical_registered_legacy_shas": [
+    "685860d0db7ee424bf149f650ebebca15860edf4372bd592244090af972ae9e2"
+  ]
+}

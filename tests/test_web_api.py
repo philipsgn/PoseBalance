@@ -482,6 +482,20 @@ def test_studio_plates_and_exercise_dispatch(tmp_path: Path) -> None:
             assert cv2.imread(str(path)).shape[:2] == (960, 720)
             assert f"{name}:" in js
         assert 'href="#exercises"' in html and 'href="#postures"' in html
+        assert 'href="#training">Tập luyện' in html
+        hero = html.split('class="daylight"', 1)[1].split("</section>", 1)[0]
+        assert 'id="heroSpineTrigger"' in hero and 'class="day-actions"' not in hero
+        assert 'class="axial-cta"' not in hero
+        training = html.split('<dialog id="training"', 1)[1].split("</dialog>", 1)[0]
+        for key in ("breath", "gym", "core", "balance"):
+            assert training.count(f'data-style="{key}"') == 1
+        for element in ("enterRoom", "trainingVideo", "trainingCoach", "academyBreath"):
+            assert training.count(f'id="{element}"') == html.count(f'id="{element}"') == 1
+        assert 'video.src = current.media_url' in js
+        for index in (0, 1, 2, 5):
+            poster = root / "assets/training" / f"{exercises[index]}.webp"
+            assert poster.is_file()
+            assert cv2.imread(str(poster), cv2.IMREAD_UNCHANGED).shape == (960, 720, 4)
         dialog = html.split('<dialog id="studio"', 1)[1].split("</dialog>", 1)[0]
         assert 'id="academyMoves"' in dialog and 'id="academySteps"' in dialog
         assert f"const art = {json.dumps(exercises)};" in js
@@ -565,3 +579,52 @@ def test_spine_3d_atlas_and_pages_bundle(tmp_path: Path) -> None:
         dialog = html.split('<dialog id="studio"', 1)[1].split("</dialog>", 1)[0]
         assert 'id="spineGallery"' in dialog
         assert './spine3d.js' in js and "routeStudioHash" in js and "initHeroSpineTrigger" in js
+
+def test_room_shoulder_quality_and_persistence():
+    from web.breathing import ShoulderObserver
+    from src.tab1_gait.gait_preprocessor import pose_frames_to_array
+
+    model = ShoulderObserver()
+    img = np.full((288, 384, 3), 120, np.uint8)
+    xy = pose_frames_to_array([_make_pose_frame()])[0]
+    assert model.update(img, None, 0) == "frame"
+    assert model.update(img*0, xy, .2) == "light"
+    assert [model.update(img, xy, i/5) for i in range(2,14)] == ["settle"]*11 + ["visible"]
+    raised = xy.copy()
+    raised[[5,6],1] -= .04
+    assert [model.update(img, raised, i/5) for i in range(14,18)] == ["visible"]*3 + ["raised"]
+    assert model.update(img, xy, 3.6) == "visible"
+    assert model.update(img, xy, 7) == "settle"
+    xy[5,2] = np.nan
+    assert model.update(img, xy, 7.2) == "frame"
+
+
+def test_room_motion_rejects_large_flow():
+    from web.breathing import ShoulderObserver
+    from src.tab1_gait.gait_preprocessor import pose_frames_to_array
+
+    observer = ShoulderObserver()
+    xy = pose_frames_to_array([_make_pose_frame()])[0]
+    frame = np.random.default_rng(42).integers(60,210,(288,384,3),dtype=np.uint8)
+    observer.update(frame, xy, 0)
+    assert observer.update(np.roll(frame, 5, axis=1), xy, .2) == "moving"
+
+
+def test_room_local_only_and_no_image_response(tmp_path):
+    from starlette.websockets import WebSocketDisconnect
+    app = create_app(_build_test_registry(tmp_path))
+    path = "ws://127.0.0.1/ws/academy/shoulders"
+    with TestClient(app, client=("127.0.0.1", 12345)) as client:
+        with pytest.raises(WebSocketDisconnect) as denied:
+            with client.websocket_connect(path, headers={"origin":"http://example.org"}):
+                pass
+        assert denied.value.code == 1008
+        with client.websocket_connect(path, headers={"origin":"http://127.0.0.1"}) as ws:
+            ws.send_bytes(bytes([128]) * (384*288*4))
+            result = ws.receive_json()
+            assert set(result) == {"cue", "rig"} and result["cue"] == "settle"
+            assert result["rig"] == [[.5,.14],[.6,.28],[.4,.28],[.66,.36],[.34,.36],[.7,.44],[.3,.44]]
+            ws.send_bytes(b"invalid")
+            with pytest.raises(WebSocketDisconnect) as exc:
+                ws.receive_json()
+            assert exc.value.code == 1003

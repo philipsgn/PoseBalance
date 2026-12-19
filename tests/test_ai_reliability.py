@@ -34,6 +34,9 @@ from web.model_registry import ModelRegistry
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TAB1_CFG = REPO_ROOT / "splits/tab1_calibration_config.json"
+LEGACY_NB2_SHA = "685860d0db7ee424bf149f650ebebca15860edf4372bd592244090af972ae9e2"
+ACTIVE_A2_SHA = "253f04be3256ca0da93e3d768236f34230056a1c79267ef3db55a8f83b14c92f"
+PHASE8_OOF_LOCK = REPO_ROOT / "results/phase8/oof_calibration_b/oof_lock.json"
 TAB1_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab1_calibration_report.json"
 TAB2_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab2_risk_coverage_report.json"
 TAB1_SHIFT_REP = REPO_ROOT / "results/2026-12-16/ai_reliability/tab1_prior_shift_analysis.json"
@@ -302,7 +305,7 @@ def test_phase7_calibration_report():
     r = json.loads(CAL_REPORT.read_text(encoding="utf8"))
     assert r["calibration_fit"] == "VALIDATION_SET" and r["sequence_overlap"] == 0
     assert r["runtime_temperature"] == 1 and not r["promotion"]
-    assert r["model_sha256"] == json.loads(TAB1_CFG.read_text(encoding="utf8"))["model_sha256"]
+    assert r["model_sha256"] == LEGACY_NB2_SHA
     assert r["test"]["raw"]["macro_f1"] == r["test"]["temperature"]["macro_f1"]
     for split, n in [("validation", 149), ("test", 749)]:
         for method in ("raw", "temperature", "vector"):
@@ -575,14 +578,13 @@ def test_tab2_explainable_geometry_and_per_vertebra_uncertainty() -> None:
 
 def test_tab1_calibration_config_and_registry(tmp_path: Path) -> None:
     cfg = json.loads(TAB1_CFG.read_text(encoding="utf-8"))
-    assert cfg["gate_status"] == "HOLD_RAW_T1_DUE_TO_PRIOR_SHIFT"
-    assert cfg["promotion_passed"] is False
+    assert cfg["gate_status"] == "A2_T1_VAL_REFIT_SPEC90_APPROVED"
+    assert cfg["promotion_passed"] is True
+    assert cfg["model_sha256"] == ACTIVE_A2_SHA
     assert cfg["temperature"] == 1.0
-    assert 0.1 < cfg["fitted_val_temperature"] < 1.0
+    assert cfg["positive_vs_rest_threshold"] == pytest.approx(0.7740661849134934, abs=1e-12)
     assert cfg["val_n"] == 149
     assert cfg["test_n"] == 749
-    assert cfg["val_nll_after"] < cfg["val_nll_before"]
-    assert cfg["test_nll_after"] > cfg["test_nll_before"]
 
     reg = ModelRegistry(db_path=tmp_path / "test.db")
     summary = reg.health_summary()
@@ -592,10 +594,14 @@ def test_tab1_calibration_config_and_registry(tmp_path: Path) -> None:
 
 def test_tab1_local_calibration_report_matches_config() -> None:
     report = _read_local_report(TAB1_REP)
-    config = json.loads(TAB1_CFG.read_text(encoding="utf-8"))
-    assert report["onnx_sha256"] == config["model_sha256"]
-    assert report["active_temperature"] == config["temperature"]
-    assert report["gate_status"] == config["gate_status"]
+    assert report["onnx_sha256"] == LEGACY_NB2_SHA
+    assert report["active_temperature"] == 1.0
+    assert report["gate_status"] == "HOLD_RAW_T1_DUE_TO_PRIOR_SHIFT"
+    if PHASE8_OOF_LOCK.is_file():
+        oof_lock = json.loads(PHASE8_OOF_LOCK.read_text(encoding="utf-8"))
+        config = json.loads(TAB1_CFG.read_text(encoding="utf-8"))
+        assert oof_lock["locked_T_binary_rule"] == config["temperature"] == 1.0
+        assert oof_lock["locked_T_3class_rule"] == config["temperature"] == 1.0
 
 
 def test_tab3_ft1_coldstart_audit_eliminates_spurious_rep() -> None:
@@ -716,9 +722,17 @@ def test_temperature_requires_promotion_and_exact_model(tmp_path, promoted, temp
         digest = sha256(payload).hexdigest() if hash_case != "mismatch" else "0" * 64
         cfg["model_sha256"] = f" {digest.upper()} "
     config.write_text(json.dumps(cfg), encoding="utf-8")
-    assert registry._resolve_tab1_temperature() == expected
+    if hash_case in ("mismatch", "missing"):
+        with pytest.raises(ValueError, match="Unregistered Tab 1 ONNX SHA-256"):
+            registry._resolve_tab1_temperature()
+    else:
+        assert registry._resolve_tab1_temperature() == expected
     config.write_text("{", encoding="utf-8")
-    assert registry._resolve_tab1_temperature() == 1.0
+    if hash_case == "no_model":
+        assert registry._resolve_tab1_temperature() == 1.0
+    else:
+        with pytest.raises(ValueError, match="Unregistered Tab 1 ONNX SHA-256"):
+            registry._resolve_tab1_temperature()
 
 
 @pytest.mark.parametrize("as_normalized", [True, False])
@@ -965,8 +979,7 @@ def test_tab2_tta_report_integrity() -> None:
 
 def test_tab1_prior_shift_report_integrity() -> None:
     shift = _read_local_report(TAB1_SHIFT_REP)
-    cfg = json.loads(TAB1_CFG.read_text(encoding="utf-8"))
-    assert shift["model_sha256"] == cfg["model_sha256"]
+    assert shift["model_sha256"] == LEGACY_NB2_SHA
     assert shift["split_integrity"]["val_test_overlap"] == 0
     assert shift["runtime_calibration_gate_status"] == "HOLD_RAW_T1_DUE_TO_PRIOR_SHIFT"
     assert set(shift["test_set_methods"].keys()) == {

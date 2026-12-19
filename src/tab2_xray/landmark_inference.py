@@ -93,22 +93,14 @@ class XRayLandmarkOnnx:
                 raise FileNotFoundError(f"ONNX model unavailable: {self.model_path}")
             import onnxruntime as ort
 
-            from src.core_vision.ort_runtime import (
-                DEFAULT_TAB2_INTRA_OP_THREADS,
-                TAB2_INTRA_OP_ENV,
-                build_ort_session_options,
-                resolve_ort_intra_op_threads,
-            )
-
-            # Leave CPU headroom for the web server/image pipeline on a four-logical-CPU laptop.
-            threads = resolve_ort_intra_op_threads(TAB2_INTRA_OP_ENV, DEFAULT_TAB2_INTRA_OP_THREADS)
-            options = build_ort_session_options(ort, intra_op_threads=threads)
-            self.intra_op_threads = threads
+            # Leave CPU headroom for the image pipeline on the four-thread laptop.
+            options = ort.SessionOptions()
+            options.intra_op_num_threads = 3
+            options.inter_op_num_threads = 1
+            options.add_session_config_entry("session.intra_op.allow_spinning", "0")
             self.session = ort.InferenceSession(
                 str(self.model_path), sess_options=options, providers=["CPUExecutionProvider"]
             )
-        else:
-            self.intra_op_threads = None
         self.input_name = self.session.get_inputs()[0].name if self.session is not None and hasattr(self.session, "get_inputs") else "input"
 
     def _raw_outputs(self, tensor: np.ndarray) -> Any:

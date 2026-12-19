@@ -16,6 +16,10 @@ from src.tab3_coach.web_runtime import WebAngleCalibratorOnnx
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LOGGER = logging.getLogger(__name__)
+KNOWN_TAB1_LEGACY_SHAS = frozenset({
+    "43abec0afc61a0a16a87d57b43dd1aba3da54a973f1992762d0b0834e0c7a500",
+    "685860d0db7ee424bf149f650ebebca15860edf4372bd592244090af972ae9e2",
+})
 
 
 def _pick_first_existing(candidates: list[Path]) -> Path:
@@ -138,34 +142,43 @@ class ModelRegistry:
         self.video_pose_factory = video_pose_factory
 
     def _resolve_tab1_binding(self) -> tuple[float, float, str | None]:
-        """Resolve (temperature, positive_vs_rest_threshold, expected_sha256) bound to model SHA-256."""
+        """Resolve (temperature, positive_vs_rest_threshold, expected_sha256) fail-closed on unknown SHAs."""
         fallback_thr = GaitClassifierOnnx.LEGACY_FALLBACK_VAL_SPEC90_THRESHOLD
+        model_path = self.paths["tab1_gait"]
+        if not model_path.is_file():
+            return 1.0, fallback_thr, None
+        digest = sha256(model_path.read_bytes()).hexdigest().lower()
         try:
             cfg = json.loads(self.paths["tab1_calibration"].read_text(encoding="utf-8"))
-            if not isinstance(cfg, dict) or cfg.get("promotion_passed") is not True:
-                return 1.0, fallback_thr, None
-            temp = float(cfg["temperature"])
-            thr = float(cfg.get("positive_vs_rest_threshold", fallback_thr))
+        except (OSError, TypeError, ValueError) as exc:
+            LOGGER.warning("Tab 1 calibration config unavailable (%s).", exc)
+            if digest in KNOWN_TAB1_LEGACY_SHAS:
+                return 1.0, fallback_thr, digest
+            raise ValueError(f"Unregistered Tab 1 ONNX SHA-256 ({digest}); refusing silent threshold fallback.") from exc
+
+        if isinstance(cfg, dict):
             expected = cfg.get("model_sha256")
-            if (
-                math.isfinite(temp)
-                and temp > 0.0
-                and math.isfinite(thr)
-                and 0.0 < thr < 1.0
-                and isinstance(expected, str)
-            ):
-                expected_norm = expected.strip().lower()
-                digest = sha256(self.paths["tab1_gait"].read_bytes()).hexdigest().lower()
-                if digest == expected_norm:
-                    return temp, thr, expected_norm
-                LOGGER.warning(
-                    "Tab 1 calibration SHA-256 mismatch (expected %s, got %s); using legacy fallback threshold.",
-                    expected_norm,
-                    digest,
-                )
-        except (OSError, KeyError, TypeError, ValueError, OverflowError) as exc:
-            LOGGER.warning("Tab 1 calibration binding unavailable (%s); using legacy fallback threshold.", exc)
-        return 1.0, fallback_thr, None
+            expected_norm = expected.strip().lower() if isinstance(expected, str) else None
+            if expected_norm and digest == expected_norm:
+                if cfg.get("promotion_passed") is not True:
+                    return 1.0, fallback_thr, expected_norm
+                try:
+                    temp = float(cfg["temperature"])
+                    thr = float(cfg.get("positive_vs_rest_threshold", fallback_thr))
+                    if math.isfinite(temp) and temp > 0.0 and math.isfinite(thr) and 0.0 < thr < 1.0:
+                        return temp, thr, expected_norm
+                except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                    LOGGER.warning("Tab 1 calibration binding invalid (%s).", exc)
+                return 1.0, fallback_thr, expected_norm
+
+        if digest in KNOWN_TAB1_LEGACY_SHAS:
+            LOGGER.warning(
+                "Tab 1 ONNX SHA-256 (%s) is a registered legacy fallback; using legacy threshold %s.",
+                digest,
+                fallback_thr,
+            )
+            return 1.0, fallback_thr, digest
+        raise ValueError(f"Unregistered Tab 1 ONNX SHA-256 ({digest}); refusing silent threshold fallback.")
 
     def _resolve_tab1_temperature(self) -> float:
         temp, _, _ = self._resolve_tab1_binding()
@@ -174,9 +187,10 @@ class ModelRegistry:
     def get_gait_model(self) -> GaitClassifierOnnx:
         if self._gait_model is None:
             temp, thr, expected_sha = self._resolve_tab1_binding()
+            backbone = "ST-GCN-lite-A2-p8-v1" if (expected_sha and expected_sha not in KNOWN_TAB1_LEGACY_SHAS) else "ST-GCN-lite"
             self._gait_model = GaitClassifierOnnx(
                 model_path=self.paths["tab1_gait"],
-                backbone_candidate="ST-GCN-lite-A2-p8-v1" if expected_sha else "ST-GCN-lite",
+                backbone_candidate=backbone,
                 temperature=temp,
                 positive_vs_rest_threshold=thr,
                 expected_model_sha256=expected_sha,
@@ -185,16 +199,51 @@ class ModelRegistry:
 
     def get_xray_model(self) -> XRayLandmarkOnnx:
         if self._xray_model is None:
-            self._xray_model = XRayLandmarkOnnx(model_path=self.paths["tab2_xray"])
+            model_path = self.paths["tab2_xray"]
+            if model_path.is_file():
+                import onnxruntime as ort
+                from src.core_vision.ort_runtime import (
+                    DEFAULT_TAB2_INTRA_OP_THREADS,
+                    TAB2_INTRA_OP_ENV,
+                    build_ort_session_options,
+                    resolve_ort_intra_op_threads,
+                )
+
+                threads = resolve_ort_intra_op_threads(TAB2_INTRA_OP_ENV, DEFAULT_TAB2_INTRA_OP_THREADS)
+                opts = build_ort_session_options(ort, intra_op_threads=threads)
+                sess = ort.InferenceSession(str(model_path), sess_options=opts, providers=["CPUExecutionProvider"])
+                self._xray_model = XRayLandmarkOnnx(model_path=model_path, session=sess)
+                self._xray_model.intra_op_threads = threads
+            else:
+                self._xray_model = XRayLandmarkOnnx(model_path=model_path)
         return self._xray_model
 
     def get_calibrator_model(self) -> WebAngleCalibratorOnnx:
         if self._calibrator_model is None:
+            model_path = self.paths["tab3_calibrator"]
+            session = None
+            threads = None
+            if model_path.is_file():
+                import onnxruntime as ort
+                from src.core_vision.ort_runtime import (
+                    DEFAULT_TAB3_INTRA_OP_THREADS,
+                    TAB3_INTRA_OP_ENV,
+                    build_ort_session_options,
+                    resolve_ort_intra_op_threads,
+                )
+
+                threads = resolve_ort_intra_op_threads(TAB3_INTRA_OP_ENV, DEFAULT_TAB3_INTRA_OP_THREADS)
+                opts = build_ort_session_options(ort, intra_op_threads=threads)
+                session = ort.InferenceSession(str(model_path), sess_options=opts, providers=["CPUExecutionProvider"])
             self._calibrator_model = WebAngleCalibratorOnnx(
-                model_path=self.paths["tab3_calibrator"],
+                model_path=model_path,
+                session=session,
                 allow_passthrough=True,
                 pad_mode="edge",
             )
+            if session is not None:
+                self._calibrator_model._input_name = session.get_inputs()[0].name
+                self._calibrator_model.intra_op_threads = threads
         return self._calibrator_model
 
     def create_calibrator_for_connection(self) -> WebAngleCalibratorOnnx:

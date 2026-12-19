@@ -502,3 +502,24 @@ The log confirms CV HOLD. No candidate refit, holdout scoring, export, parity or
 **Focus Studio · 2026-12-18** Workspace Focus Studio applies to all three tabs. Live cues are separate from photo retake prompts. Solo n=1, Branch 5C OPEN. Branch 5C OPEN. Physical webcam latency and speaker playback for this revision remain UNVERIFIED.
 
 **Phase 8 pre-GPU audit (2026-12-18).** Audit the 744 TRAIN folds separately. Select A0–A5 on a fresh 595 FIT grouped CV with fixed epochs, then refit at the same epoch budget. Use 149 VAL only for post-hoc binary temperature scaling and the locked operating point of the winner. OOF operating points for other ablations are descriptive. Assumed clusters do not establish participant disjointness. Persist the candidate hash, thresholds and committed TEST logits for resume. Record NumPy and scikit-learn versions with the fold assignments. Tab 2 solver simulation decodes CV images only and uses historical NME to set noise magnitudes. UI, advisor and PDF display the holdout p90 absolute error of 14.15° separately from optional per-image uncertainty. GPU execution and Phase 8 performance remain UNVERIFIED.
+
+**Mint UI · 2026-12-19** Portal-only scroll HUD, anatomical orbit, neutral FAQ photograph, reduced-motion shoulder still and three color-coded Focus Studio headers. Screening rules unchanged. Edge headless on FastAPI at 1280×900, 375×812 and 820×1040 (reduced motion) recorded 36 views with zero document overflow, HTTP or console errors (results/ui_polish/mint/verify.log). This checks layout only. Solo n=1, Branch 5C OPEN, physical webcam latency UNVERIFIED.
+
+**Mint exploration · 2026-12-19** The borderless spine replaces the orbit. A transparent 25-view sprite and three close-ups use the existing illustrative atlas mesh. The C2/T1/L5 discovery quiz links into the atlas and does not affect screening. Edge headless Pages checks (1280×900, 375×812, 820×1040 reduced motion) passed all three questions, replay, incorrect-answer feedback and C2 detail navigation. Nine captures had zero horizontal overflow and no recorded console or HTTP errors (results/ui_polish/atlas/result.log). Web API 11 passed. Solo n=1, Branch 5C OPEN, physical webcam latency UNVERIFIED.
+
+**Calm portal · 2026-12-19** Supersedes the orbit and quiz. The 57,204-byte static profile opens the atlas on demand. A reading guide links to posture, X-ray FAQ and breathing. Tab 1 uses mint, Tab 2 blue and Tab 3 plum/peach. FastAPI Edge headless recorded 21 views across 1280×900, 375×812 and reduced-motion 820×1040 with no document overflow or reported HTTP/console errors. Hover loaded neither spine3d.js nor WebM. Desktop reference clip playback and pause verified in the mirror. See results/ui_polish/calm/verify.log. Web API 11 passed. FPS gains and physical camera latency UNVERIFIED. Solo n=1, Branch 5C OPEN.
+
+
+### Phòng thở cùng bạn · 2026-12-19
+
+The Academy has an optional two-pane breathing room. The illustrated AI Coach follows the 4–2–6 guide. Webcam preview and local shoulder observation are separate opt-ins. This is a movement cue, not a breathing-quality test. No fourth DL model, new participant or new dataset. No change to Gates A/B/C, referral rules or Branch 5C OPEN. Solo n=1.
+
+BR-2 · The guide compares repeated visible torso movement to a 12-second demonstration. It cannot verify diaphragm use. A new trained model is neither required for timing checks nor sufficient for clinical validation.
+
+BR-2 reference check — A movement comparison requires a stable visual reference above the shoulders. Camera motion can otherwise imitate expansion.
+
+BR-2 timing — The coach distinguishes similar duration from similar visible movement timing. Neither label validates breathing technique.
+
+BR-2 mirror · The home page uses the original visual_hero_backdrop.webp. In the Academy room the local Coach mirrors upper-body landmarks after explicit observation opt-in. This illustrative avatar is not a physician or a measurement of internal anatomy.
+
+Training UI v1 · The Tập luyện destination groups existing demonstrations by intent. The four views share existing assets and do not add an AI tab. Scoliosis suitability for an individual is UNVERIFIED.

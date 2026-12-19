@@ -181,6 +181,7 @@ function openWorkspace(tabId = "tab1") {
   document.body.classList.add("in-workspace");
   $("#portalView")?.classList.add("is-hidden");
   $("#portalFooter")?.classList.add("is-hidden");
+  $("#preScreenVisual video")?.pause();
   $("#preScreenView")?.classList.add("is-hidden");
   $("#portalNav")?.classList.add("is-hidden");
   $("#btnEnterWorkspaceTop")?.classList.add("is-hidden");
@@ -196,6 +197,7 @@ function openPortal(anchorId = null) {
   stopTab3Cam();
   document.body.classList.remove("in-workspace");
   $("#workspaceView")?.classList.add("is-hidden");
+  $("#preScreenVisual video")?.pause();
   $("#preScreenView")?.classList.add("is-hidden");
   $("#workspaceNav")?.classList.add("is-hidden");
   $("#workspaceActions")?.classList.add("is-hidden");
@@ -219,6 +221,8 @@ const PRE_SCREEN_STEPS = [
     question: "Hai bên vai có bên cao bên thấp rõ rệt không?",
     yesLabel: "Có",
     noLabel: "Không",
+    image_url: "/assets/prescreen_1_shoulders.webp",
+    alt: "Quan sát độ cao hai vai",
     video_url: "/assets/anatomy_loops/tab1_step1_frontal.webm"
   },
   {
@@ -285,6 +289,7 @@ function openPreScreen() {
   preScreenState.answers = {};
   preScreenState.direction = "next";
   PRE_SCREEN_STEPS.forEach((s) => {
+    if (!s.image_url) return;
     const preload = new Image();
     preload.src = s.image_url;
   });
@@ -320,7 +325,7 @@ function renderPreScreenStep() {
   if (qEl) qEl.textContent = step.question;
   const vis = $("#preScreenVisual");
   if (vis) {
-    if (step.video_url) {
+    if (step.video_url && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const video = el("video", "prescreen-img");
       video.src = step.video_url;
       video.muted = true;
@@ -918,7 +923,7 @@ function plate(name, alt, eager = false) {
     video.loop = true;
     video.muted = true;
     video.playsInline = true;
-    video.preload = "metadata";
+    video.preload = "none";
     video.width = 540;
     video.height = 720;
     video.poster = "/assets/mannequin_3d/breath_360_3d.webp";
@@ -940,6 +945,15 @@ function plate(name, alt, eager = false) {
 }
 
 function initBreathGuide({title, phases, note, alt_vi}) {
+  $("#enterRoom").onclick = async () => {
+    pauseBreathing();
+    const [{ openRoom }, { createMirror }] = await Promise.all([
+      import("./breath-room.js?v=mirror2"), import("./coach-mirror.js?v=mirror2")
+    ]);
+    if ($("#training").open && !$("#breathGuide").hidden) {
+      openRoom({ phases, createMirror, getVoice: () => tab1VietnameseVoice, staticPages: IS_STATIC_PAGES });
+    }
+  };
   const panel = $("#academyBreath");
   panel.append(plate("breath_360", alt_vi));
   const video = panel.querySelector("video.plate-video");
@@ -1090,11 +1104,16 @@ function closeStudioModal() {
   const studio = $("#studio");
   if (!studio) return;
   const fromHero = studioOpener?.id === "heroSpineTrigger";
-  history.replaceState(null, "", location.pathname + location.search + (fromHero ? "#portalView" : "#movement"));
+  const fromTraining = studioOpener?.classList.contains("all-moves");
+  const returnTo = fromTraining ? "#training/"+$("#training").dataset.group :
+    fromHero ? "#portalView" : "#secExplore";
+  history.replaceState(null, "", location.pathname + location.search + returnTo);
   studio.close();
   spineAtlas?.setActive(false);
+  if (fromTraining) routeTraining();
   studioOpener?.focus({ preventScroll: true });
-  if (!studioOpener && !fromHero) $("#movement")?.scrollIntoView();
+  studioOpener = null;
+  if (!fromTraining && !fromHero) $("#secExplore")?.scrollIntoView();
 }
 
 function routeStudioHash() {
@@ -1145,7 +1164,6 @@ function initHeroSpineTrigger() {
     if (location.hash.startsWith("#spine")) routeStudioHash();
     else location.hash = "#spine";
   };
-  heroTrigger.addEventListener("pointerenter", () => { ensureSpineAtlas().catch(() => {}); }, { once: true });
   heroTrigger.addEventListener("click", openSpine);
   heroTrigger.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -1176,13 +1194,14 @@ function renderAcademy(data) {
   const root = $("#academy");
   if (!data || root?.getAttribute("aria-busy") !== "true") return;
   $("#academyPosture").append(plate("spine_symmetry", data.observation.alt_vi));
-  $("#movementArt").append(plate("ex2_arm_vw", "Dang hai tay thành chữ V", true));
+
   for (const item of data.spine) {
     const row = el("details");
     row.append(el("summary", null, item.title), el("p", null, item.body));
     $("#academySpine").append(row);
   }
   initBreathGuide(data.breathing);
+  initTraining(data.exercises);
   const studio = $("#studio");
   const menu = $("#academyMoves");
   const stage = $("#exerciseStage");
@@ -1236,6 +1255,7 @@ function renderAcademy(data) {
   academyLoaded = true;
   root.setAttribute("aria-busy", "false");
   routeStudioHash();
+  routeTraining();
 }
 
 async function initPortalContent(resetPage = false) {
@@ -1334,8 +1354,15 @@ async function refreshProfile() {
 
   if (t1) {
     const bits = [];
-    const bin = tab1BinarySignal({ predicted_class: t1.gait_class, screening_signal: t1.screening_signal, screening_signal_vi: t1.screening_signal_vi, positive_probability: t1.positive_probability });
-    if (bin.isAvailable) bits.push(bin.labelVi);
+    const bin = tab1BinarySignal({
+      gait_status: t1.gait_status,
+      selective_prediction: t1.selective_prediction,
+      predicted_class: t1.gait_class,
+      screening_signal: t1.screening_signal,
+      screening_signal_vi: t1.screening_signal_vi,
+      positive_probability: t1.positive_probability,
+    });
+    if (bin.isAvailable || bin.isAbstained) bits.push(bin.labelVi);
     if (t1.shd_norm != null) bits.push(`Vai ${Number(t1.shd_norm).toFixed(3)}`);
     if (t1.trunk_tilt_deg != null) bits.push(`Nghiêng ${Number(t1.trunk_tilt_deg).toFixed(1)}°`);
     $("#profTab1Summary").textContent = bits.join(" · ") || "Đã đo";
@@ -1418,6 +1445,7 @@ function updateTab3SafetyBanner() {
     $("#t3AdvisoryAckCheck")?.addEventListener("change", (ev) => {
       state.cobbAdvisoryAcknowledged = Boolean(ev.target.checked);
       updateTab3SafetyBanner();
+      syncTab3Config();
     });
   } else {
     const cobbStr = Number(state.cobbMaxDeg).toFixed(1);
@@ -2092,13 +2120,39 @@ $("#t1EvidenceDialog")?.addEventListener("close", (event) => {
 });
 
 const TAB1_POS_VS_REST_SPEC90_THR = 0.7740661849134934;
-const TAB1_PPV_ASSUMED_NOTE = "Chỉ hiển thị hai mức theo ngưỡng VAL refit 0,7741 (A2 3-seed, T=1,0, offset=0; không hiển thị xác suất %). Độ nhạy ~0,52 (bỏ sót khoảng một nửa ca dương), đặc hiệu TEST 0,9242 (nhóm Rest có 38% Neutral). PPV giả định theo prevalence: 2% → 0,123, 3% → 0,176, 5% → 0,266, 10% → 0,434. Nguồn prevalence thật ngoài học đường: UNVERIFIED.";
+const TAB1_PPV_ASSUMED_NOTE = "Lưu ý: công cụ chỉ hỗ trợ sàng lọc ban đầu và có thể bỏ sót khoảng một nửa ca dương tính (độ nhạy ~0,52), nên kết quả bình thường không thay thế khám bác sĩ. (Chi tiết kỹ thuật: hai mức theo ngưỡng VAL refit 0,7741, không hiển thị xác suất %; đặc hiệu TEST 0,9242 với 38% Neutral trong nhóm Rest; PPV minh họa giả định 2% → 0,123, 3% → 0,176, 5% → 0,266, 10% → 0,434; nguồn prevalence thật: UNVERIFIED.)";
 
 function tab1BinarySignal(gaitResult) {
-  const posRaw = gaitResult?.positive_probability ?? gaitResult?.probabilities?.Positive;
-  const posProb = posRaw != null && Number.isFinite(Number(posRaw)) ? Number(posRaw) : null;
   const thrRaw = gaitResult?.positive_vs_rest_threshold;
   const thr = thrRaw != null && Number.isFinite(Number(thrRaw)) ? Number(thrRaw) : TAB1_POS_VS_REST_SPEC90_THR;
+  const status = String(gaitResult?.gait_status || "").trim().toUpperCase();
+  const selAccepted = gaitResult?.selective_prediction?.accepted;
+  if (status === "SKIPPED_SPACE") {
+    return {
+      isAvailable: false,
+      isAbstained: false,
+      isSkipped: true,
+      isCheck: false,
+      posProb: null,
+      threshold: thr,
+      labelVi: "Chưa thực hiện (không gian hẹp)",
+      ppvNote: TAB1_PPV_ASSUMED_NOTE,
+    };
+  }
+  if (selAccepted === false || status === "ABSTAINED") {
+    return {
+      isAvailable: false,
+      isAbstained: true,
+      isSkipped: false,
+      isCheck: false,
+      posProb: null,
+      threshold: thr,
+      labelVi: "Chưa đủ độ tin cậy — cần quay lại đoạn đi bộ",
+      ppvNote: TAB1_PPV_ASSUMED_NOTE,
+    };
+  }
+  const posRaw = gaitResult?.positive_probability ?? gaitResult?.probabilities?.Positive;
+  const posProb = posRaw != null && Number.isFinite(Number(posRaw)) ? Number(posRaw) : null;
   const sig = gaitResult?.screening_signal;
   const pred = String(gaitResult?.predicted_class || "").trim().toLowerCase();
   const isAvailable = Boolean(sig || posProb != null || pred);
@@ -2107,6 +2161,8 @@ function tab1BinarySignal(gaitResult) {
     : (posProb != null ? posProb >= thr : pred === "positive");
   return {
     isAvailable,
+    isAbstained: false,
+    isSkipped: false,
     isCheck,
     posProb,
     threshold: thr,
@@ -2151,9 +2207,12 @@ function renderTab1Summary(fsm, gaitResult) {
   const sel = gaitResult?.selective_prediction || {};
   let label = "Chưa đủ độ tin cậy phân loại";
   let advice = "Hãy thử quét lại trong không gian đủ sáng và đi bộ tự nhiên 5–10 giây. Kết quả chỉ hỗ trợ sàng lọc, không thay thế khám bác sĩ.";
-  if (gaitResult?.gait_status === "SKIPPED_SPACE") {
+  if (sig.isSkipped) {
     label = "Chưa thực hiện (không gian hẹp — có thể tải clip 5–10s sau)";
     advice = "";
+  } else if (sig.isAbstained) {
+    label = "Sàng lọc dáng đi · Chưa đủ độ tin cậy";
+    advice = gaitResult?.user_prompt_vi || "Độ tin cậy dáng đi chưa đủ để kết luận — hãy quay lại đoạn đi bộ rõ toàn thân (5–10 giây).";
   } else if (sig.isAvailable) {
     label = `Sàng lọc dáng đi (Positive-vs-Rest) · ${sig.labelVi}`;
     advice = sig.isCheck
@@ -2163,19 +2222,12 @@ function renderTab1Summary(fsm, gaitResult) {
   if ($("#t1SumGaitLabel")) $("#t1SumGaitLabel").textContent = label;
   const confEl = $("#t1SumGaitConf");
   if (confEl) {
-    if (sig.isAvailable && sig.posProb != null) {
-      const pct = (sig.posProb * 100).toFixed(1).replace(".", ",");
-      const thrPct = (sig.threshold * 100).toFixed(1).replace(".", ",");
-      confEl.textContent = `Xác suất Positive: ${pct}% (ngưỡng Spec ≥ 90% trên val: ${thrPct}%)`;
-      confEl.title = "Điểm xác suất lớp Positive (Positive-vs-Rest), ngưỡng khóa trên validation 149 chuỗi";
-      confEl.classList.remove("is-hidden");
-    } else if (sel.accepted && sel.confidence != null) {
-      const probability = Number(sel.confidence) * 100;
-      const display = probability > 99.9 ? ">99,9" : probability.toFixed(1).replace(".", ",");
-      confEl.textContent = `Điểm mô hình (softmax) ${display}%`;
-      confEl.title = "Điểm của lớp dự đoán, chưa hiệu chuẩn trên webcam";
+    if (sig.isAvailable) {
+      confEl.textContent = "Hai mức theo ngưỡng tham chiếu (không hiển thị phần trăm · độ nhạy ~0,52)";
+      confEl.title = sig.ppvNote;
       confEl.classList.remove("is-hidden");
     } else {
+      confEl.textContent = "";
       confEl.classList.add("is-hidden");
     }
   }
@@ -2839,27 +2891,40 @@ $("#t1PhotoForm").addEventListener("submit", async (e) => {
   if (IS_STATIC_PAGES) { $("#t1PhotoResult").textContent = STATIC_BACKEND_NOTE_VI; return; }
   const file = $("#t1PhotoInput").files[0];
   if (!file) { $("#t1PhotoResult").textContent = "Vui lòng chọn hoặc kéo thả một bức ảnh trước."; return; }
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
   const fd = new FormData();
   fd.append("file", file);
   fd.append("view_mode", $("#t1PhotoView").value);
   fd.append("profile_id", state.profileId);
+  if (submitBtn) submitBtn.disabled = true;
   $("#t1PhotoResult").textContent = "Đang đo cân bằng tư thế từ ảnh...";
-  const res = await fetch("/api/tab1/photo", { method: "POST", body: fd, headers: authHeaders() });
-  const data = await res.json();
-  if (data.accepted && data.posture_output) {
-    const po = data.posture_output;
-    const tiltMetric = po.trunk_tilt || po.trunk_tilt_deg;
-    const tiltText = tiltMetric?.value != null ? Number(tiltMetric.value).toFixed(1) : "--";
-    setTab1Kpi("shd", Number(po.shd_norm.value).toFixed(3));
-    setTab1Kpi("phd", Number(po.phd_norm.value).toFixed(3));
-    setTab1Kpi("tilt", `${tiltText}°`);
-    state.hasCompletedScan = true;
-    $("#t1PhotoResult").textContent = `Đạt chuẩn · Cân bằng vai: ${po.shd_norm.value.toFixed(3)}, Hông: ${po.phd_norm.value.toFixed(3)}, Nghiêng thân: ${tiltText}°`;
-    await refreshProfile();
-  } else {
-    $("#t1PhotoResult").textContent = data.user_prompt_vi || "Hãy chụp lại ảnh toàn thân rõ nét hơn.";
+  try {
+    const res = await fetch("/api/tab1/photo", { method: "POST", body: fd, headers: authHeaders() });
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+      $("#t1PhotoResult").textContent = data?.detail || `Lỗi máy chủ (HTTP ${res.status}). Vui lòng thử lại.`;
+      return;
+    }
+    if (data.accepted && data.posture_output) {
+      const po = data.posture_output;
+      const tiltMetric = po.trunk_tilt || po.trunk_tilt_deg;
+      const tiltText = tiltMetric?.value != null ? Number(tiltMetric.value).toFixed(1) : "--";
+      setTab1Kpi("shd", Number(po.shd_norm.value).toFixed(3));
+      setTab1Kpi("phd", Number(po.phd_norm.value).toFixed(3));
+      setTab1Kpi("tilt", `${tiltText}°`);
+      state.hasCompletedScan = true;
+      $("#t1PhotoResult").textContent = `Đạt chuẩn · Cân bằng vai: ${po.shd_norm.value.toFixed(3)}, Hông: ${po.phd_norm.value.toFixed(3)}, Nghiêng thân: ${tiltText}°`;
+      await refreshProfile();
+    } else {
+      $("#t1PhotoResult").textContent = data.user_prompt_vi || "Hãy chụp lại ảnh toàn thân rõ nét hơn.";
+    }
+    $("#t1EvidenceJson").textContent = JSON.stringify(data, null, 2);
+  } catch (err) {
+    $("#t1PhotoResult").textContent = `Không thể kết nối máy chủ để phân tích ảnh. Vui lòng kiểm tra mạng và thử lại.`;
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
-  $("#t1EvidenceJson").textContent = JSON.stringify(data, null, 2);
 });
 
 $("#t1ClipForm").addEventListener("submit", async (e) => {
@@ -2867,20 +2932,35 @@ $("#t1ClipForm").addEventListener("submit", async (e) => {
   if (IS_STATIC_PAGES) { $("#t1ClipResult").textContent = STATIC_BACKEND_NOTE_VI; return; }
   const file = $("#t1ClipInput").files[0];
   if (!file) { $("#t1ClipResult").textContent = "Vui lòng chọn hoặc kéo thả một video đi bộ trước."; return; }
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
   const fd = new FormData();
   fd.append("file", file);
   fd.append("profile_id", state.profileId);
+  if (submitBtn) submitBtn.disabled = true;
   $("#t1ClipResult").textContent = "Đang phân tích dáng đi từ clip...";
-  const res = await fetch("/api/tab1/clip", { method: "POST", body: fd, headers: authHeaders() });
-  const data = await res.json();
-  const gs = data.gait_screening || {};
-  const sig = tab1BinarySignal(gs);
-  state.hasCompletedScan = Boolean(sig.isAvailable);
-  $("#t1ClipResult").textContent = sig.isAvailable
-    ? `Kết quả Positive-vs-Rest: ${sig.labelVi} (ngưỡng Spec ≥ 90% khóa trên validation; chỉ tham khảo, bác sĩ xác nhận). ${sig.ppvNote}`
-    : (gs.user_prompt_vi || "Không đủ chất lượng khung hình để chấm clip.");
-  $("#t1EvidenceJson").textContent = JSON.stringify(data, null, 2);
-  await refreshProfile();
+  try {
+    const res = await fetch("/api/tab1/clip", { method: "POST", body: fd, headers: authHeaders() });
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+      state.hasCompletedScan = false;
+      $("#t1ClipResult").textContent = data?.detail || `Lỗi máy chủ (HTTP ${res.status}). Vui lòng thử lại với clip khác.`;
+      return;
+    }
+    const gs = data.gait_screening || {};
+    const sig = tab1BinarySignal(gs);
+    state.hasCompletedScan = Boolean(sig.isAvailable);
+    $("#t1ClipResult").textContent = sig.isAvailable
+      ? `Kết quả Positive-vs-Rest: ${sig.labelVi} (ngưỡng Spec ≥ 90% khóa trên validation; chỉ tham khảo, bác sĩ xác nhận). ${sig.ppvNote}`
+      : (gs.user_prompt_vi || (sig.isAbstained ? "Độ tin cậy dáng đi chưa đủ để kết luận — hãy quay lại đoạn đi bộ rõ toàn thân (5–10 giây)." : "Không đủ chất lượng khung hình để chấm clip."));
+    $("#t1EvidenceJson").textContent = JSON.stringify(data, null, 2);
+    await refreshProfile();
+  } catch (err) {
+    state.hasCompletedScan = false;
+    $("#t1ClipResult").textContent = "Không thể kết nối máy chủ để phân tích clip. Vui lòng kiểm tra mạng và thử lại.";
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
 });
 
 // ==================== TAB 2 X-RAY & MANUAL PII BRUSH ====================
@@ -3114,11 +3194,29 @@ $("#btnT3StartMirror")?.addEventListener("click", () => {
 });
 $("#btnT3BackSetup")?.addEventListener("click", () => setTab3Step("setup"));
 
+// The reference clip belongs to the visible mirror, never to the landing page.
+const referenceClip = $("#t3AnatomyVideo");
+let referenceVisible = false;
+function refreshReferenceClip() {
+  if (!referenceVisible || document.hidden) {
+    referenceClip.pause();
+    return;
+  }
+  const src = TAB3_EXERCISES[Number($("#t3ExerciseSelect").value)].path;
+  if (referenceClip.getAttribute("src") !== src) referenceClip.src = src;
+  if (referenceClip.paused) referenceClip.play().catch(() => {});
+}
+new IntersectionObserver(([entry]) => {
+  referenceVisible = entry.isIntersecting;
+  refreshReferenceClip();
+}).observe(referenceClip);
+document.addEventListener("visibilitychange", refreshReferenceClip);
+
 function syncTab3Config() {
   const exId = Number($("#t3ExerciseSelect").value);
   const ex = TAB3_EXERCISES[exId];
   $("#t3ExerciseName").textContent = $("#t3ExerciseSelect").selectedOptions[0].textContent;
-  $("#t3AnatomyVideo").src = `/assets/anatomy_loops/${ex.path.split("/").pop()}`;
+  refreshReferenceClip();
   $("#t3CamDegBadge").textContent = ex.deg;
   const useCalib = $("#t3CalibToggle").checked;
   $("#t3CalibLabel").textContent = useCalib ? "Hiệu chỉnh góc 2D→3D" : "Chỉ góc 2D gốc";
@@ -3132,7 +3230,8 @@ function syncTab3Config() {
       cobb_deg: state.cobbMaxDeg,
       cobb_uncertainty_deg: state.cobbUncertaintyDeg,
       film_scope_status: state.filmScopeStatus,
-      use_calibrator: useCalib
+      use_calibrator: useCalib,
+      advisory_acknowledged: Boolean(state.cobbAdvisoryAcknowledged)
     }));
   }
 }
@@ -3472,3 +3571,150 @@ function revealPortalSections() {
   }
 }
 revealPortalSections();
+
+// Keep the HUD reachable on keyboard navigation and stationary during screening.
+
+function initPortalHud() {
+  const bar = $(".topbar");
+  const portal = $("#portalView");
+  if (!bar || !portal || !window.matchMedia || !window.IntersectionObserver) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let anchor = window.scrollY;
+  bar.classList.toggle("past-hero", anchor > 110);
+  const show = () => bar.classList.remove("hud-away");
+  window.addEventListener("scroll", () => {
+    const y = window.scrollY;
+    bar.classList.toggle("past-hero", y > 110);
+    if (y < 130 || reduce.matches || portal.classList.contains("is-hidden")) show();
+    else if (Math.abs(y - anchor) < 24) return;
+    else bar.classList.toggle("hud-away", y > anchor);
+    anchor = y;
+  }, {passive:true});
+  bar.addEventListener("focusin", show);
+  reduce.addEventListener("change", show);
+  document.addEventListener("pointermove", event => { if (event.clientY < 36 && bar.classList.contains("hud-away")) show(); }, {passive:true});
+  const links = Array.from(document.querySelectorAll("#portalNav a"));
+  const active = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      const link = links.find(item => item.hash === "#" + entry.target.id);
+      if (entry.isIntersecting) link?.setAttribute("aria-current","location");
+      else link?.removeAttribute("aria-current");
+    }
+  }, {rootMargin:"-25% 0px -60% 0px"});
+  links.forEach(link => active.observe(document.querySelector(link.hash)));
+}
+initPortalHud();
+
+function routeTraining() {
+  const room = $("#training");
+  if (!room || !academyLoaded) return;
+  const match = /^#training(?:\/(gym|core|balance|breath))?$/.exec(location.hash);
+  const legacy = { "#breathGuide":"breath", "#movement":"balance" }[location.hash];
+  if (!match && !legacy) {
+    if (room.open) {
+      if ($("#breathingRoom").open) $("#roomExit").click();
+      pauseBreathing();
+      $("#trainingVideo").pause();
+      room.close();
+    }
+    return;
+  }
+  if (isWorkspaceVisible()) openPortal();
+  if (!room.open) room.showModal();
+  chooseTraining(legacy || match[1] || "breath");
+}
+
+let chooseTraining = () => {};
+function initTraining(moves) {
+  const room = $("#training"), video = $("#trainingVideo"), image = $("#trainingImage");
+  const demo = $("#trainingDemo"), choices = $("#trainingChoices");
+  const groups = {
+    breath: [],
+    gym: [6,3],
+    core: [3,6],
+    balance: [2,1]
+  };
+  const posters = {1:"ex1_arm_abduction",2:"ex2_arm_vw",3:"ex3_elevated_pushup",6:"ex6_squat"};
+  const labels = {1:"Dang tay",2:"Tay V–W",3:"Chống đẩy cao",6:"Squat"};
+  const buttons = [...room.querySelectorAll("[data-style]")];
+  let current, group;
+  function still() {
+    video.pause();
+    video.hidden = true;
+    image.hidden = false;
+    demo.textContent = "Xem chuyển động";
+  }
+  function pick(id) {
+    current = moves.find(m => m.id === id);
+    still();
+    video.removeAttribute("src");
+    video.load();
+    for (const button of choices.children) button.setAttribute("aria-pressed", String(+button.value === id));
+    image.src = `/assets/training/${posters[id]}.webp`;
+    image.alt = current.alt_vi;
+    video.setAttribute("aria-label",current.alt_vi);
+    $("#trainingName").textContent = current.title;
+    $("#trainingFocus").textContent = group === "core" ? "Cơ lõi · Giữ trục thân" :
+      group === "gym" ? "Gym · Không dùng tạ" : "Đối xứng · Phối hợp hai tay";
+    $("#trainingHint").textContent = group === "core" ? current.focus : current.breath;
+  }
+  chooseTraining = key => {
+    pauseBreathing();
+    still();
+    group = key;
+    const breathing = key === "breath";
+    room.dataset.group = key;
+    for (const b of buttons) b.setAttribute("aria-pressed",String(key === b.dataset.style));
+    $("#breathGuide").hidden = !breathing;
+    $("#trainingExercise").hidden = breathing;
+    choices.replaceChildren();
+    for (const id of groups[key]) {
+      const button = el("button",null,labels[id]);
+      button.value = id;
+      button.onclick = () => pick(id);
+      choices.append(button);
+    }
+    if (!breathing) pick(groups[key][0]);
+    room.scrollTop = 0;
+  };
+  buttons.forEach(b => b.onclick = () => {
+    if (group === b.dataset.style) return;
+    history.replaceState(null,"","#training/"+b.dataset.style);
+    chooseTraining(b.dataset.style);
+  });
+  demo.onclick = () => {
+    if (!video.paused) return video.pause();
+    // Pages already rewrites each URL relative to the project subdirectory.
+    if (!video.hasAttribute("src")) video.src = current.media_url;
+    const selected = current;
+    video.play().catch(err => {
+      if (err.name === "AbortError" || current !== selected) return;
+      still();
+      demo.textContent = "Thử phát lại";
+    });
+  };
+  video.onplaying = () => {
+    if (!room.open || group === "breath" || document.hidden) return still();
+    image.hidden = true;
+    video.hidden = false;
+    demo.textContent = "Tạm dừng";
+  };
+  video.onpause = () => { if (!video.hidden) demo.textContent = "Tiếp tục"; };
+  document.addEventListener("visibilitychange",()=>{if(document.hidden) video.pause();});
+  window.addEventListener("pagehide",()=>video.pause());
+  function leave() {
+    history.replaceState(null,"",location.pathname+location.search);
+    routeTraining();
+  }
+  room.addEventListener("cancel",e=>{ e.preventDefault(); leave(); });
+  $("#trainingBack").onclick = leave;
+  room.querySelector(".all-moves").onclick = e => { studioOpener = e.currentTarget; };
+  $("#trainingCoach").onclick = () => {
+    leave();
+    setTab3Step("setup");
+    $("#t3ExerciseSelect").value = String(current.id);
+    syncTab3Config();
+    openWorkspace("tab3");
+  };
+  window.addEventListener("hashchange",routeTraining);
+}
