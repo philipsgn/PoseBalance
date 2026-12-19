@@ -39,6 +39,7 @@ def resolve_baseline_v1_paths() -> dict[str, Path]:
         if tab1_env
         else _pick_first_existing(
             [
+                REPO_ROOT / "models" / "tab1_gait_a2_p8_v1.onnx",
                 REPO_ROOT / "results" / "2026-12-12" / "nb2" / "PoseBalance" / "models" / "tab1_gait.onnx",
                 REPO_ROOT / "models" / "tab1_gait.onnx",
             ]
@@ -136,27 +137,49 @@ class ModelRegistry:
         self.static_pose_extractor = static_pose_extractor
         self.video_pose_factory = video_pose_factory
 
-    def _resolve_tab1_temperature(self) -> float:
+    def _resolve_tab1_binding(self) -> tuple[float, float, str | None]:
+        """Resolve (temperature, positive_vs_rest_threshold, expected_sha256) bound to model SHA-256."""
+        fallback_thr = GaitClassifierOnnx.LEGACY_FALLBACK_VAL_SPEC90_THRESHOLD
         try:
             cfg = json.loads(self.paths["tab1_calibration"].read_text(encoding="utf-8"))
             if not isinstance(cfg, dict) or cfg.get("promotion_passed") is not True:
-                return 1.0
-            val = float(cfg["temperature"])
+                return 1.0, fallback_thr, None
+            temp = float(cfg["temperature"])
+            thr = float(cfg.get("positive_vs_rest_threshold", fallback_thr))
             expected = cfg.get("model_sha256")
-            if math.isfinite(val) and val > 0.0 and isinstance(expected, str):
-                digest = sha256(self.paths["tab1_gait"].read_bytes()).hexdigest()
-                if digest == expected.strip().lower():
-                    return val
-        except (OSError, KeyError, TypeError, ValueError, OverflowError):
-            pass
-        return 1.0
+            if (
+                math.isfinite(temp)
+                and temp > 0.0
+                and math.isfinite(thr)
+                and 0.0 < thr < 1.0
+                and isinstance(expected, str)
+            ):
+                expected_norm = expected.strip().lower()
+                digest = sha256(self.paths["tab1_gait"].read_bytes()).hexdigest().lower()
+                if digest == expected_norm:
+                    return temp, thr, expected_norm
+                LOGGER.warning(
+                    "Tab 1 calibration SHA-256 mismatch (expected %s, got %s); using legacy fallback threshold.",
+                    expected_norm,
+                    digest,
+                )
+        except (OSError, KeyError, TypeError, ValueError, OverflowError) as exc:
+            LOGGER.warning("Tab 1 calibration binding unavailable (%s); using legacy fallback threshold.", exc)
+        return 1.0, fallback_thr, None
+
+    def _resolve_tab1_temperature(self) -> float:
+        temp, _, _ = self._resolve_tab1_binding()
+        return temp
 
     def get_gait_model(self) -> GaitClassifierOnnx:
         if self._gait_model is None:
+            temp, thr, expected_sha = self._resolve_tab1_binding()
             self._gait_model = GaitClassifierOnnx(
                 model_path=self.paths["tab1_gait"],
-                backbone_candidate="ST-GCN-lite",
-                temperature=self._resolve_tab1_temperature(),
+                backbone_candidate="ST-GCN-lite-A2-p8-v1" if expected_sha else "ST-GCN-lite",
+                temperature=temp,
+                positive_vs_rest_threshold=thr,
+                expected_model_sha256=expected_sha,
             )
         return self._gait_model
 

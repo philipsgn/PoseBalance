@@ -69,7 +69,7 @@ def test_inference_contract_and_units():
     result=GaitClassifierOnnx(inference_session_cls=Session).predict(np.zeros((3,120,17),np.float32),{"shd_norm":.1,"phd_norm":.2,"trunk_tilt_deg":3})
     assert result["schema"]=="GaitScreeningOutput" and result["sequence_frames"]==120
     assert result["predicted_class"]=="Neutral" and set(result["probabilities"])=={"Negative","Neutral","Positive"}
-    assert result["positive_vs_rest_threshold"] == 0.365628
+    assert result["positive_vs_rest_threshold"] == 0.7740661849134934
     assert result["screening_signal"] == "NO_SIGNAL"
     assert result["screening_signal_vi"] == "Chưa ghi nhận tín hiệu bất thường rõ"
     assert "nguy cơ cao" not in str(result).lower()

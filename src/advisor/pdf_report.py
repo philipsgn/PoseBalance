@@ -91,6 +91,12 @@ def generate_vietnamese_pdf(
             f"PHD_norm: {t1.get('phd_norm') if t1.get('phd_norm') is not None else 'Chưa đo'} | "
             f"Trunk Tilt: {t1.get('trunk_tilt_deg') if t1.get('trunk_tilt_deg') is not None else 'Chưa đo'} độ"
         )
+        body(
+            "- Giới hạn sàng lọc (không hiển thị xác suất phần trăm): mô hình A2 (T=1,0, ngưỡng VAL refit 0,7741) "
+            "có độ nhạy ~0,52 (bỏ sót khoảng một nửa ca dương) và đặc hiệu 0,9242 trên TEST; "
+            "PPV giả định theo prevalence: 2% -> 0,123, 3% -> 0,176, 5% -> 0,266, 10% -> 0,434 "
+            "(nguồn prevalence thật và đặc hiệu dân số: UNVERIFIED)."
+        )
         if t1.get("shd_rear_norm") is not None:
             body(f"- Quay lưng: SHD_norm {t1['shd_rear_norm']} | PHD_norm {t1['phd_rear_norm']} | "
                  f"Nghiêng thân {t1['trunk_tilt_rear_deg']} độ")

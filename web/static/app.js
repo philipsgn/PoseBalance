@@ -2091,8 +2091,8 @@ $("#t1EvidenceDialog")?.addEventListener("close", (event) => {
   event.currentTarget.querySelector("img").removeAttribute("src");
 });
 
-const TAB1_POS_VS_REST_SPEC90_THR = 0.365628;
-const TAB1_PPV_ASSUMED_NOTE = "PPV minh họa theo prevalence giả định (Sens 0,5728 / Spec 0,8485 với ngưỡng Spec ≥ 90% khóa trên 149 validation): giả định 2% → 7,2%, 5% → 16,6%, 10% → 29,5%. Prevalence thực địa ngoài học đường hiện UNVERIFIED (chưa có nguồn đối chiếu).";
+const TAB1_POS_VS_REST_SPEC90_THR = 0.7740661849134934;
+const TAB1_PPV_ASSUMED_NOTE = "Chỉ hiển thị hai mức theo ngưỡng VAL refit 0,7741 (A2 3-seed, T=1,0, offset=0; không hiển thị xác suất %). Độ nhạy ~0,52 (bỏ sót khoảng một nửa ca dương), đặc hiệu TEST 0,9242 (nhóm Rest có 38% Neutral). PPV giả định theo prevalence: 2% → 0,123, 3% → 0,176, 5% → 0,266, 10% → 0,434. Nguồn prevalence thật ngoài học đường: UNVERIFIED.";
 
 function tab1BinarySignal(gaitResult) {
   const posRaw = gaitResult?.positive_probability ?? gaitResult?.probabilities?.Positive;

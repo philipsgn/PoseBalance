@@ -30,6 +30,7 @@ exports/
 
 # Generated deployment exports and run metrics
 /models/tab1_gait.onnx
+/models/tab1_gait_a2_p8_v1.onnx
 /models/tab2_xray_68lm.onnx
 /models/tab3_angle_calib.onnx
 /splits/gate_a_results.json
