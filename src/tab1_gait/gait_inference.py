@@ -3,6 +3,12 @@ from __future__ import annotations
 from hashlib import sha256
 from pathlib import Path
 import numpy as np
+from src.core_vision.ort_runtime import (
+    DEFAULT_TAB1_INTRA_OP_THREADS,
+    TAB1_INTRA_OP_ENV,
+    build_ort_session_options,
+    resolve_ort_intra_op_threads,
+)
 from .gait_preprocessor import pose_frames_to_array, preprocess_gait_sequence
 
 class GaitClassifierOnnx:
@@ -24,11 +30,15 @@ class GaitClassifierOnnx:
                 raise ValueError(f"Model SHA-256 mismatch for threshold binding: expected {expected_sha}, got {actual_sha}")
         if inference_session_cls is None:
             import onnxruntime as ort
+            threads = resolve_ort_intra_op_threads(TAB1_INTRA_OP_ENV, DEFAULT_TAB1_INTRA_OP_THREADS)
+            opts = build_ort_session_options(ort, intra_op_threads=threads)
             inference_session_cls=ort.InferenceSession
-            self.session=inference_session_cls(str(model_path),providers=["CPUExecutionProvider"])
+            self.session=inference_session_cls(str(model_path),sess_options=opts,providers=["CPUExecutionProvider"])
+            self.intra_op_threads=threads
         else:
             try: self.session=inference_session_cls(str(model_path),providers=["CPUExecutionProvider"])
             except TypeError: self.session=inference_session_cls(str(model_path))
+            self.intra_op_threads=None
         self.model_name=str(model_path).replace("\\","/").split("/")[-1]
         self.backbone_candidate=str(backbone_candidate)
         self.confidence_threshold=float(confidence_threshold); self.entropy_threshold=float(entropy_threshold)

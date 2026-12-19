@@ -157,7 +157,9 @@ def test_conditional_torch_onnx_parity(tmp_path):
     torch.manual_seed(9); model=Tiny().eval()
     x=torch.randn(1,3,512,256)
     dest=tmp_path / "tab2_parity.onnx"
-    torch.onnx.export(model,x,str(dest),opset_version=17,input_names=["image"],output_names=["heatmaps"])
+    import inspect
+    export_kw={"dynamo":False} if "dynamo" in inspect.signature(torch.onnx.export).parameters else {}
+    torch.onnx.export(model,x,str(dest),opset_version=17,input_names=["image"],output_names=["heatmaps"],**export_kw)
     session=ort.InferenceSession(str(dest),providers=["CPUExecutionProvider"])
     actual=session.run(None,{"image":x.numpy()})[0]
     with torch.no_grad(): expected=model(x).numpy()
