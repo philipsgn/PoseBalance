@@ -703,11 +703,11 @@ def test_corrupt_ft1_falls_back_and_caches_failure(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("promoted, temperature, hash_case, expected", [
-    (False, .4, "match", 1.0), (1, .4, "match", 1.0),
-    (True, .4, "mismatch", 1.0), (True, .4, "missing", 1.0),
+    (False, .4, "match", None), (1, .4, "match", None),
+    (True, .4, "mismatch", None), (True, .4, "missing", None),
     (True, .4, "no_model", 1.0),
-    (True, 0, "match", 1.0), (True, -1, "match", 1.0),
-    (True, "NaN", "match", 1.0), (True, "inf", "match", 1.0),
+    (True, 0, "match", None), (True, -1, "match", None),
+    (True, "NaN", "match", None), (True, "inf", "match", None),
     (True, .4, "match", .4),
 ])
 def test_temperature_requires_promotion_and_exact_model(tmp_path, promoted, temperature, hash_case, expected):
@@ -717,13 +717,20 @@ def test_temperature_requires_promotion_and_exact_model(tmp_path, promoted, temp
     if hash_case != "no_model":
         model.write_bytes(payload)
     registry.paths.update(tab1_calibration=config, tab1_gait=model)
-    cfg = {"promotion_passed": promoted, "temperature": temperature}
+    cfg = {
+        "promotion_passed": promoted,
+        "temperature": temperature,
+        "positive_vs_rest_threshold": 0.7740661849134934,
+    }
     if hash_case != "missing":
         digest = sha256(payload).hexdigest() if hash_case != "mismatch" else "0" * 64
         cfg["model_sha256"] = f" {digest.upper()} "
     config.write_text(json.dumps(cfg), encoding="utf-8")
     if hash_case in ("mismatch", "missing"):
         with pytest.raises(ValueError, match="Unregistered Tab 1 ONNX SHA-256"):
+            registry._resolve_tab1_temperature()
+    elif expected is None:
+        with pytest.raises(ValueError, match="Invalid Tab 1 calibration config for non-legacy ONNX SHA-256"):
             registry._resolve_tab1_temperature()
     else:
         assert registry._resolve_tab1_temperature() == expected

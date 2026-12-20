@@ -197,3 +197,79 @@ def test_gait_classifier_uses_bound_threshold_for_binary_signal():
     assert out["positive_vs_rest_threshold"] == pytest.approx(A2_EXPECTED_THR, abs=1e-12)
     assert out["screening_signal"] == "NO_SIGNAL"
     assert "0.52" in out["disclaimer"]
+
+
+def test_ws_tab3_strict_boolean_advisory_ack_rejects_strings_and_missing_fields(tmp_path):
+    from fastapi.testclient import TestClient
+    from tests.test_web_api import _build_test_registry, _make_webcam_jpeg_bytes
+    from web.app import create_app
+
+    reg = _build_test_registry(tmp_path)
+    jpeg_bytes = _make_webcam_jpeg_bytes()
+    with TestClient(create_app(reg)) as client, client.websocket_connect("/ws/tab3/coach") as ws:
+        # String "false" must NOT be coerced with bool("false") == True.
+        ws.send_json(
+            {
+                "type": "config",
+                "exercise_id": 2,
+                "target_reps": 8,
+                "cobb_deg": 42.0,
+                "use_calibrator": False,
+                "advisory_acknowledged": "false",
+            }
+        )
+        ack = ws.receive_json()
+        assert ack["safety"]["advisory_acknowledged"] is False
+        assert ack["safety"]["coaching_paused_for_ack"] is True
+
+        ws.send_bytes(jpeg_bytes)
+        paused_frame = ws.receive_json()
+        assert paused_frame["coaching_paused_for_ack"] is True
+        assert paused_frame["coach"]["fsm_state"] == "AWAITING_ACK"
+        assert paused_frame["coach"]["total_reps"] == 0
+
+        # Missing "acknowledged" field must stay paused.
+        ws.send_json({"type": "acknowledge_advisory"})
+        missing_ack = ws.receive_json()
+        assert missing_ack["type"] == "advisory_ack"
+        assert missing_ack["safety"]["advisory_acknowledged"] is False
+        assert missing_ack["safety"]["coaching_paused_for_ack"] is True
+
+        # Non-boolean string "true" must stay paused.
+        ws.send_json({"type": "acknowledge_advisory", "acknowledged": "true"})
+        str_ack = ws.receive_json()
+        assert str_ack["safety"]["advisory_acknowledged"] is False
+        assert str_ack["safety"]["coaching_paused_for_ack"] is True
+
+        # Explicit boolean True unpauses coaching.
+        ws.send_json({"type": "acknowledge_advisory", "acknowledged": True})
+        valid_ack = ws.receive_json()
+        assert valid_ack["safety"]["advisory_acknowledged"] is True
+        assert valid_ack["safety"]["coaching_paused_for_ack"] is False
+
+        ws.send_bytes(jpeg_bytes)
+        live_frame = ws.receive_json()
+        assert live_frame["type"] == "tab3_frame"
+        assert live_frame.get("coaching_paused_for_ack", False) is False
+        assert live_frame["coach"]["fsm_state"] != "AWAITING_ACK"
+        assert "left_elbow_deg" in live_frame["angles_deg"]
+
+
+@pytest.mark.parametrize(
+    "bad_cfg",
+    [
+        {"promotion_passed": False, "model_sha256": A2_EXPECTED_SHA, "temperature": 1.0, "positive_vs_rest_threshold": A2_EXPECTED_THR},
+        {"promotion_passed": True, "model_sha256": A2_EXPECTED_SHA, "temperature": 1.0, "positive_vs_rest_threshold": "NaN"},
+        {"promotion_passed": True, "model_sha256": A2_EXPECTED_SHA, "temperature": 1.0, "positive_vs_rest_threshold": float("nan")},
+        {"promotion_passed": True, "model_sha256": A2_EXPECTED_SHA, "temperature": 1.0},
+        {"promotion_passed": True, "model_sha256": A2_EXPECTED_SHA, "temperature": True, "positive_vs_rest_threshold": A2_EXPECTED_THR},
+    ],
+)
+def test_model_registry_fails_closed_for_a2_with_invalid_config(monkeypatch, tmp_path, bad_cfg):
+    cfg_path = tmp_path / "bad_calib.json"
+    cfg_path.write_text(json.dumps(bad_cfg), encoding="utf-8")
+    monkeypatch.setenv("POSEBALANCE_TAB1_ONNX", str(A2_PATH.resolve()))
+    monkeypatch.setenv("POSEBALANCE_TAB1_CALIB_JSON", str(cfg_path))
+    reg = ModelRegistry(db_path=tmp_path / "pb_bad.db")
+    with pytest.raises(ValueError, match="Invalid Tab 1 calibration config for non-legacy ONNX SHA-256"):
+        reg._resolve_tab1_binding()

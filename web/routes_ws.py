@@ -347,7 +347,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                     if "use_calibrator" in data:
                         use_calibrator = bool(data["use_calibrator"])
                     if "advisory_acknowledged" in data:
-                        advisory_acknowledged = bool(data["advisory_acknowledged"])
+                        advisory_acknowledged = data["advisory_acknowledged"] is True
                     elif cobb_deg != prev_cobb:
                         advisory_acknowledged = False
                     _reset_session()
@@ -365,7 +365,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                         }
                     )
                 elif mtype == "acknowledge_advisory":
-                    advisory_acknowledged = bool(data.get("acknowledged", True))
+                    advisory_acknowledged = data.get("acknowledged") is True
                     _apply_coach_safety(coach)
                     await websocket.send_json({"type": "advisory_ack", "safety": coach.safety})
                 elif mtype == "finish_set":

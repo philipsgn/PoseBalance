@@ -523,3 +523,7 @@ BR-2 timing — The coach distinguishes similar duration from similar visible mo
 BR-2 mirror · The home page uses the original visual_hero_backdrop.webp. In the Academy room the local Coach mirrors upper-body landmarks after explicit observation opt-in. This illustrative avatar is not a physician or a measurement of internal anatomy.
 
 Training UI v1 · The Tập luyện destination groups existing demonstrations by intent. The four views share existing assets and do not add an AI tab. Scoliosis suitability for an individual is UNVERIFIED.
+
+**Stabilization Final · 2026-12-19** — CPU-only release check on d03ee4f plus working changes. Strict Tab 3 ACK, A2 calibration binding, historical NB06 integrity and mobile targets verified. No new model, holdout use or clinical evidence. Branch 5C OPEN, solo n = 1. Live device performance, audio, battery and multi-volunteer validation remain UNVERIFIED.
+
+**Branch 5C · 2026-12-20** — AC confirmed by Windows at both ends. Tab 2 completed 30/30 file-to-Cobb requests on three development images. Both synthetic WS inputs were rejected by quality checks. Live webcam, speaker, unplugged battery and human rep checks remain UNVERIFIED. Branch 5C OPEN, solo n=1.

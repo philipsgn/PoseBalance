@@ -171,13 +171,28 @@ def test_phase7e_notebook_and_exporter_guard(monkeypatch, tmp_path):
     assert code.index('CUDA_VISIBLE_DEVICES') < code.index('import torch')
     assert code.index('run("--preflight")') < code.index('run("--probe-only", "--resume")') < code.index('run("--resume")')
     blob = base64.b64decode(re.search(r'b64decode\("([^"]+)"', code)[1])
-    assert e.d.sha256(blob).hexdigest() in code
+    # Pin the whole ZIP independently of the self-check inside notebook 07c7ef0.
+    bundle_sha = "67cf6bf0f0b2983de2f145524c7b788e2923b2bf0ddbd0ebb4ce03417f3321da"
+    assert e.d.sha256(blob).hexdigest() == bundle_sha
+    assert bundle_sha in code
+    # NB06 is a frozen historical Phase 7e experiment archive: keep its embedded bundle intact
+    # and validate archived SHAs for the two files legitimately evolved after Phase 7e closed.
+    archived_post_7e_shas = {
+        "scripts/train_tab3_phase7d_inner.py": "95c510d15828495199cd8d9dc6c869c24a7d15643e20608b222596a36f1e86d8",
+        "src/tab3_coach/safety_guardrails.py": "1d57fab4f6886babe884ec7b4294996ac9131f7908416c73f9d6444538f5e633",
+    }
     with ZipFile(io.BytesIO(blob)) as z:
         assert "scripts/train_tab3_phase7e_inner.py" in z.namelist()
         for name in z.namelist():
             if z.getinfo(name).file_size:
                 assert name.endswith((".py", ".json"))
-                assert z.read(name) == (e.ROOT / name).read_bytes().replace(b"\r\n", b"\n")
+                archived = z.read(name)
+                if name.endswith(".py"):
+                    compile(archived.decode("utf-8"), f"nb06:{name}", "exec")
+                if name in archived_post_7e_shas:
+                    assert e.d.sha256(archived).hexdigest() == archived_post_7e_shas[name]
+                else:
+                    assert archived == (e.ROOT / name).read_bytes().replace(b"\r\n", b"\n")
 
     monkeypatch.setattr(exp7e, "BASE", tmp_path)
     for bad in ("../models", "/models", "deployment_refit", "g1_c17_to_c18_s42/../other"):

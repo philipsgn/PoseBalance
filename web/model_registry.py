@@ -142,17 +142,18 @@ class ModelRegistry:
         self.video_pose_factory = video_pose_factory
 
     def _resolve_tab1_binding(self) -> tuple[float, float, str | None]:
-        """Resolve (temperature, positive_vs_rest_threshold, expected_sha256) fail-closed on unknown SHAs."""
+        """Resolve (temperature, positive_vs_rest_threshold, expected_sha256) fail-closed on unknown SHAs or invalid non-legacy configs."""
         fallback_thr = GaitClassifierOnnx.LEGACY_FALLBACK_VAL_SPEC90_THRESHOLD
         model_path = self.paths["tab1_gait"]
         if not model_path.is_file():
             return 1.0, fallback_thr, None
         digest = sha256(model_path.read_bytes()).hexdigest().lower()
+        is_legacy = digest in KNOWN_TAB1_LEGACY_SHAS
         try:
             cfg = json.loads(self.paths["tab1_calibration"].read_text(encoding="utf-8"))
         except (OSError, TypeError, ValueError) as exc:
             LOGGER.warning("Tab 1 calibration config unavailable (%s).", exc)
-            if digest in KNOWN_TAB1_LEGACY_SHAS:
+            if is_legacy:
                 return 1.0, fallback_thr, digest
             raise ValueError(f"Unregistered Tab 1 ONNX SHA-256 ({digest}); refusing silent threshold fallback.") from exc
 
@@ -161,17 +162,31 @@ class ModelRegistry:
             expected_norm = expected.strip().lower() if isinstance(expected, str) else None
             if expected_norm and digest == expected_norm:
                 if cfg.get("promotion_passed") is not True:
-                    return 1.0, fallback_thr, expected_norm
+                    if is_legacy:
+                        return 1.0, fallback_thr, expected_norm
+                    raise ValueError(
+                        f"Invalid Tab 1 calibration config for non-legacy ONNX SHA-256 ({digest}): "
+                        "promotion_passed must be True."
+                    )
                 try:
-                    temp = float(cfg["temperature"])
-                    thr = float(cfg.get("positive_vs_rest_threshold", fallback_thr))
+                    raw_temp = cfg["temperature"]
+                    raw_thr = cfg["positive_vs_rest_threshold"] if not is_legacy else cfg.get("positive_vs_rest_threshold", fallback_thr)
+                    if isinstance(raw_temp, bool) or isinstance(raw_thr, bool):
+                        raise TypeError("boolean is not a numeric calibration parameter")
+                    temp = float(raw_temp)
+                    thr = float(raw_thr)
                     if math.isfinite(temp) and temp > 0.0 and math.isfinite(thr) and 0.0 < thr < 1.0:
                         return temp, thr, expected_norm
                 except (KeyError, TypeError, ValueError, OverflowError) as exc:
                     LOGGER.warning("Tab 1 calibration binding invalid (%s).", exc)
-                return 1.0, fallback_thr, expected_norm
+                if is_legacy:
+                    return 1.0, fallback_thr, expected_norm
+                raise ValueError(
+                    f"Invalid Tab 1 calibration config for non-legacy ONNX SHA-256 ({digest}); "
+                    "refusing legacy threshold fallback."
+                )
 
-        if digest in KNOWN_TAB1_LEGACY_SHAS:
+        if is_legacy:
             LOGGER.warning(
                 "Tab 1 ONNX SHA-256 (%s) is a registered legacy fallback; using legacy threshold %s.",
                 digest,

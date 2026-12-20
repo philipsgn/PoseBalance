@@ -3527,14 +3527,37 @@ html:has(#training[open]) {overflow:hidden}
 #training #academyBreath.is-live img {visibility:hidden}
 
 /* Stabilization Sprint P2: WCAG contrast & >=44px touch-target floor without changing 375px layout overflow */
-:is(#btnEnterWorkspaceTop, #btnWsMenuToggle, .ws-menu-pill, .cinema-icon-btn, #t3VoiceToggle, .ws-step-pill) {
-  min-height: 44px;
-}
-:is(.cinema-icon-btn, .carousel-arrow, .atlas-arrow, .hero-arrow) {
+#btnBrandHome, #articlesPagination .page-btn, #workspaceView .ref-step-btn {
   min-width: 44px;
   min-height: 44px;
 }
-:is(#btnEnterWorkspaceTop, #btnWsMenuToggle, .ws-menu-pill, .cinema-icon-btn, #t3QaInput):focus-visible {
+@media (max-width: 480px) {
+  /* Give all five steps the full row above the video and instructions. */
+  #t1RefFrame .ref-step-bar {grid-column: 1 / -1; grid-row: 1}
+  #t1RefFrame .ref-3d-video {grid-row: 2 / 6}
+}
+:is(#btnEnterWorkspaceTop, #btnWsMenuToggle, .ws-menu-pill, .cinema-icon-btn, #t3VoiceToggle, .ws-step-pill, .ws-mode-tab, #t1CamToggle, #t3QaForm .btn),
+#workspaceView :is(.cinema-icon-btn, .ws-mode-tab, .ws-step-pill, #t1CamToggle, #t1VoiceToggle, #t3VoiceToggle, .t1-audio-tools button, #t3QaForm .btn),
+#t1ModeTabs .ws-mode-tab {
+  min-height: 44px;
+}
+:is(.cinema-icon-btn, .icon-arrow-btn, .carousel-arrow, .atlas-arrow, .hero-arrow),
+#workspaceView :is(.cinema-icon-btn, #t1VoiceToggle, #t1FlipCamBtn) {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 900px) {
+  #workspaceView :is(.cinema-icon-btn, .ws-mode-tab, .ws-step-pill, #t1CamToggle, #t1VoiceToggle, #t3VoiceToggle, .t1-audio-tools button, #t3QaForm .btn),
+  body.in-workspace :is(#btnEnterWorkspaceTop, #btnWsMenuToggle, .ws-menu-pill) {
+    min-height: 44px;
+  }
+  #workspaceView :is(.cinema-icon-btn, #t1VoiceToggle, #t1FlipCamBtn),
+  .icon-arrow-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+:is(#btnEnterWorkspaceTop, #btnWsMenuToggle, .ws-menu-pill, .cinema-icon-btn, #t3QaInput, .ws-mode-tab, .icon-arrow-btn):focus-visible {
   outline: 2px solid #0E7490;
   outline-offset: 2px;
 }
