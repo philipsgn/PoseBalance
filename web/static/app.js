@@ -61,6 +61,8 @@ const state = {
   filmScopeStatus: "FULL_SPINE_OK",
   manualBoxes: [],
   lastXray: null,
+  xrayRevision: 0,
+  profileRevision: 0,
   portalData: null,
   activeCategory: "Tất cả",
   articlePage: 1,
@@ -131,6 +133,10 @@ function isWorkspaceVisible() {
   return Boolean(ws && !ws.classList.contains("is-hidden"));
 }
 
+function scrollBehavior() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+}
+
 function closeWsMenu() {
   const dd = $("#wsMenuDropdown");
   const btn = $("#btnWsMenuToggle");
@@ -145,12 +151,14 @@ function activateTab(tabId) {
   let activeLabel = "1. Sàng lọc tư thế";
   $$(".tab-btn").forEach((b) => {
     const on = b.dataset.tab === target;
+    b.tabIndex = on ? 0 : -1;
     b.classList.toggle("is-active", on);
     b.setAttribute("aria-selected", String(on));
     if (on) activeLabel = b.querySelector("span")?.textContent?.trim() || activeLabel;
   });
   const labelEl = $("#wsActiveTabLabel");
   if (labelEl) labelEl.textContent = activeLabel;
+  $("#btnWsMenuToggle").setAttribute("aria-label", `Chuyển công cụ. Đang chọn ${activeLabel}`);
   closeWsMenu();
   $$(".tab-panel").forEach((p) => p.classList.toggle("is-active", p.id === target));
   if (isWorkspaceVisible()) {
@@ -189,7 +197,7 @@ function openWorkspace(tabId = "tab1") {
   $("#workspaceView")?.classList.remove("is-hidden");
   $("#workspaceNav")?.classList.remove("is-hidden");
   activateTab(tabId);
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: scrollBehavior() });
 }
 
 function openPortal(anchorId = null) {
@@ -207,9 +215,9 @@ function openPortal(anchorId = null) {
   $("#btnEnterWorkspaceTop")?.classList.remove("is-hidden");
   if (anchorId) {
     const target = document.getElementById(anchorId);
-    if (target) target.scrollIntoView({ behavior: "smooth" });
+    if (target) target.scrollIntoView({ behavior: scrollBehavior() });
   } else {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
 }
 
@@ -303,7 +311,7 @@ function openPreScreen() {
   $("#btnEnterWorkspaceTop")?.classList.add("is-hidden");
   $("#preScreenView")?.classList.remove("is-hidden");
   renderPreScreenStep();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: scrollBehavior() });
 }
 
 function renderPreScreenStep() {
@@ -482,6 +490,20 @@ $("#btnWsMenuToggle")?.addEventListener("click", (e) => {
   const opening = dd.classList.contains("is-hidden");
   dd.classList.toggle("is-hidden", !opening);
   btn.setAttribute("aria-expanded", String(opening));
+  if (opening) dd.querySelector('[aria-selected="true"]')?.focus();
+});
+$("#wsMenuDropdown").addEventListener("keydown", (event) => {
+  const tabs = $$("#wsMenuDropdown [role=tab]");
+  const index = tabs.indexOf(event.target);
+  if (index < 0) return;
+  const destinations = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: tabs.length - 1 };
+  if (!Object.hasOwn(destinations, event.key)) return;
+  event.preventDefault();
+  // Only Enter/Space activates a tool, so browsing never starts a webcam.
+  tabs[(destinations[event.key] + tabs.length) % tabs.length].focus();
+});
+$("#workspaceNav").addEventListener("focusout", (event) => {
+  if (!event.currentTarget.contains(event.relatedTarget)) closeWsMenu();
 });
 document.addEventListener("click", (e) => {
   const nav = $("#workspaceNav");
@@ -494,7 +516,10 @@ $$("[data-launch-tab]").forEach((btn) => {
 });
 
 $$(".tab-btn").forEach((btn) => {
-  btn.addEventListener("click", () => activateTab(btn.dataset.tab));
+  btn.addEventListener("click", () => {
+    activateTab(btn.dataset.tab);
+    $("#btnWsMenuToggle").focus({ preventScroll: true });
+  });
 });
 
 // ==================== PORTAL CONTENT & READER ====================
@@ -659,7 +684,7 @@ function renderArticlesPagination(totalPages) {
   const goPage = (p) => {
     state.articlePage = p;
     renderArticleGrid();
-    $("#community")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("#community")?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
   };
 
   const prev = el("button", "page-btn", "← Trước");
@@ -771,12 +796,12 @@ function openArticleModal(art) {
     state.activeArticleTab = art.target_tab || "tab1";
     launchBtn.textContent = "Xem phần Trải nghiệm Demo AI ở cuối trang ↓";
   }
-  $("#articleModal")?.classList.remove("is-hidden");
+  $("#articleModal")?.showModal();
 }
 
-$("#btnCloseArticleModal")?.addEventListener("click", () => $("#articleModal")?.classList.add("is-hidden"));
+$("#btnCloseArticleModal")?.addEventListener("click", () => $("#articleModal")?.close());
 $("#articleModal")?.addEventListener("click", (e) => {
-  if (e.target && e.target.id === "articleModal") $("#articleModal")?.classList.add("is-hidden");
+  if (e.target && e.target.id === "articleModal") $("#articleModal")?.close();
 });
 
 function renderResearch() {
@@ -1363,6 +1388,54 @@ $("#btnRefreshExplore")?.addEventListener("click", () => initPortalContent(true)
 $("#btnRefreshNews")?.addEventListener("click", loadScoliosisNews);
 
 // ==================== SESSION & PROFILE ====================
+async function fetchWithTimeout(url, options = {}, timeoutMs = 20000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function showInlineStatus(message, { isError = false, showRetry = false } = {}) {
+  const banner = $("#globalStatusBanner");
+  const text = $("#globalStatusText");
+  const retryBtn = $("#btnRetrySession");
+  if (!banner || !text) return;
+  text.textContent = message;
+  banner.classList.toggle("is-error", Boolean(isError));
+  banner.classList.remove("is-hidden");
+  if (retryBtn) retryBtn.classList.toggle("is-hidden", !showRetry);
+}
+
+function clearInlineStatus() {
+  const banner = $("#globalStatusBanner");
+  if (banner) banner.classList.add("is-hidden");
+}
+
+function handleSessionExpired(message = "Phiên làm việc đã hết hiệu lực. Hãy đăng nhập lại hoặc tạo phiên khách mới.") {
+  stopTab1Cam();
+  stopTab3Cam();
+  const feedback = $("#authFeedback");
+  if (feedback) feedback.textContent = message;
+  const freshBtn = $("#btnFreshGuest");
+  if (freshBtn) freshBtn.hidden = false;
+  const modal = $("#authModal");
+  if (modal && !modal.open) modal.showModal();
+}
+
+function friendlyHttpError(res, data, fallback) {
+  if (res.status === 401) return "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại hoặc tạo phiên khách mới.";
+  if (res.status === 413) return data?.detail || "Tệp vượt quá giới hạn dung lượng cho phép.";
+  if (res.status >= 500) return "Máy chủ đang gặp sự cố tạm thời. Vui lòng thử lại sau.";
+  return data?.detail || fallback;
+}
+
+function isAbortError(err) {
+  return err?.name === "AbortError";
+}
+
 async function initSession() {
   if (IS_STATIC_PAGES) {
     const pill = $("#sessionPill");
@@ -1370,12 +1443,23 @@ async function initSession() {
     updateFooterDockVisibility(false, false);
     return;
   }
-  if (!state.sessionToken) {
-    const res = await fetch("/api/auth/guest", { method: "POST" });
-    const data = await res.json();
-    saveSession(data);
+  try {
+    if (!state.sessionToken) {
+      const res = await fetchWithTimeout("/api/auth/guest", { method: "POST" }, 15000);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      saveSession(data);
+    }
+    clearInlineStatus();
+    await refreshProfile();
+  } catch (err) {
+    showInlineStatus(
+      isAbortError(err)
+        ? "Kết nối máy chủ PoseBalance quá thời gian chờ. Hãy kiểm tra server cục bộ rồi thử lại."
+        : "Không kết nối được máy chủ PoseBalance. Kiểm tra server cục bộ rồi thử lại.",
+      { isError: true, showRetry: true }
+    );
   }
-  await refreshProfile();
 }
 
 function saveSession(data) {
@@ -1386,7 +1470,15 @@ function saveSession(data) {
   localStorage.setItem("pb_profile_id", state.profileId);
   localStorage.setItem("pb_email", state.email);
   $("#sessionPill").textContent = state.email ? state.email : "Phiên cá nhân";
+  $("#btnFreshGuest").hidden = true;
+  const logoutBtn = $("#btnLogout");
+  if (logoutBtn) logoutBtn.hidden = !state.email;
 }
+
+// Discard old canvases, camera state and pending requests across open tabs.
+window.addEventListener("storage", (event) => {
+  if (event.key === "pb_session_token" && event.newValue !== state.sessionToken) location.reload();
+});
 
 function updateFooterDockVisibility(hasT1 = false, hasT2 = false) {
   $$('[data-dock="tab1"]').forEach((elNode) => elNode.classList.toggle("is-hidden", !hasT1));
@@ -1406,7 +1498,32 @@ function setTab1Kpi(key, valueText) {
   $("#t1KpiStrip")?.classList.remove("is-hidden");
 }
 
+function fullSpineCobb(result) {
+  if (result.film_scope_status !== "FULL_SPINE_OK") return null;
+  if ("forward_to_tab3" in result && result.forward_to_tab3 !== true) return null;
+  const angle = "cobb_max_deg" in result ? result.cobb_max_deg : result.cobb_angles_deg?.cobb_max;
+  return Number.isFinite(angle) ? angle : null;
+}
+
+function applyXraySafety(result, newFilm = false) {
+  if (result.film_scope_status === "QUALITY_REJECTED") return;
+  const scope = result.film_scope_status || "UNKNOWN";
+  const cobb = fullSpineCobb(result);
+  if (newFilm || scope !== state.filmScopeStatus || cobb !== state.cobbMaxDeg) {
+    stopTab3Cam();
+    state.cobbAdvisoryAcknowledged = false;
+    state.t3SafetyStop = null;
+  }
+  state.filmScopeStatus = scope;
+  state.cobbMaxDeg = cobb;
+  const unc = result.cobb_uncertainty_deg;
+  const value = unc?.tta_cobb_1_96_std_deg ?? unc?.tta_cobb_std_deg ?? unc?.main_cobb_1_96_std_deg ?? unc;
+  state.cobbUncertaintyDeg = cobb == null ? null : (Number.isFinite(value) ? value : 14.15);
+  updateTab3SafetyBanner();
+}
+
 async function refreshProfile() {
+  const revision = ++state.profileRevision;
   if (IS_STATIC_PAGES) {
     updateFooterDockVisibility(false, false);
     return;
@@ -1415,10 +1532,15 @@ async function refreshProfile() {
     updateFooterDockVisibility(false, false);
     return;
   }
-  const q = state.profileId ? `?profile_id=${encodeURIComponent(state.profileId)}` : "";
-  const res = await fetch(`/api/profile${q}`, { headers: authHeaders() });
+  const res = await fetchWithTimeout("/api/profile", { headers: authHeaders(), cache: "no-store" }, 15000);
+  if (revision !== state.profileRevision) return;
+  if (res.status === 401) {
+    handleSessionExpired();
+    return;
+  }
   if (!res.ok) return;
   const bundle = await res.json();
+  if (revision !== state.profileRevision) return;
   const prof = bundle.profile || {};
   const t1 = prof.tab1_screening;
   const t2 = prof.tab2_xray;
@@ -1440,17 +1562,11 @@ async function refreshProfile() {
     $("#profTab1Summary").textContent = bits.join(" · ") || "Đã đo";
   }
   if (t2) {
-    const cobb = t2.cobb_max_deg;
-    const prevCobb = state.cobbMaxDeg;
-    state.filmScopeStatus = t2.film_scope_status || "FULL_SPINE_OK";
-    state.cobbMaxDeg = t2.forward_to_tab3 || (cobb != null && cobb >= 20) ? cobb : null;
-    state.cobbUncertaintyDeg = t2.cobb_uncertainty_deg ?? (cobb != null ? 14.15 : null);
-    if (prevCobb !== state.cobbMaxDeg) state.cobbAdvisoryAcknowledged = false;
-    state.t3SafetyStop = null;
+    const cobb = fullSpineCobb(t2);
+    applyXraySafety(t2);
     $("#profTab2Summary").textContent = cobb != null
       ? `${cobb}° · p90 |AE| 14,15° (${t2.convexity_direction || ""})`
-      : friendlyScope(state.filmScopeStatus);
-    updateTab3SafetyBanner();
+      : friendlyScope(t2.film_scope_status);
   }
   $("#profReconState").textContent = friendlyRecon(rec.agreement_state);
   if (rec.software_note_vi) $("#profReconNote").textContent = rec.software_note_vi;
@@ -1479,8 +1595,8 @@ function updateTab3SafetyBanner() {
       ? "Xác nhận đã đọc để mở Gương →"
       : "Mở Gương tập ngay →";
   $("#btnT3StartMirror").disabled = needsAck;
+  if (blocked || needsAck) stopTab3Cam();
   if (blocked) {
-    stopTab3Cam();
     const reason = state.t3SafetyStop
       || "Phim ngực chưa đủ toàn trục cột sống. Cần đánh giá phim toàn trục trước khi tập.";
     banner.classList.add("safety-unscreened");
@@ -1564,12 +1680,13 @@ function wireDropzone(zoneSel, inputSel, metaSel, thumbSel = null) {
     });
   });
   zone.addEventListener("drop", (e) => {
+    if (input.disabled) return;
     const file = e.dataTransfer?.files?.[0];
     if (!file) return;
     const dt = new DataTransfer();
     dt.items.add(file);
     input.files = dt.files;
-    updateMeta(file);
+    input.dispatchEvent(new Event("change", { bubbles: true }));
   });
 }
 
@@ -2612,6 +2729,10 @@ async function startTab1Cam() {
       if (state.t1Ws !== ws) return;
       const receivedAt = recordTiming ? performance.now() : 0;
       const msg = JSON.parse(ev.data);
+      if (msg.type === "error" && msg.code === "AUTH_REQUIRED") {
+        handleSessionExpired(msg.detail);
+        return;
+      }
       if (msg.type === "config_ack") {
         $("#t1StartGait").disabled = msg.gait_motion_status !== "WAITING_FOR_START";
         if (msg.gait_result) {
@@ -2707,6 +2828,11 @@ async function startTab1Cam() {
         finishTab1Scan(fsm, msg.gait_result, msg.saved);
       }
       recordTiming?.record(sampledAt, sentAt, receivedAt, msg, renderBlock, captureProfile);
+    };
+    ws.onerror = () => {
+      if (state.t1Ws !== ws) return;
+      state.t1Busy = false;
+      showInlineStatus("Kết nối camera Tab 1 bị gián đoạn. Vui lòng thử bật lại camera.", { isError: true });
     };
     ws.onclose = () => { if (state.t1Ws === ws) stopTab1Cam(); };
     const captureTick = async () => {
@@ -2913,13 +3039,21 @@ async function analyzeTab1RearBend(file, localUrl, preview, resultEl, roll) {
   }
   resultEl.textContent = "Đang kiểm tra đường chuẩn và đường viền ảnh...";
   try {
-    const res = await fetch(`/api/tab1/rear-bend?level_roll_deg=${encodeURIComponent(roll)}`, {
-      method: "POST", body: file, headers: { "Content-Type": file.type || "application/octet-stream" },
-    });
-    const data = await res.json();
+    const res = await fetchWithTimeout(`/api/tab1/rear-bend?level_roll_deg=${encodeURIComponent(roll)}`, {
+      method: "POST",
+      body: file,
+      headers: { "Content-Type": file.type || "application/octet-stream", ...authHeaders() },
+    }, 30000);
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
     if (preview.getAttribute("src") !== localUrl) return;
+    if (res.status === 401) {
+      if (resultEl) resultEl.textContent = friendlyHttpError(res, data, "Phiên làm việc đã hết hạn.");
+      handleSessionExpired();
+      return;
+    }
     if (!res.ok) {
-      if (resultEl) resultEl.textContent = data.detail || "Không thể phân tích ảnh lưng 2D.";
+      if (resultEl) resultEl.textContent = friendlyHttpError(res, data, "Không thể phân tích ảnh lưng 2D.");
       return;
     }
     if (data.accepted) {
@@ -2953,10 +3087,48 @@ $("#t1RescanBtn")?.addEventListener("click", () => {
   resetTab1ScanUi();
 });
 $("#t1GotoXrayBtn")?.addEventListener("click", () => activateTab("tab2"));
-$("#t1SummaryPdfBtn")?.addEventListener("click", () => {
+async function downloadProfilePdf(event) {
   if (IS_STATIC_PAGES) { ensureStaticPagesBanner(); return; }
-  window.open(`/api/profile/report.pdf?profile_id=${encodeURIComponent(state.profileId)}`, "_blank");
-});
+  const button = event.currentTarget;
+  const origLabel = button.textContent;
+  const token = state.sessionToken;
+  button.disabled = true;
+  button.textContent = "Đang tạo PDF...";
+  try {
+    const response = await fetchWithTimeout("/api/profile/report.pdf", { headers: authHeaders(), cache: "no-store" }, 25000);
+    if (response.status === 401) {
+      if (token === state.sessionToken) {
+        showInlineStatus("Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại để xuất PDF.", { isError: true });
+        handleSessionExpired();
+      }
+      return;
+    }
+    if (!response.ok || !response.headers.get("content-type")?.startsWith("application/pdf")) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const blob = await response.blob();
+    if (token !== state.sessionToken) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "PoseBalance.pdf";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    showInlineStatus("Đã xuất báo cáo PoseBalance.pdf.", { isError: false });
+  } catch (err) {
+    if (token === state.sessionToken) {
+      showInlineStatus(
+        isAbortError(err)
+          ? "Xuất PDF quá thời gian chờ. Vui lòng thử lại sau."
+          : "Không tải được PDF. Hãy kiểm tra phiên đăng nhập và kết nối.",
+        { isError: true }
+      );
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = origLabel;
+  }
+}
+$("#t1SummaryPdfBtn")?.addEventListener("click", downloadProfilePdf);
 
 $("#t1PhotoForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -2971,11 +3143,16 @@ $("#t1PhotoForm").addEventListener("submit", async (e) => {
   if (submitBtn) submitBtn.disabled = true;
   $("#t1PhotoResult").textContent = "Đang đo cân bằng tư thế từ ảnh...";
   try {
-    const res = await fetch("/api/tab1/photo", { method: "POST", body: fd, headers: authHeaders() });
+    const res = await fetchWithTimeout("/api/tab1/photo", { method: "POST", body: fd, headers: authHeaders() }, 30000);
     let data = {};
     try { data = await res.json(); } catch (_) {}
+    if (res.status === 401) {
+      $("#t1PhotoResult").textContent = friendlyHttpError(res, data, "Phiên làm việc đã hết hạn.");
+      handleSessionExpired();
+      return;
+    }
     if (!res.ok) {
-      $("#t1PhotoResult").textContent = data?.detail || `Lỗi máy chủ (HTTP ${res.status}). Vui lòng thử lại.`;
+      $("#t1PhotoResult").textContent = friendlyHttpError(res, data, `Lỗi máy chủ (HTTP ${res.status}). Vui lòng thử lại.`);
       return;
     }
     if (data.accepted && data.posture_output) {
@@ -3011,12 +3188,18 @@ $("#t1ClipForm").addEventListener("submit", async (e) => {
   if (submitBtn) submitBtn.disabled = true;
   $("#t1ClipResult").textContent = "Đang phân tích dáng đi từ clip...";
   try {
-    const res = await fetch("/api/tab1/clip", { method: "POST", body: fd, headers: authHeaders() });
+    const res = await fetchWithTimeout("/api/tab1/clip", { method: "POST", body: fd, headers: authHeaders() }, 45000);
     let data = {};
     try { data = await res.json(); } catch (_) {}
+    if (res.status === 401) {
+      state.hasCompletedScan = false;
+      $("#t1ClipResult").textContent = friendlyHttpError(res, data, "Phiên làm việc đã hết hạn.");
+      handleSessionExpired();
+      return;
+    }
     if (!res.ok) {
       state.hasCompletedScan = false;
-      $("#t1ClipResult").textContent = data?.detail || `Lỗi máy chủ (HTTP ${res.status}). Vui lòng thử lại với clip khác.`;
+      $("#t1ClipResult").textContent = friendlyHttpError(res, data, `Lỗi máy chủ (HTTP ${res.status}). Vui lòng thử lại với clip khác.`);
       return;
     }
     const gs = data.gait_screening || {};
@@ -3037,6 +3220,7 @@ $("#t1ClipForm").addEventListener("submit", async (e) => {
 
 // ==================== TAB 2 X-RAY & MANUAL PII BRUSH ====================
 function setTab2Step(step = "upload") {
+  if (step === "result" && !state.lastXray) step = "upload";
   $$("[data-t2-step]").forEach((btn) => {
     const on = btn.dataset.t2Step === step;
     btn.classList.toggle("is-active", on);
@@ -3053,7 +3237,7 @@ $("#btnT2BackUpload")?.addEventListener("click", () => setTab2Step("upload"));
 $("#btnT2Reanalyze")?.addEventListener("click", () => {
   if (!$("#t2XrayInput")?.files?.[0]) {
     setTab2Step("upload");
-    $("#t2AdvisorText").textContent = "Vui lòng chọn phim X-Quang ở Bước 1 trước khi phân tích.";
+    $("#t2UploadStatus").textContent = "Vui lòng chọn phim X-Quang ở Bước 1 trước khi phân tích.";
     return;
   }
   $("#t2XrayForm")?.requestSubmit();
@@ -3067,10 +3251,10 @@ $("#btnT2Reanalyze")?.addEventListener("click", () => {
     const rect = canvas.getBoundingClientRect();
     sx = (e.clientX - rect.left) / rect.width;
     sy = (e.clientY - rect.top) / rect.height;
-    dragging = true;
+    dragging = state.lastXray;
   });
   canvas.addEventListener("mouseup", (e) => {
-    if (!dragging || !state.lastXray?.image_width) return;
+    if (!dragging || dragging !== state.lastXray) return;
     dragging = false;
     const rect = canvas.getBoundingClientRect();
     const ex = (e.clientX - rect.left) / rect.width;
@@ -3097,6 +3281,7 @@ function renderXrayOverlay(data) {
   if (!data.redacted_preview_data_url) return;
   const img = new Image();
   img.onload = () => {
+    if (state.lastXray !== data) return;
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
     ctx.drawImage(img, 0, 0);
@@ -3176,41 +3361,96 @@ function renderXrayOverlay(data) {
   img.src = data.redacted_preview_data_url;
 }
 
+function resetXrayView() {
+  // Invalidate pending image/advisor callbacks, not Tab 3 safety state.
+  state.xrayRevision++;
+  state.lastXray = null;
+  for (const id of ["ScopeBadge", "VertebraeCount", "CobbMax", "Convexity"]) {
+    $("#t2" + id).textContent = "--";
+  }
+  for (const id of ["PiiMeta", "EvidenceJson", "AdvisorText", "NoticeBox", "UploadStatus"]) {
+    $("#t2" + id).textContent = "";
+  }
+  $("#t2NoticeBox").classList.add("is-hidden");
+  const canvas = $("#t2XrayCanvas");
+  canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+  $$('[data-t2-step="upload"]').forEach(b => b.classList.remove("is-complete"));
+  setTab2Step("upload");
+}
+
+$("#t2XrayInput").addEventListener("change", () => {
+  state.manualBoxes = [];
+  $("#t2ManualCount").textContent = "0";
+  resetXrayView();
+});
+
 $("#t2XrayForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (IS_STATIC_PAGES) { $("#t2AdvisorText").textContent = STATIC_BACKEND_NOTE_VI; return; }
+  const status = $("#t2UploadStatus");
+  const submit = $("#t2XrayForm button[type=submit]");
+  if (submit.disabled) return;
+  if (IS_STATIC_PAGES) { status.textContent = STATIC_BACKEND_NOTE_VI; return; }
   const file = $("#t2XrayInput").files[0];
-  if (!file) { $("#t2AdvisorText").textContent = "Vui lòng chọn hoặc kéo thả phim X-Quang trước khi phân tích."; return; }
+  if (!file) { status.textContent = "Vui lòng chọn phim X-Quang trước khi phân tích."; return; }
+  resetXrayView();
+  const revision = state.xrayRevision;
+  const autoPii = $("#t2PiiToggle").checked;
+  if (!autoPii && state.manualBoxes.length) {
+    status.textContent = "Hãy bật Auto-PII để áp dụng các vùng che đã chọn.";
+    return;
+  }
   const fd = new FormData();
   fd.append("file", file);
-  fd.append("apply_pii_redaction", String($("#t2PiiToggle").checked));
+  fd.append("apply_pii_redaction", String(autoPii));
   fd.append("apply_clahe", String($("#t2ClaheToggle").checked));
   fd.append("manual_boxes", JSON.stringify(state.manualBoxes));
   fd.append("profile_id", state.profileId);
 
-  const res = await fetch("/api/tab2/xray", { method: "POST", body: fd, headers: authHeaders() });
-  const data = await res.json();
-  state.lastXray = data;
-  const ttaStdVal = data.cobb_uncertainty_deg?.tta_cobb_1_96_std_deg
-    ?? data.cobb_uncertainty_deg?.tta_cobb_std_deg
-    ?? data.cobb_uncertainty_deg?.main_cobb_1_96_std_deg
-    ?? 14.15;
-  // Apply the safety context before waiting for the asynchronous advisor.
-  if (data.film_scope_status === "CHEST_INCOMPLETE" || data.cobb_angles_deg?.cobb_max != null) {
-    state.filmScopeStatus = data.film_scope_status;
-    state.cobbMaxDeg = data.cobb_angles_deg?.cobb_max ?? null;
-    state.cobbUncertaintyDeg = Number.isFinite(Number(ttaStdVal)) ? Number(ttaStdVal) : 14.15;
-    state.cobbAdvisoryAcknowledged = false;
-    updateTab3SafetyBanner();
+  const controls = [submit, $("#t2XrayInput"), $("#t2PiiToggle"), $("#t2ClaheToggle"), $("#btnT2Reanalyze")];
+  controls.forEach(el => { el.disabled = true; });
+  status.textContent = "Đang phân tích phim…";
+  let data;
+  try {
+    const res = await fetchWithTimeout("/api/tab2/xray", { method: "POST", body: fd, headers: authHeaders() }, 30000);
+    if (res.status === 401) {
+      status.textContent = "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại hoặc tạo phiên khách mới.";
+      handleSessionExpired();
+      return;
+    }
+    if (!res.ok) {
+      let errData = {};
+      try { errData = await res.json(); } catch (_) {}
+      status.textContent = res.status === 400 ? "Không đọc được phim. Hãy kiểm tra tệp ảnh."
+        : friendlyHttpError(res, errData, `Phân tích thất bại (HTTP ${res.status}). Vui lòng thử lại.`);
+      return;
+    }
+    data = await res.json();
+    if (data?.schema !== "XRayCobbOutput" || !data.film_scope_status) {
+      status.textContent = "Phản hồi không hợp lệ. Vui lòng thử lại.";
+      return;
+    }
+  } catch {
+    status.textContent = "Không nhận được kết quả. Kiểm tra kết nối rồi thử lại.";
+    return;
+  } finally {
+    controls.forEach(el => { el.disabled = false; });
   }
+  if (revision !== state.xrayRevision) return;
+  state.xrayRevision++;
+  status.textContent = "";
+  state.lastXray = data;
+  const rejected = data.film_scope_status === "QUALITY_REJECTED";
+  // Apply the safety context before waiting for the asynchronous advisor.
+  applyXraySafety(data, true);
   $("#t2ScopeBadge").textContent = friendlyScope(data.film_scope_status);
-  $("#t2VertebraeCount").textContent = `${data.detected_vertebrae_count ?? 0}/17`;
-  const cobbMax = data.cobb_angles_deg?.cobb_max;
+  $("#t2VertebraeCount").textContent = rejected ? "--" : `${data.detected_vertebrae_count ?? 0}/17`;
+  const cobbMax = fullSpineCobb(data);
   $("#t2CobbMax").textContent = cobbMax != null
     ? `${Number(cobbMax).toFixed(1)}°`
     : (data.regional_tilt_deg != null ? `Nghiêng vùng ${Number(data.regional_tilt_deg).toFixed(1)}°` : "--");
-  $("#t2Convexity").textContent = data.convexity_direction || "--";
-  const piiBase = data.pii_redaction_applied ? `Đã che ${data.redacted_regions_count} vùng PII` : "Tắt che PII";
+  $("#t2Convexity").textContent = cobbMax != null ? data.convexity_direction || "--" : "--";
+  const piiBase = data.pii_redaction_applied ? `Đã che ${data.redacted_regions_count} vùng PII`
+    : autoPii ? "Auto-PII đang bật · Chưa che vùng nào. Hãy kiểm tra lại phim." : "Auto-PII đang tắt";
   const confMeta = data.mean_landmark_confidence != null ? ` · Độ tin cậy mốc ${(Number(data.mean_landmark_confidence) * 100).toFixed(1)}%` : "";
   const ttaStd = data.cobb_uncertainty_deg?.tta_cobb_std_deg;
   const ttaMeta = ttaStd !== null && ttaStd !== undefined && ttaStd !== "" && Number.isFinite(Number(ttaStd))
@@ -3226,19 +3466,35 @@ $("#t2XrayForm").addEventListener("submit", async (e) => {
     notice.classList.add("is-hidden");
   }
   renderXrayOverlay(data);
-  state.hasCompletedScan = true;
+  if (!rejected) state.hasCompletedScan = true;
   setTab2Step("result");
   $$('[data-t2-step="upload"]').forEach((b) => b.classList.add("is-complete"));
   $("#t2EvidenceJson").textContent = JSON.stringify({ ...data, redacted_preview_data_url: "[omitted-base64]" }, null, 2);
 
-  const advRes = await fetch("/api/advisor/summarize", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ source_tab: "tab2_xray", payload: data })
-  });
-  const adv = await advRes.json();
-  $("#t2AdvisorText").textContent = adv.advisor_summary_vi;
-  await refreshProfile();
+  if (rejected) {
+    $("#t2AdvisorText").textContent = "Chưa đo được góc Cobb. Lượt này không thay đổi kết quả trong hồ sơ.";
+    return;
+  }
+  refreshProfile().catch(() => {});
+  const { redacted_preview_data_url, landmarks_norm, ...metrics } = data;
+  const advisor = $("#t2AdvisorText");
+  advisor.textContent = "Đang tải hướng dẫn…";
+  try {
+    const advRes = await fetchWithTimeout("/api/advisor/summarize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ source_tab: "tab2_xray", payload: metrics })
+    }, 20000);
+    if (advRes.status === 401) {
+      handleSessionExpired();
+      return;
+    }
+    const adv = advRes.ok ? await advRes.json() : null;
+    if (!adv?.advisor_summary_vi) throw new Error("Missing advisor summary");
+    if (state.lastXray === data) advisor.textContent = adv.advisor_summary_vi;
+  } catch {
+    if (state.lastXray === data) advisor.textContent = "Chưa tải được hướng dẫn. Kết quả phim vẫn hiển thị ở trên.";
+  }
 });
 
 // ==================== TAB 3 SMART MIRROR ====================
@@ -3297,6 +3553,7 @@ function syncTab3Config() {
   if (state.t3Ws?.readyState === WebSocket.OPEN) {
     state.t3Ws.send(JSON.stringify({
       type: "config",
+      session_token: state.sessionToken,
       exercise_id: exId,
       target_reps: 10,
       cobb_deg: state.cobbMaxDeg,
@@ -3328,15 +3585,16 @@ async function startTab3Cam() {
   try {
     if (tab3Blocked()) return;
     state.t3Stream = await acquireCameraStream(state.t3FacingMode);
-    if (tab3Blocked() || state.t3Step !== "mirror" || !$("#tab3").classList.contains("is-active") || !isWorkspaceVisible()) {
+    if (tab3Blocked() || tab3NeedsAck() || state.t3Step !== "mirror" || !$("#tab3").classList.contains("is-active") || !isWorkspaceVisible()) {
       stopTab3Cam();
       return;
     }
     await updateCameraFlipAvailability();
+    if (!state.t3Stream || tab3Blocked() || tab3NeedsAck()) return;
     const v = $("#t3WebcamVideo");
     v.srcObject = state.t3Stream;
     await v.play();
-    if (tab3Blocked() || !state.t3Stream) return;
+    if (tab3Blocked() || tab3NeedsAck() || !state.t3Stream) return;
     const c = $("#t3OverlayCanvas");
     const stage = $("#t3CamStage");
     syncCanvasToVideo(c, v, stage);
@@ -3349,7 +3607,7 @@ async function startTab3Cam() {
     const jpegCapture = createWebcamJpegCapture(v, useWorker, debug && params.get("fresh") === "1");
     state.t3Capture = jpegCapture;
     await jpegCapture.ready();
-    if (state.t3Capture !== jpegCapture || tab3Blocked()) return;
+    if (state.t3Capture !== jpegCapture || tab3Blocked() || tab3NeedsAck()) return;
     const repDownload = $("#t3DebugRepDownload");
     repDownload.classList.toggle("is-hidden", !debug);
     repDownload.disabled = true;
@@ -3437,6 +3695,9 @@ async function startTab3Cam() {
       if (msg.type === "error") {
         pendingTiming = null;
         state.t3Busy = false;
+        if (msg.code === "AUTH_REQUIRED") {
+          handleSessionExpired(msg.detail);
+        }
         return;
       }
       if (msg.type === "set_summary" && msg.set_summary) {
@@ -3545,6 +3806,11 @@ async function startTab3Cam() {
         await showSetSummary(msg.set_summary);
       }
     };
+    ws.onerror = () => {
+      if (state.t3Ws !== ws) return;
+      state.t3Busy = false;
+      showInlineStatus("Kết nối Gương tập bị gián đoạn. Vui lòng thử bật lại camera.", { isError: true });
+    };
     ws.onclose = () => { if (state.t3Ws === ws) stopTab3Cam(); };
     state.t3Timer = setInterval(async () => {
       if (state.t3Ws !== ws || ws.readyState !== WebSocket.OPEN || state.t3Busy || !jpegCapture.hasFreshFrame()) return;
@@ -3619,7 +3885,7 @@ async function showSetSummary(summary) {
   $("#sumPeaks").textContent = `${Number(summary.peak_left_deg ?? 0).toFixed(1)}° / ${Number(summary.peak_right_deg ?? 0).toFixed(1)}°`;
   $("#sumAsym").textContent = `${Number(summary.asymmetry_pct ?? 0).toFixed(1)}%`;
   $("#sumTempo").textContent = `${Number(summary.avg_sec_per_rep ?? 0).toFixed(1)}s · ${Number(summary.fatigue_pct ?? 0).toFixed(0)}%`;
-  $("#setSummaryModal").classList.remove("is-hidden");
+  $("#setSummaryModal").showModal();
 
   if (window.Chart) {
     if (state.waveformChart) state.waveformChart.destroy();
@@ -3647,77 +3913,258 @@ async function showSetSummary(summary) {
     });
   }
 
-  const res = await fetch("/api/tab3/set-summary", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
-    body: JSON.stringify({ profile_id: state.profileId, set_summary: summary, cobb_max_deg: state.cobbMaxDeg })
-  });
-  const saved = await res.json();
-  state.hasCompletedScan = true;
-  $("#sumAdvisorText").textContent = saved.advisor?.advisor_summary_vi || summary.advisor_payload?.advisor_summary_vi || "";
-  await refreshProfile();
+  try {
+    const res = await fetchWithTimeout("/api/tab3/set-summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ profile_id: state.profileId, set_summary: summary, cobb_max_deg: state.cobbMaxDeg })
+    }, 20000);
+    if (res.status === 401) {
+      $("#sumAdvisorText").textContent = "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại để lưu hiệp tập.";
+      handleSessionExpired();
+      return;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const saved = await res.json();
+    state.hasCompletedScan = true;
+    $("#sumAdvisorText").textContent = saved.advisor?.advisor_summary_vi || summary.advisor_payload?.advisor_summary_vi || "";
+    await refreshProfile();
+  } catch (err) {
+    $("#sumAdvisorText").textContent = summary.advisor_payload?.advisor_summary_vi
+      || (isAbortError(err)
+        ? "Lưu hiệp tập quá thời gian chờ. Kiểm tra kết nối rồi thử lại."
+        : "Chưa lưu được hiệp tập lên hồ sơ. Hãy kiểm tra kết nối máy chủ.");
+  }
 }
 
-$("#btnCloseSetModal").addEventListener("click", () => $("#setSummaryModal").classList.add("is-hidden"));
+$("#btnCloseSetModal").addEventListener("click", () => $("#setSummaryModal").close());
 
 $("#t3QaForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (IS_STATIC_PAGES) { $("#t3QaAnswer").textContent = STATIC_BACKEND_NOTE_VI; return; }
   const q = $("#t3QaInput").value.trim();
   if (!q) return;
-  const res = await fetch("/api/advisor/qa", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question: q, cobb_max_deg: state.cobbMaxDeg })
-  });
-  const data = await res.json();
-  $("#t3QaAnswer").textContent = data.advisor?.advisor_summary_vi || data.query_safety?.guidance_vi || "";
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+  const origLabel = submitBtn?.textContent || "";
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Đang tổng hợp...";
+  }
+  $("#t3QaAnswer").textContent = "Đang kiểm tra an toàn và tổng hợp câu trả lời...";
+  try {
+    const res = await fetchWithTimeout("/api/advisor/qa", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ question: q, cobb_max_deg: state.cobbMaxDeg })
+    }, 20000);
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (res.status === 401) {
+      $("#t3QaAnswer").textContent = friendlyHttpError(res, data, "Phiên làm việc đã hết hạn.");
+      handleSessionExpired();
+      return;
+    }
+    if (!res.ok) {
+      $("#t3QaAnswer").textContent = friendlyHttpError(res, data, `Không tổng hợp được câu trả lời (HTTP ${res.status}).`);
+      return;
+    }
+    $("#t3QaAnswer").textContent = data.advisor?.advisor_summary_vi || data.query_safety?.guidance_vi || "";
+  } catch (err) {
+    $("#t3QaAnswer").textContent = isAbortError(err)
+      ? "Hỏi đáp quá thời gian chờ. Vui lòng thử lại."
+      : "Không kết nối được máy chủ để trả lời câu hỏi. Vui lòng thử lại.";
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = origLabel;
+    }
+  }
 });
 
 // ==================== AUTH, PDF & ESCAPE KEY ====================
-$("#btnOpenAuth").addEventListener("click", () => $("#authModal").classList.remove("is-hidden"));
-$("#btnCloseAuthModal").addEventListener("click", () => $("#authModal").classList.add("is-hidden"));
+function _clearLocalSession() {
+  for (const key of ["pb_profile_id", "pb_email", "pb_session_token"]) localStorage.removeItem(key);
+}
+
+function _setAuthBusy(busy) {
+  for (const id of ["#btnLoginSubmit", "#btnRegisterSubmit", "#btnLogout", "#btnDeleteProfile", "#btnFreshGuest"]) {
+    const el = $(id);
+    if (el) el.disabled = busy;
+  }
+}
+
+let _deleteConfirmTimer = null;
+let _deleteConfirmArmed = false;
+
+function _resetDeleteConfirm() {
+  _deleteConfirmArmed = false;
+  if (_deleteConfirmTimer) {
+    clearTimeout(_deleteConfirmTimer);
+    _deleteConfirmTimer = null;
+  }
+  const delBtn = $("#btnDeleteProfile");
+  if (delBtn) delBtn.textContent = "Xóa hồ sơ này";
+}
+
+if ($("#btnLogout")) $("#btnLogout").hidden = !state.email;
+
+$("#btnRetrySession")?.addEventListener("click", () => {
+  initSession();
+});
+$("#btnDismissStatus")?.addEventListener("click", clearInlineStatus);
+
+$("#btnOpenAuth").addEventListener("click", () => {
+  _resetDeleteConfirm();
+  const logoutBtn = $("#btnLogout");
+  if (logoutBtn) logoutBtn.hidden = !state.email;
+  $("#authModal").showModal();
+});
+
+$("#btnFreshGuest").addEventListener("click", async () => {
+  if (state.sessionToken && !IS_STATIC_PAGES) {
+    _setAuthBusy(true);
+    try {
+      await fetchWithTimeout("/api/auth/logout", { method: "POST", headers: authHeaders() }, 8000);
+    } catch (_) {}
+  }
+  _clearLocalSession();
+  location.reload();
+});
+
+$("#btnLogout")?.addEventListener("click", async () => {
+  if (IS_STATIC_PAGES) { $("#authFeedback").textContent = STATIC_BACKEND_NOTE_VI; return; }
+  _setAuthBusy(true);
+  $("#authFeedback").textContent = "Đang đăng xuất...";
+  try {
+    await fetchWithTimeout("/api/auth/logout", { method: "POST", headers: authHeaders() }, 15000);
+    _clearLocalSession();
+    location.reload();
+  } catch (err) {
+    $("#authFeedback").textContent = isAbortError(err)
+      ? "Đăng xuất quá thời gian chờ. Vui lòng thử lại."
+      : "Không kết nối được máy chủ để đăng xuất. Vui lòng thử lại.";
+    _setAuthBusy(false);
+  }
+});
+
+$("#btnDeleteProfile")?.addEventListener("click", async () => {
+  if (IS_STATIC_PAGES) { $("#authFeedback").textContent = STATIC_BACKEND_NOTE_VI; return; }
+  const delBtn = $("#btnDeleteProfile");
+  if (!_deleteConfirmArmed) {
+    _deleteConfirmArmed = true;
+    delBtn.textContent = "Bấm lần nữa để xác nhận xóa vĩnh viễn";
+    $("#authFeedback").textContent = "Thao tác này sẽ xóa toàn bộ dữ liệu hồ sơ hiện tại trên máy chủ.";
+    _deleteConfirmTimer = setTimeout(_resetDeleteConfirm, 6000);
+    return;
+  }
+  _resetDeleteConfirm();
+  _setAuthBusy(true);
+  $("#authFeedback").textContent = "Đang xóa hồ sơ...";
+  try {
+    const res = await fetchWithTimeout("/api/profile", { method: "DELETE", headers: authHeaders() }, 20000);
+    if (res.status === 401) {
+      _clearLocalSession();
+      location.reload();
+      return;
+    }
+    if (!res.ok) {
+      let data = {};
+      try { data = await res.json(); } catch (_) {}
+      $("#authFeedback").textContent = friendlyHttpError(res, data, "Không xóa được hồ sơ. Vui lòng thử lại.");
+      return;
+    }
+    _clearLocalSession();
+    location.reload();
+  } catch (err) {
+    $("#authFeedback").textContent = isAbortError(err)
+      ? "Xóa hồ sơ quá thời gian chờ. Vui lòng thử lại."
+      : "Không kết nối được máy chủ để xóa hồ sơ. Vui lòng thử lại.";
+  } finally {
+    _setAuthBusy(false);
+  }
+});
+
+$("#btnCloseAuthModal").addEventListener("click", () => {
+  _resetDeleteConfirm();
+  $("#authModal").close();
+});
 
 $("#authForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (IS_STATIC_PAGES) { $("#authFeedback").textContent = STATIC_BACKEND_NOTE_VI; return; }
-  const res = await fetch("/api/auth/register", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: $("#authEmail").value, password: $("#authPassword").value, guest_profile_id: state.profileId })
-  });
-  const data = await res.json();
-  if (!res.ok) { $("#authFeedback").textContent = data.detail || "Lỗi đăng ký"; return; }
-  saveSession(data);
-  $("#authFeedback").textContent = "Đã đăng ký & đồng bộ phiên hiện tại.";
-  await refreshProfile();
+  _setAuthBusy(true);
+  $("#authFeedback").textContent = "Đang xử lý đăng ký...";
+  const payload = {
+    email: $("#authEmail").value,
+    password: $("#authPassword").value,
+  };
+  if (!state.email && state.profileId) {
+    payload.guest_profile_id = state.profileId;
+  }
+  try {
+    const res = await fetchWithTimeout("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify(payload)
+    }, 20000);
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+      $("#authFeedback").textContent = friendlyHttpError(res, data, "Lỗi đăng ký.");
+      return;
+    }
+    saveSession(data);
+    $("#authFeedback").textContent = "Đã đăng ký & đồng bộ phiên hiện tại.";
+    await refreshProfile();
+  } catch (err) {
+    $("#authFeedback").textContent = isAbortError(err)
+      ? "Đăng ký quá thời gian chờ. Vui lòng thử lại."
+      : "Không kết nối được máy chủ để đăng ký. Vui lòng thử lại.";
+  } finally {
+    _setAuthBusy(false);
+  }
 });
 
 $("#btnLoginSubmit").addEventListener("click", async () => {
   if (IS_STATIC_PAGES) { $("#authFeedback").textContent = STATIC_BACKEND_NOTE_VI; return; }
-  const res = await fetch("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: $("#authEmail").value, password: $("#authPassword").value })
-  });
-  const data = await res.json();
-  if (!res.ok) { $("#authFeedback").textContent = data.detail || "Sai thông tin đăng nhập"; return; }
-  saveSession(data);
-  $("#authFeedback").textContent = "Đăng nhập thành công.";
-  await refreshProfile();
+  _setAuthBusy(true);
+  $("#authFeedback").textContent = "Đang đăng nhập...";
+  try {
+    const res = await fetchWithTimeout("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: $("#authEmail").value, password: $("#authPassword").value })
+    }, 20000);
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+      $("#authFeedback").textContent = friendlyHttpError(res, data, "Sai thông tin đăng nhập.");
+      return;
+    }
+    const switched = state.profileId !== data.profile_id;
+    saveSession(data);
+    if (switched) {
+      location.reload();
+      return;
+    }
+    $("#authFeedback").textContent = "Đăng nhập thành công.";
+    await refreshProfile();
+  } catch (err) {
+    $("#authFeedback").textContent = isAbortError(err)
+      ? "Đăng nhập quá thời gian chờ. Vui lòng thử lại."
+      : "Không kết nối được máy chủ để đăng nhập. Vui lòng thử lại.";
+  } finally {
+    _setAuthBusy(false);
+  }
 });
 
-$("#btnExportPdf").addEventListener("click", () => {
-  if (IS_STATIC_PAGES) { ensureStaticPagesBanner(); return; }
-  window.open(`/api/profile/report.pdf?profile_id=${encodeURIComponent(state.profileId)}`, "_blank");
-});
+$("#btnExportPdf").addEventListener("click", downloadProfilePdf);
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
+  if ($("#wsMenuDropdown").classList.contains("is-hidden")) return;
   closeWsMenu();
-  $("#articleModal").classList.add("is-hidden");
-  $("#setSummaryModal").classList.add("is-hidden");
-  $("#authModal").classList.add("is-hidden");
+  $("#btnWsMenuToggle").focus();
 });
 
 const isDebugMode = new URLSearchParams(window.location.search).get("debug") === "1";
@@ -3728,7 +4175,7 @@ if (isDebugMode) {
 renderArticleGrid();
 initHeroSpineTrigger();
 initPortalContent();
-initSession().catch(() => {});
+initSession();
 
 // Portal-only progressive enhancement. Leave content visible without observer support.
 function revealPortalSections() {
@@ -3791,6 +4238,22 @@ function initPortalHud() {
   }
 }
 initPortalHud();
+
+// A fragment navigation can move focus before showModal records its opener.
+for (const [hash, dialog] of [["#training", $("#training")], ["#research", $("#researchDialog")]]) {
+  let opener;
+  $$('a[href="' + hash + '"]').forEach(link => {
+    link.addEventListener("click", event => {
+      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) opener = link;
+    });
+  });
+  dialog.addEventListener("close", () => {
+    if (!isWorkspaceVisible() && !document.querySelector("dialog[open]")) {
+      opener?.focus({ preventScroll: true });
+    }
+    opener = null;
+  });
+}
 
 function routeResearch() {
   const dlg = $("#researchDialog");

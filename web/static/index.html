@@ -6,7 +6,7 @@
   <title>PoseBalance — Cổng Kiến thức & Sàng lọc Cột sống</title>
   <link rel="icon" type="image/png" href="/assets/posebalance-logo.png">
   <link rel="stylesheet" href="/vendor/fonts/museum.css?v=20261222_m96">
-  <link rel="stylesheet" href="/static/styles.css?v=core60v4">
+  <link rel="stylesheet" href="/static/styles.css?v=astra-rel1">
   <script src="/vendor/chart.umd.min.js" defer></script>
 </head>
 <body>
@@ -15,6 +15,14 @@
       <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
     </svg>
     <span>Hỗ trợ sàng lọc, bác sĩ xác nhận kết quả cuối cùng. Công cụ KHÔNG thay thế chẩn đoán y khoa.</span>
+  </div>
+
+  <div id="globalStatusBanner" class="status-banner is-hidden" role="status" aria-live="polite">
+    <span id="globalStatusText"></span>
+    <div class="status-banner-actions">
+      <button id="btnRetrySession" class="btn btn-primary btn-sm is-hidden" type="button">Thử kết nối lại</button>
+      <button id="btnDismissStatus" class="btn btn-secondary btn-sm" type="button">Đóng</button>
+    </div>
   </div>
 
   <header class="topbar">
@@ -45,9 +53,10 @@
               <line x1="4" y1="18" x2="20" y2="18"/>
             </svg>
           </button>
-          <div id="wsMenuDropdown" class="ws-menu-dropdown is-hidden" role="tablist" aria-label="Công cụ AI PoseBalance">
+          <div id="wsMenuDropdown" class="ws-menu-dropdown is-hidden">
             <button id="btnBackToPortal" class="btn btn-ghost ws-menu-back" type="button">← Trang chủ</button>
-            <button class="tab-btn is-active" role="tab" aria-selected="true" data-tab="tab1" type="button">
+            <div role="tablist" aria-orientation="vertical" aria-label="Công cụ AI PoseBalance">
+            <button class="tab-btn is-active" role="tab" aria-selected="true" data-tab="tab1" id="wsTab1" aria-controls="tab1" tabindex="0" type="button">
               <svg class="art-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <ellipse cx="13.5" cy="15" rx="6" ry="5.5" fill="#22D3EE" fill-opacity="0.28"/>
                 <circle cx="11.5" cy="6.5" r="2.8" stroke="currentColor" stroke-width="1.8"/>
@@ -55,7 +64,7 @@
               </svg>
               <span>1. Sàng lọc tư thế</span>
             </button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab2" type="button">
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab2" id="wsTab2" aria-controls="tab2" tabindex="-1" type="button">
               <svg class="art-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <rect x="6.5" y="4.5" width="12.5" height="16.5" rx="3" fill="#22D3EE" fill-opacity="0.25"/>
                 <rect x="4.5" y="3" width="13" height="17.5" rx="2.8" stroke="currentColor" stroke-width="1.8"/>
@@ -63,7 +72,7 @@
               </svg>
               <span>2. Soi phim X-Quang</span>
             </button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab3" type="button">
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab3" id="wsTab3" aria-controls="tab3" tabindex="-1" type="button">
               <svg class="art-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <circle cx="14" cy="11" r="6.5" fill="#86B89A" fill-opacity="0.34"/>
                 <path d="M5 10.5c2.2 3.2 5 4.8 7 4.8s4.8-1.6 7-4.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
@@ -72,6 +81,7 @@
               </svg>
               <span>3. Tập phục hồi</span>
             </button>
+            </div>
           </div>
         </nav>
       </div>
@@ -554,7 +564,7 @@
   <div id="workspaceView" class="is-hidden">
     <main class="workspace">
       <!-- TAB 1: 2-MODE (SCAN 5-10S | UPLOAD PHOTO/CLIP) -->
-      <section id="tab1" class="tab-panel is-active" role="tabpanel">
+      <section id="tab1" aria-labelledby="wsTab1" class="tab-panel is-active" role="tabpanel">
         <div class="panel-header panel-header-compact panel-header-end">
           <h2>Sàng lọc tư thế</h2>
           <div id="t1ModeTabs" class="ws-mode-tabs" role="tablist" aria-label="Chọn chế độ sàng lọc Tab 1">
@@ -818,7 +828,7 @@
       </section>
 
       <!-- TAB 2: 2-STEP CLINICAL X-RAY FLOW -->
-      <section id="tab2" class="tab-panel" role="tabpanel">
+      <section id="tab2" aria-labelledby="wsTab2" class="tab-panel" role="tabpanel">
         <div class="panel-header panel-header-compact panel-header-end">
           <h2>Soi phim X-Quang</h2>
           <div id="t2StepTabs" class="ws-stepper" role="tablist" aria-label="Tiến trình soi phim X-Quang">
@@ -855,6 +865,7 @@
               <label class="checkbox-row"><input id="t2PiiToggle" type="checkbox" checked> Tự che thông tin 4 viền (Auto-PII)</label>
               <label class="checkbox-row"><input id="t2ClaheToggle" type="checkbox" checked> Cân bằng tương phản (CLAHE)</label>
               <button class="btn btn-primary btn-lg" type="submit">Phân tích phim X-Quang →</button>
+              <span id="t2UploadStatus" role="status" aria-live="polite"></span>
             </form>
           </div>
         </div>
@@ -891,7 +902,7 @@
 
             <div class="ws-pane">
               <div class="pane-head">
-                <h3>Khung phim đã che PII · 68 mốc</h3>
+                <h3>Khung phim và mốc giải phẫu</h3>
                 <span id="t2PiiMeta" class="status-inline">Chờ phim</span>
               </div>
               <div class="xray-canvas-wrap">
@@ -904,7 +915,7 @@
       </section>
 
       <!-- TAB 3: 2-STEP SETUP -> FOCUS CINEMA SMART MIRROR + FLOATING 3D PiP -->
-      <section id="tab3" class="tab-panel" role="tabpanel">
+      <section id="tab3" aria-labelledby="wsTab3" class="tab-panel" role="tabpanel">
         <div class="panel-header panel-header-compact panel-header-end">
           <h2>Tập phục hồi</h2>
           <div id="t3StepTabs" class="ws-stepper" role="tablist" aria-label="Tiến trình tập phục hồi">
@@ -1082,14 +1093,14 @@
   </div>
 
   <!-- Article Reader Modal (Medical News Today DNA) -->
-  <div id="articleModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="artModalTitle">
+  <dialog id="articleModal" class="modal-backdrop" aria-labelledby="artModalTitle">
     <div class="modal-card">
       <div class="modal-head">
         <div>
           <span id="artModalCat" class="kicker" style="margin-bottom:4px;">Kiến thức</span>
           <h2 id="artModalTitle">Tiêu đề bài viết</h2>
         </div>
-        <button id="btnCloseArticleModal" class="btn btn-secondary" type="button">Đóng</button>
+        <button id="btnCloseArticleModal" autofocus class="btn btn-secondary" type="button">Đóng</button>
       </div>
       <div class="article-body">
         <div id="artModalMeta" class="article-trust-meta"></div>
@@ -1107,14 +1118,14 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Post-Set Summary Modal -->
-  <div id="setSummaryModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="setModalTitle">
+  <dialog id="setSummaryModal" class="modal-backdrop" aria-labelledby="setModalTitle">
     <div class="modal-card">
       <div class="modal-head">
         <h2 id="setModalTitle">Tổng kết Hiệp tập Cơ sinh học</h2>
-        <button id="btnCloseSetModal" class="btn btn-secondary" type="button">Đóng</button>
+        <button id="btnCloseSetModal" autofocus class="btn btn-secondary" type="button">Đóng</button>
       </div>
       <button id="t3SummaryDownload" type="button" class="btn btn-secondary is-hidden">Tải số đo hiệp</button>
       <div class="summary-kpis">
@@ -1138,14 +1149,14 @@
         <p id="sumAdvisorText">Đang tổng hợp nhận xét tiếng Việt...</p>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Optional Auth Modal -->
-  <div id="authModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+  <dialog id="authModal" class="modal-backdrop" aria-labelledby="authModalTitle">
     <div class="modal-card modal-sm">
       <div class="modal-head">
         <h2 id="authModalTitle">Lưu hồ sơ dài hạn (Tùy chọn)</h2>
-        <button id="btnCloseAuthModal" class="btn btn-secondary" type="button">Đóng</button>
+        <button id="btnCloseAuthModal" autofocus class="btn btn-secondary" type="button">Đóng</button>
       </div>
       <p class="helper-text">Bạn đã có thể sử dụng ngay toàn bộ công cụ với phiên cá nhân tự động. Đăng ký hoặc đăng nhập nếu muốn đồng bộ lịch sử giữa các lần mở lại.</p>
       <form id="authForm" class="stack-form" style="margin-top:12px;">
@@ -1158,10 +1169,15 @@
           <button id="btnRegisterSubmit" class="btn btn-primary" type="submit">Đăng ký &amp; Gắn phiên này</button>
         </div>
       </form>
-      <p id="authFeedback" class="result-note"></p>
+      <p id="authFeedback" role="status" class="result-note"></p>
+      <div id="authSessionActions" class="auth-session-actions">
+        <button id="btnLogout" class="btn btn-secondary" type="button" hidden>Đăng xuất</button>
+        <button id="btnFreshGuest" class="btn btn-secondary" type="button" hidden>Phiên khách mới</button>
+        <button id="btnDeleteProfile" class="btn btn-secondary btn-danger-outline" type="button">Xóa hồ sơ này</button>
+      </div>
     </div>
-  </div>
+  </dialog>
 
-  <script type="module" src="/static/app.js?v=core60v4"></script>
+  <script type="module" src="/static/app.js?v=astra-rel1"></script>
 </body>
 </html>

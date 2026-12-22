@@ -62,6 +62,11 @@ def _verify_relative_assets(out_dir: Path, texts: list[str]) -> None:
         out_dir / "styles.css",
         out_dir / "app.js",
         out_dir / "spine3d.js",
+        out_dir / "anatomy.js",
+        out_dir / "museum.js",
+        out_dir / "breath-room.js",
+        out_dir / "coach-mirror.js",
+        out_dir / "assets" / "atlas" / "credits.txt",
         out_dir / "webcam-jpeg-worker.js",
         out_dir / "api" / "content" / "portal.json",
         out_dir / "api" / "content" / "news.json",
@@ -70,12 +75,25 @@ def _verify_relative_assets(out_dir: Path, texts: list[str]) -> None:
             raise RuntimeError(f"Required static artifact missing or empty: {required}")
 
 
+def _exclude_studies(directory: str, names: list[str]) -> set[str]:
+    """Keep the same public assets in a developer checkout and in Pages CI."""
+    relative = Path(directory).relative_to(STATIC_SRC)
+    excluded = shutil.ignore_patterns("*.mp4", "video", "gif")(directory, names)
+    if relative == Path("."):
+        excluded.update({"atlas-worker.js", "figure.js"})
+    elif relative == Path("assets"):
+        excluded.update({"atlas_m8", "monograph"})
+    elif relative == Path("assets/atlas"):
+        excluded.update(set(names) - {"credits.txt"})
+    return excluded
+
+
 def build_site(out_dir: Path) -> None:
     if not STATIC_SRC.is_dir():
         raise FileNotFoundError(f"Missing static directory: {STATIC_SRC}")
     if out_dir.exists():
         shutil.rmtree(out_dir)
-    shutil.copytree(STATIC_SRC, out_dir, ignore=shutil.ignore_patterns("*.mp4", "video", "gif"))
+    shutil.copytree(STATIC_SRC, out_dir, ignore=_exclude_studies)
 
     # Keep the existing MP4 exclusion for unrelated offline exports.
     core = Path("assets/training/core60v4")
