@@ -782,9 +782,19 @@ $("#articleModal")?.addEventListener("click", (e) => {
 function renderResearch() {
   const items = state.portalData?.research || [];
   const grid = $("#researchGrid");
+  const pills = [...$("#journalFilter").children];
+  pills.forEach((button,i) => {
+    button.setAttribute("aria-pressed", String(i === 0));
+    button.onclick = () => {
+      pills.forEach(p=>p.setAttribute("aria-pressed", String(p===button)));
+      for (const card of grid.children) card.hidden = i !== 0 && +card.dataset.topic !== i;
+      $("#researchDialog").scrollTop = 0;
+    };
+  });
   grid.innerHTML = "";
   items.forEach((item, idx) => {
     const row = el("article", "research-item");
+    row.dataset.topic = String(idx < 3 ? 1 : idx < 5 ? 2 : 3);
     const top = el("div", "research-top");
     const num = String(idx + 1).padStart(2, "0");
     top.append(el("span", null, `${num} · ${item.venue}`));
@@ -912,27 +922,20 @@ function plate(name, alt, eager = false) {
   const img = new Image(720, 960);
   img.loading = eager ? "eager" : "lazy";
   img.alt = alt;
-  img.src = `/assets/mannequin_3d/${name}_3d.webp`;
+  const exercise = /^ex([1-6])_/.exec(name);
+  const plateKey = exercise ? "m" + exercise[1] + "-0" :
+    ({breath_360:"breath-front",pose_front:"front",pose_side:"side",pose_bend:"bend",pose_gait:"gait"})[name];
+  img.src = plateKey ? `/assets/atlas_m9/${plateKey}.webp?v=20261222_m96` : `/assets/mannequin_3d/${name}_3d.webp`;
+  if (plateKey) {
+    plane.append(img);
+    holder.append(plane);
+    holder.classList.add("monograph-study");
+    return holder;
+  }
   plane.innerHTML = `<svg viewBox="0 0 720 960" aria-hidden="true">
     <path class="joint-arc" pathLength="1" d="${plates[name]}"/>
-    ${name === "breath_360" ? '<ellipse class="halo" cx="364" cy="526" rx="188" ry="56"/><ellipse class="phase-line" pathLength="1" cx="364" cy="526" rx="202" ry="68"/>' : ""}
   </svg>`;
-  if (name === "breath_360") {
-    const video = document.createElement("video");
-    video.className = "plate-video";
-    video.loop = true;
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = "none";
-    video.width = 540;
-    video.height = 720;
-    video.poster = "/assets/mannequin_3d/breath_360_3d.webp";
-    video.src = "/assets/mannequin_3d/breath_360_3d.webm";
-    video.setAttribute("aria-hidden", "true");
-    plane.prepend(img, video);
-  } else {
-    plane.prepend(img);
-  }
+  plane.prepend(img);
   holder.append(plane);
   const canTilt = matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");
   holder.onpointermove = e => {
@@ -948,14 +951,38 @@ function initBreathGuide({title, phases, note, alt_vi}) {
   $("#enterRoom").onclick = async () => {
     pauseBreathing();
     const [{ openRoom }, { createMirror }] = await Promise.all([
-      import("./breath-room.js?v=mirror2"), import("./coach-mirror.js?v=mirror2")
+      import("./breath-room.js?v=20261222_m96"), import("./coach-mirror.js?v=20261222_m96")
     ]);
     if ($("#training").open && !$("#breathGuide").hidden) {
-      openRoom({ phases, createMirror, getVoice: () => tab1VietnameseVoice, staticPages: IS_STATIC_PAGES });
+      const initialPlate = ribGuide?.currentPlate();
+      ribGuide?.reset();
+      $("#breathingRoom").addEventListener("close", loadThorax, {once:true});
+      $("#roomRig").dataset.view=cross.dataset.view||"front";
+      openRoom({ phases, createMirror, initialPlate, getVoice: () => tab1VietnameseVoice, staticPages: IS_STATIC_PAGES });
     }
   };
   const panel = $("#academyBreath");
-  panel.append(plate("breath_360", alt_vi));
+  const cross = $("#breathSection");
+  let ribGuide;
+  const views=$("#breathGuide .breath-views");
+  views.onclick=e=>{
+    if(!e.target.dataset.view)return;
+    cross.dataset.view=e.target.dataset.view;
+    for(const btn of views.children)btn.setAttribute("aria-pressed",btn===e.target);
+    ribGuide?.preview(true);
+  };
+  const loadThorax = async () => {
+    if(!panel.hidden)return;
+    const {createMirror} = await import("./coach-mirror.js?v=20261222_m96");
+    if (!$("#training").open || $("#breathGuide").hidden || $("#breathingRoom").open || document.hidden) return;
+    ribGuide ??= createMirror(cross, $("#breathCaption"), reduced);
+    ribGuide.preview();
+  };
+  if(!cross.getContext("2d")){
+    panel.hidden=false;views.hidden=true;
+    cross.closest("figure").hidden=true;
+    panel.append(plate("breath_360", alt_vi));
+  }
   const video = panel.querySelector("video.plate-video");
   const toggle = $("#breathToggle");
   $("#breathTitle").textContent = title;
@@ -966,7 +993,23 @@ function initBreathGuide({title, phases, note, alt_vi}) {
   const cycle = phases.reduce((n, phase) => n + phase.seconds * 1000, 0);
   const cycleSec = cycle / 1000;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let started = null, elapsed = 0, frame, timer;
+  let started = null, elapsed = 0, frame, timer, rate = 1;
+  const scrub = $("#breathScrub"), speed = $("#breathSpeed");
+  speed.onclick = () => {
+    const resume = started !== null;
+    pauseBreathing();
+    rate = rate === 1 ? .5 : 1;
+    speed.setAttribute("aria-pressed", rate === .5);
+    speed.textContent = rate === .5 ? "1×" : "0.5×";
+    if (video) video.playbackRate = rate;
+    if (resume) toggle.click();
+  };
+  scrub.oninput = () => {
+    const desired = +scrub.value;
+    pauseBreathing();
+    elapsed = desired;
+    draw();
+  };
   function syncVideoToTime(targetTime) {
     if (!video || reduced.matches) {
       if (video && !video.paused) video.pause();
@@ -997,7 +1040,8 @@ function initBreathGuide({title, phases, note, alt_vi}) {
     return (1 - Math.cos(Math.PI * ((cycle - t) / exhaleMs))) / 2;
   }
   function draw() {
-    const t = (elapsed + (started === null ? 0 : performance.now() - started)) % cycle;
+    const t = (elapsed + (started === null ? 0 : (performance.now() - started) * rate)) % cycle;
+    scrub.value = Math.round(t);
     let offset = t;
     for (const phase of phases) {
       const duration = phase.seconds * 1000;
@@ -1014,12 +1058,13 @@ function initBreathGuide({title, phases, note, alt_vi}) {
     }
     if (!reduced.matches) {
       const expansion = breathExpansionAt(t);
-      panel.style.setProperty("--expand", .83 + .34*expansion);
-      panel.style.setProperty("--remaining", 1-t/cycle);
+      cross.style.setProperty("--air", String(expansion));
+      if ($("#training").open && !$("#breathGuide").hidden && !$("#breathingRoom").open && !document.hidden)
+        ribGuide?.preview(true, started !== null);
     }
     syncVideoToTime(t / 1000);
     if (started !== null) {
-      if (reduced.matches) timer = setTimeout(draw, Math.ceil(1000-offset%1000));
+      if (reduced.matches) timer = setTimeout(draw, Math.ceil((1000-offset%1000)/rate));
       else frame = requestAnimationFrame(draw);
     }
   }
@@ -1028,15 +1073,18 @@ function initBreathGuide({title, phases, note, alt_vi}) {
       if (reduced.matches) return;
       video.classList.add("is-ready");
       panel.classList.add("is-live");
-      const nowT = (elapsed + (started === null ? 0 : performance.now() - started)) % cycle;
+      const nowT = (elapsed + (started === null ? 0 : (performance.now() - started) * rate)) % cycle;
       syncVideoToTime(nowT / 1000);
     });
   }
   reduced.addEventListener?.("change", () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
     if (reduced.matches) {
       if (video && !video.paused) video.pause();
       panel.classList.remove("is-live");
       video?.classList.remove("is-ready");
+      draw();
     } else {
       draw();
     }
@@ -1044,7 +1092,7 @@ function initBreathGuide({title, phases, note, alt_vi}) {
   pauseBreathing = () => {
     if (video && !video.paused) video.pause();
     if (started === null) return;
-    elapsed = (elapsed + performance.now() - started) % cycle;
+    elapsed = (elapsed + (performance.now() - started) * rate) % cycle;
     started = null;
     cancelAnimationFrame(frame);
     clearTimeout(timer);
@@ -1066,9 +1114,16 @@ function initBreathGuide({title, phases, note, alt_vi}) {
     draw();
   };
   new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) pauseBreathing();
-  }).observe(panel);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) pauseBreathing(); });
+    if (!entry.isIntersecting) { pauseBreathing(); ribGuide?.reset(); }
+    else {
+      loadThorax();
+      if (!reduced.matches && !document.hidden && started === null && !elapsed && !$("#breathingRoom").open) toggle.click();
+    }
+  }).observe($("#breathGuide .breath-study"));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { pauseBreathing(); ribGuide?.reset(); }
+    else if ($("#training").open && !$("#breathGuide").hidden) loadThorax();
+  });
   document.addEventListener("freeze", pauseBreathing);
   window.addEventListener("pagehide", pauseBreathing);
   draw();
@@ -1083,7 +1138,7 @@ let academyLoaded = false;
 async function ensureSpineAtlas() {
   if (spineAtlas) return spineAtlas;
   if (!spineLoadPromise) {
-    spineLoadPromise = import("./spine3d.js").then(({ createSpineAtlas, SPINE_VERTEBRAE }) => {
+    spineLoadPromise = import("./spine3d.js?v=20261222_m96").then(({ createSpineAtlas, SPINE_VERTEBRAE }) => {
       spineVertebraeList = SPINE_VERTEBRAE;
       if ($("#spineGallery")) {
         spineAtlas = createSpineAtlas($("#spineGallery"), {
@@ -1190,18 +1245,32 @@ function initHeroSpineTrigger() {
   if (location.hash.startsWith("#spine")) routeStudioHash();
 }
 
-function renderAcademy(data) {
+function renderAcademy(data, museum) {
   const root = $("#academy");
   if (!data || root?.getAttribute("aria-busy") !== "true") return;
-  $("#academyPosture").append(plate("spine_symmetry", data.observation.alt_vi));
+  museum.mountPlate($("#academyPosture"));
+  // The portal is populated asynchronously, after the browser resolves hashes.
+  // Align direct links once the font and all buttons have their final metrics.
+  const anchor = $("#anatomy");
+  const header = $(".topbar");
+  const updateInset = () => anchor.style.setProperty("--atlas-top", Math.ceil(header.getBoundingClientRect().height + 28) + "px");
+  updateInset();
+  new ResizeObserver(updateInset).observe(header);
+  document.fonts.ready.then(() => requestAnimationFrame(() => {
+    if (["#anatomy","#secExplore"].includes(location.hash)) {
+      updateInset();
+      anchor.scrollIntoView({behavior:"instant",block:"start"});
+    }
+  }));
 
   for (const item of data.spine) {
     const row = el("details");
+    row.setAttribute("name","atlas-questions");
     row.append(el("summary", null, item.title), el("p", null, item.body));
     $("#academySpine").append(row);
   }
   initBreathGuide(data.breathing);
-  initTraining(data.exercises);
+  initTraining(data.exercises, museum);
   const studio = $("#studio");
   const menu = $("#academyMoves");
   const stage = $("#exerciseStage");
@@ -1233,6 +1302,9 @@ function renderAcademy(data) {
     const scene = el("section", "exercise-scene");
     const caption = el("div", "exercise-caption");
     caption.append(el("h2", null, move.title), el("p", null, move.focus), el("p", "breath-hint", move.breath));
+    const orbitLink = el("a", "gate-link", "Xoay và tua động tác ↗");
+    orbitLink.href = "#training/balance/" + move.id;
+    caption.append(orbitLink);
     scene.append(plate(art[i], move.title), caption);
     stage.append(scene);
   }
@@ -1268,7 +1340,7 @@ async function initPortalContent(resetPage = false) {
     const res = await fetch(portalUrl, IS_STATIC_PAGES ? undefined : { cache: "no-store" });
     if (res.ok) {
       state.portalData = await res.json();
-      renderAcademy(state.portalData.academy);
+      renderAcademy(state.portalData.academy, await import("./museum.js?v=20261222_m96"));
       const isLive = state.portalData.explore_source_type === "hybrid_live_rss";
       if (exploreBadge) {
         exploreBadge.textContent = state.portalData.explore_source_label || "Cẩm nang Cột sống PoseBalance (Sẵn sàng)";
@@ -1912,8 +1984,8 @@ function setTab1StepUi(step) {
   if (loop) {
     const video = $("#t1AnatomyVideo");
     const ref = $("#t1PoseStill");
-    const plate = ["", "pose_front", "spine_symmetry", "pose_side", "pose_bend", "pose_gait"][s];
-    ref.src = `/assets/mannequin_3d/${plate}_3d.webp`;
+    const plate = ["", "front", "back", "side", "bend", "gait"][s];
+    ref.src = `/assets/atlas_m9/${plate}.webp?v=20261222_m96`;
     ref.alt = loop.deg;
     video.pause();
     $("#t1RearReference")?.classList.toggle("is-hidden", Boolean(loop.path));
@@ -3231,7 +3303,8 @@ function syncTab3Config() {
       cobb_uncertainty_deg: state.cobbUncertaintyDeg,
       film_scope_status: state.filmScopeStatus,
       use_calibrator: useCalib,
-      advisory_acknowledged: Boolean(state.cobbAdvisoryAcknowledged)
+      advisory_acknowledged: Boolean(state.cobbAdvisoryAcknowledged),
+      debug_timing: new URLSearchParams(location.search).get("debug") === "1"
     }));
   }
 }
@@ -3281,37 +3354,101 @@ async function startTab3Cam() {
     repDownload.classList.toggle("is-hidden", !debug);
     repDownload.disabled = true;
     const repEvents = [];
+    const timingRows = [];
+    let pendingTiming = null;
+    let lastSampledAt;
+    let lastBadge = null;
     let repCaptureProfile;
     const jpegPaths = {};
     const fallbackReasons = {};
     let checkpointSignature = "";
     const evidence = $("#t3EvidenceJson");
     let lastRep, soundedTotal = 0, soundedWrong = 0;
+    const stats = (values) => {
+      if (!values.length) return { n: 0 };
+      const sorted = [...values].sort((a, b) => a - b);
+      const median = (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2;
+      const mean = sorted.reduce((sum, value) => sum + value, 0) / sorted.length;
+      return { n: sorted.length, median_ms: median, mean_ms: mean, p95_ms: sorted[Math.ceil(0.95 * sorted.length) - 1] };
+    };
+    const trackSettings = v.srcObject?.getVideoTracks?.()[0]?.getSettings?.() || {};
+    const dimensions = [v.videoWidth, v.videoHeight];
+    const exerciseId = Number($("#t3ExerciseSelect").value);
+    const buildTab3Report = () => {
+      const stageKeys = [
+        "encode_ms", "capture_admission_ms", "capture_draw_ms", "capture_snapshot_ms",
+        "worker_roundtrip_ms", "worker_draw_ms", "jpeg_ms", "wire_and_server_ms",
+        "decode_ms", "pose_ms", "pose_prepare_ms", "pose_inference_ms", "pose_post_ms",
+        "calib_ms", "rules_ms", "browser_ui_ms", "paint_wait_ms", "paint_first_raf_ms", "paint_second_raf_gap_ms",
+      ];
+      const measure = (key, frames = timingRows) => stats(frames.map((item) => item[key]).filter(Number.isFinite));
+      const tail = timingRows.filter((item) => Number.isFinite(item.capture_to_paint_proxy_ms))
+        .sort((a, b) => b.capture_to_paint_proxy_ms - a.capture_to_paint_proxy_ms)
+        .slice(0, Math.ceil(timingRows.length * 0.05));
+      const accepted = timingRows.filter(item => item.accepted);
+      const fullPathFrames = accepted.filter(item => item.full_path);
+      return {
+        browser: navigator.userAgent,
+        exercise_id: exerciseId,
+        baseline_badge: lastBadge,
+        capture_period_ms: capturePeriod,
+        dimensions,
+        camera_settings: { width: trackSettings.width, height: trackSettings.height, fps: trackSettings.frameRate },
+        jpeg_paths: Object.keys(jpegPaths),
+        jpeg_path_counts: jpegPaths,
+        jpeg_fallback_reasons: fallbackReasons,
+        measurement: "Before webcam canvas sampling to second animation-frame callback after Tab 3 UI update",
+        frame_counts: {
+          total: timingRows.length,
+          pose_detected: timingRows.filter((item) => item.pose_detected).length,
+          quality_accepted: timingRows.filter((item) => item.accepted).length,
+          paused_for_ack: timingRows.filter((item) => item.paused_for_ack).length,
+          full_path_frames: fullPathFrames.length,
+        },
+        capture_to_paint_proxy: measure("capture_to_paint_proxy_ms"),
+        quality_accepted_proxy: measure("capture_to_paint_proxy_ms", accepted),
+        full_path_proxy: measure("capture_to_paint_proxy_ms", fullPathFrames),
+        capture_interval: measure("capture_interval_ms"),
+        server: measure("server_ms"),
+        stages: Object.fromEntries(stageKeys.map((key) => [key, measure(key)])),
+        slowest_five_percent: Object.fromEntries(stageKeys.map((key) => [key, measure(key, tail)])),
+        rep_events: repEvents,
+        rows: timingRows,
+      };
+    };
     $("#t3RepCounter").textContent = "Rep 0/10 · đúng 0 · sai 0";
     repDownload.onclick = () => {
-      const report = { browser: navigator.userAgent, exercise_id: Number($("#t3ExerciseSelect").value),
-        capture_period_ms: capturePeriod, dimensions: [v.videoWidth, v.videoHeight],
-        jpeg_paths: Object.keys(jpegPaths), jpeg_path_counts: jpegPaths,
-        jpeg_fallback_reasons: fallbackReasons, rep_events: repEvents };
+      const report = buildTab3Report();
       const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
       const link = document.createElement("a");
       link.href = url;
-      link.download = `posebalance-tab3-squats-${new Date().toISOString().replaceAll(":", "-")}.json`;
+      const exId = report.exercise_id;
+      link.download = `posebalance-tab3-ex${exId}-${new Date().toISOString().replaceAll(":", "-")}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
     const ws = new WebSocket(wsUrl("/ws/tab3/coach"));
     state.t3Ws = ws;
-    ws.onopen = () => { syncTab3Config(); $("#t3FinishSetBtn").disabled = false; };
+    ws.onopen = () => { if (state.t3Ws !== ws) return; syncTab3Config(); $("#t3FinishSetBtn").disabled = false; };
     ws.onmessage = async (ev) => {
       if (state.t3Ws !== ws) return;
-      state.t3Busy = false;
+      const receivedAt = performance.now();
       const msg = JSON.parse(ev.data);
+      if (msg.type === "error") {
+        pendingTiming = null;
+        state.t3Busy = false;
+        return;
+      }
       if (msg.type === "set_summary" && msg.set_summary) {
+        stopTab3Cam();
         await showSetSummary(msg.set_summary);
         return;
       }
       if (msg.type !== "tab3_frame") return;
+      state.t3Busy = false;
+      const timingSample = debug ? pendingTiming : null;
+      pendingTiming = null;
+      lastBadge = msg.baseline_badge || lastBadge;
       const safety = [msg.safety, msg.coach].find(s => s?.exercise_locked || s?.forward_blocked);
       if (safety) {
         state.t3SafetyStop = safety.notice || "Đã dừng hướng dẫn vì điều kiện an toàn. Hãy kiểm tra lại hồ sơ.";
@@ -3345,7 +3482,6 @@ async function startTab3Cam() {
           lastRep = msg.coach.total_reps;
           repEvents.push({ timestamp_ms: Date.now(), total: lastRep, correct: msg.coach.correct_reps,
             wrong: msg.coach.wrong_reps, checkpoints: msg.coach.checkpoints, jpeg_path: repCaptureProfile?.jpeg_path });
-          repDownload.disabled = false;
         }
         $("#t3FsmBadge").textContent = friendlyFsm(msg.coach.fsm_state);
         $("#t3AngleReadout").textContent = `${Number(msg.coach.observable_2d_angle_deg).toFixed(1)}°`;
@@ -3362,16 +3498,58 @@ async function startTab3Cam() {
           list.append(li);
         }
       }
+      if (debug && timingSample && Number.isFinite(timingSample.sampledAt) && !document.hidden) {
+        const drawnAt = performance.now();
+        const row = {
+          ...timingSample.captureProfile,
+          server_ms: msg.latency_ms,
+          capture_interval_ms: Number.isFinite(lastSampledAt) ? timingSample.sampledAt - lastSampledAt : undefined,
+          encode_ms: timingSample.sentAt - timingSample.sampledAt,
+          wire_and_server_ms: receivedAt - timingSample.sentAt,
+          browser_ui_ms: drawnAt - receivedAt,
+          decode_ms: msg.stage_ms?.decode,
+          pose_ms: msg.stage_ms?.pose,
+          pose_prepare_ms: msg.stage_ms?.pose_prepare,
+          pose_inference_ms: msg.stage_ms?.pose_inference,
+          pose_post_ms: msg.stage_ms?.pose_post,
+          calib_ms: msg.stage_ms?.calib,
+          rules_ms: msg.stage_ms?.rules,
+          accepted: qg.accepted === true,
+          pose_detected: Boolean(msg.pose_frame),
+          paused_for_ack: Boolean(msg.coaching_paused_for_ack),
+          full_path: Boolean(qg.accepted === true && msg.pose_frame && msg.coach &&
+            !msg.coaching_paused_for_ack && Number.isFinite(msg.stage_ms?.calib) &&
+            Object.keys(msg.angles_deg || {}).length === 9),
+          fsm_state: msg.coach?.fsm_state || null,
+          total_reps: msg.coach?.total_reps ?? null,
+          reasons: qg.rejection_reasons || [],
+        };
+        lastSampledAt = timingSample.sampledAt;
+        timingRows.push(row);
+        repDownload.disabled = false;
+        requestAnimationFrame(() => {
+          const firstRafAt = performance.now();
+          requestAnimationFrame(() => {
+            if (document.hidden) return;
+            const paintedAt = performance.now();
+            row.capture_to_paint_proxy_ms = paintedAt - timingSample.sampledAt;
+            row.paint_wait_ms = paintedAt - drawnAt;
+            row.paint_first_raf_ms = firstRafAt - drawnAt;
+            row.paint_second_raf_gap_ms = paintedAt - firstRafAt;
+          });
+        });
+      }
       if (evidence.closest("details")?.open) evidence.textContent = JSON.stringify(msg, null, 2);
       if (msg.trigger_finish && msg.set_summary) {
         stopTab3Cam();
         await showSetSummary(msg.set_summary);
       }
     };
-    ws.onclose = stopTab3Cam;
+    ws.onclose = () => { if (state.t3Ws === ws) stopTab3Cam(); };
     state.t3Timer = setInterval(async () => {
-      if (!state.t3Ws || state.t3Ws.readyState !== WebSocket.OPEN || state.t3Busy || !jpegCapture.hasFreshFrame()) return;
+      if (state.t3Ws !== ws || ws.readyState !== WebSocket.OPEN || state.t3Busy || !jpegCapture.hasFreshFrame()) return;
       state.t3Busy = true;
+      const sampledAt = performance.now();
       const captured = await jpegCapture.capture().catch(() => null);
       if (state.t3Ws !== ws) return;
       if (captured && ws.readyState === WebSocket.OPEN) {
@@ -3380,6 +3558,7 @@ async function startTab3Cam() {
           const { jpeg_path: path, jpeg_fallback_reason: reason } = captured.profile;
           jpegPaths[path] = (jpegPaths[path] ?? 0) + 1;
           if (reason) fallbackReasons[reason] = (fallbackReasons[reason] ?? 0) + 1;
+          pendingTiming = { sampledAt, sentAt: performance.now(), captureProfile: captured.profile };
         }
         ws.send(captured.blob);
       } else state.t3Busy = false;
@@ -3432,6 +3611,10 @@ $("#t3FinishSetBtn").addEventListener("click", () => {
 });
 
 async function showSetSummary(summary) {
+  const download = $("#t3DebugRepDownload");
+  const summaryDownload = $("#t3SummaryDownload");
+  summaryDownload.classList.toggle("is-hidden", download.disabled || download.classList.contains("is-hidden"));
+  summaryDownload.onclick = download.onclick;
   $("#sumReps").textContent = String(summary.total_reps ?? 0);
   $("#sumPeaks").textContent = `${Number(summary.peak_left_deg ?? 0).toFixed(1)}° / ${Number(summary.peak_right_deg ?? 0).toFixed(1)}°`;
   $("#sumAsym").textContent = `${Number(summary.asymmetry_pct ?? 0).toFixed(1)}%`;
@@ -3553,7 +3736,7 @@ function revealPortalSections() {
   if (!portal || !window.IntersectionObserver || !window.matchMedia) return;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   if (motion.matches) return;
-  const sections = portal.querySelectorAll("#community, #secNews, #secFaq, #secResearch, .spinal-node");
+  const sections = portal.querySelectorAll("#community, #secNews, #secFaq, #secDemo, .spinal-node");
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
@@ -3601,14 +3784,41 @@ function initPortalHud() {
       else link?.removeAttribute("aria-current");
     }
   }, {rootMargin:"-25% 0px -60% 0px"});
-  links.forEach(link => active.observe(document.querySelector(link.hash)));
+  // Only in-page sections participate in scroll tracking. Dialog routes use hashes too.
+  for (const link of links) {
+    const section = document.getElementById(link.hash.slice(1));
+    if (section && portal.contains(section) && !section.closest("dialog")) active.observe(section);
+  }
 }
 initPortalHud();
+
+function routeResearch() {
+  const dlg = $("#researchDialog");
+  if (!dlg) return;
+  if (location.hash === "#research") {
+    if (isWorkspaceVisible()) openPortal();
+    if (!dlg.open) dlg.showModal();
+    dlg.scrollTop = 0;
+  } else if (dlg.open) {
+    dlg.close();
+  }
+}
+$("#researchBack")?.addEventListener("click", () => {
+  history.replaceState(null, "", location.pathname + location.search);
+  routeResearch();
+});
+$("#researchDialog")?.addEventListener("cancel", (e) => {
+  e.preventDefault();
+  history.replaceState(null, "", location.pathname + location.search);
+  routeResearch();
+});
+window.addEventListener("hashchange", routeResearch);
+routeResearch();
 
 function routeTraining() {
   const room = $("#training");
   if (!room || !academyLoaded) return;
-  const match = /^#training(?:\/(gym|core|balance|breath))?$/.exec(location.hash);
+  const match = /^#training(?:\/(gym|core|balance|breath)(?:\/(\d+))?)?$/.exec(location.hash);
   const legacy = { "#breathGuide":"breath", "#movement":"balance" }[location.hash];
   if (!match && !legacy) {
     if (room.open) {
@@ -3621,61 +3831,109 @@ function routeTraining() {
   }
   if (isWorkspaceVisible()) openPortal();
   if (!room.open) room.showModal();
-  chooseTraining(legacy || match[1] || "breath");
+  chooseTraining(legacy || match[1] || "balance", Number(match?.[2]));
 }
 
 let chooseTraining = () => {};
-function initTraining(moves) {
+function initTraining(moves, {mountPlate, catalog, describe}) {
+  const atlas = $("#trainingAtlas");
+  const showFigure = mountPlate(atlas, true);
   const room = $("#training"), video = $("#trainingVideo"), image = $("#trainingImage");
   const demo = $("#trainingDemo"), choices = $("#trainingChoices");
   const groups = {
+    balance: [2, 1, 3, 4, 5, 6],
+    core: [7,8,9,3,6],
+    gym: [3,6,5,10,11],
     breath: [],
-    gym: [6,3],
-    core: [3,6],
-    balance: [2,1]
   };
-  const posters = {1:"ex1_arm_abduction",2:"ex2_arm_vw",3:"ex3_elevated_pushup",6:"ex6_squat"};
-  const labels = {1:"Dang tay",2:"Tay V–W",3:"Chống đẩy cao",6:"Squat"};
+  const lessons = {
+    balance: {
+      title: "Mục đích & nguyên lý đối xứng (Tập phục hồi)",
+      body: "Cân bằng lực hai bên vai, hông và chân qua biên độ chậm có kiểm soát. Ưu tiên chất lượng chuyển động hơn số lần lặp; tuyệt đối tránh vặn xoắn cột sống sâu.",
+    },
+    core: {
+      title: "Mục đích & bảo vệ trục (Cơ lõi)",
+      body: "Cơ lõi khỏe giữ cho vùng thắt lưng ổn định như một đai đỡ tự nhiên khi tay chân di chuyển. Luôn giữ ngực mở, thở đều và không để võng lưng dưới.",
+    },
+    gym: {
+      title: "Mục đích & sức mạnh cân đối (Gym)",
+      body: "Rèn sức bền và sức mạnh toàn thân bằng trọng lượng cơ thể với quỹ đạo hai bên giống nhau. Dừng sớm nếu một bên vai hoặc hông bắt đầu lệch rõ.",
+    },
+  };
+  const labels = {
+    1: "Dang tay",
+    2: "Tay V–W",
+    3: "Chống đẩy cao",
+    4: "Dang chân",
+    5: "Chùng chân",
+    6: "Squat",
+  };
   const buttons = [...room.querySelectorAll("[data-style]")];
   let current, group;
   function still() {
     video.pause();
     video.hidden = true;
     image.hidden = false;
-    demo.textContent = "Xem chuyển động";
+    demo.textContent = "Xem riêng video";
+    if (video.hasAttribute("src")) {
+      video.removeAttribute("src");
+      video.load();
+    }
+    $("#trainingArt").hidden = true;
+    atlas.hidden = false;
   }
   function pick(id) {
-    current = moves.find(m => m.id === id);
+    current = moves.find(m => m.id === id) || {id, title:catalog[id][0], alt_vi:catalog[id][0]};
+    current = {...current, media_url: `/assets/atlas_m9/m${id}-0.webm?v=20261222_m96`};
+    demo.hidden = false;
+    $("#trainingCoach").hidden = group !== "balance";
+    describe(id, group);
     still();
-    video.removeAttribute("src");
-    video.load();
     for (const button of choices.children) button.setAttribute("aria-pressed", String(+button.value === id));
-    image.src = `/assets/training/${posters[id]}.webp`;
+    image.src = `/assets/atlas_m9/m${id}-0.webp?v=20261222_m96`;
+    showFigure(id);
     image.alt = current.alt_vi;
-    video.setAttribute("aria-label",current.alt_vi);
+    video.setAttribute("aria-label", current.alt_vi);
     $("#trainingName").textContent = current.title;
     $("#trainingFocus").textContent = group === "core" ? "Cơ lõi · Giữ trục thân" :
-      group === "gym" ? "Gym · Không dùng tạ" : "Đối xứng · Phối hợp hai tay";
-    $("#trainingHint").textContent = group === "core" ? current.focus : current.breath;
+      group === "gym" ? "Gym · Không dùng tạ" : "Tập phục hồi · Đối xứng hai bên";
+    $("#trainingHint").textContent = current.focus || "";
+    const lesson = lessons[group] || lessons.balance;
+    const lt = $("#trainingLessonTitle"), lb = $("#trainingLessonBody");
+    if (lt) lt.textContent = lesson.title;
+    if (lb) lb.textContent = lesson.body;
   }
-  chooseTraining = key => {
+  chooseTraining = (key, id) => {
     pauseBreathing();
     still();
     group = key;
     const breathing = key === "breath";
     room.dataset.group = key;
-    for (const b of buttons) b.setAttribute("aria-pressed",String(key === b.dataset.style));
+    for (const b of buttons) {
+      const selected = key === b.dataset.style;
+      b.tabIndex = selected ? 0 : -1;
+      b.setAttribute("aria-selected",String(selected));
+      b.setAttribute("aria-pressed",String(selected));
+    }
     $("#breathGuide").hidden = !breathing;
     $("#trainingExercise").hidden = breathing;
     choices.replaceChildren();
     for (const id of groups[key]) {
-      const button = el("button",null,labels[id]);
+      const button = el("button",null,labels[id] || catalog[id][0]);
       button.value = id;
       button.onclick = () => pick(id);
       choices.append(button);
     }
-    if (!breathing) pick(groups[key][0]);
+    if (!breathing) pick(groups[key].includes(id) ? id : groups[key][0]);
     room.scrollTop = 0;
+  };
+  room.querySelector(".training-options").onkeydown = e => {
+    const i = buttons.indexOf(e.target);
+    const next = {ArrowLeft:i+3,ArrowUp:i+3,ArrowRight:i+1,ArrowDown:i+1,Home:0,End:3}[e.key];
+    if (i < 0 || next === undefined) return;
+    e.preventDefault();
+    buttons[next % 4].focus();
+    buttons[next % 4].click();
   };
   buttons.forEach(b => b.onclick = () => {
     if (group === b.dataset.style) return;
@@ -3683,7 +3941,7 @@ function initTraining(moves) {
     chooseTraining(b.dataset.style);
   });
   demo.onclick = () => {
-    if (!video.paused) return video.pause();
+    if (!video.hidden) return still();
     // Pages already rewrites each URL relative to the project subdirectory.
     if (!video.hasAttribute("src")) video.src = current.media_url;
     const selected = current;
@@ -3696,10 +3954,12 @@ function initTraining(moves) {
   video.onplaying = () => {
     if (!room.open || group === "breath" || document.hidden) return still();
     image.hidden = true;
+    atlas.hidden = true;
+    $("#trainingArt").hidden = false;
     video.hidden = false;
-    demo.textContent = "Tạm dừng";
+    demo.textContent = "Về các góc nhìn";
   };
-  video.onpause = () => { if (!video.hidden) demo.textContent = "Tiếp tục"; };
+  video.onpause = () => { if (!video.hidden) still(); };
   document.addEventListener("visibilitychange",()=>{if(document.hidden) video.pause();});
   window.addEventListener("pagehide",()=>video.pause());
   function leave() {
@@ -3710,6 +3970,7 @@ function initTraining(moves) {
   $("#trainingBack").onclick = leave;
   room.querySelector(".all-moves").onclick = e => { studioOpener = e.currentTarget; };
   $("#trainingCoach").onclick = () => {
+    if (group !== "balance" || !groups.balance.includes(current?.id)) return;
     leave();
     setTab3Step("setup");
     $("#t3ExerciseSelect").value = String(current.id);

@@ -1,0 +1,239 @@
+// Native playback keeps the web UI independent of GPU support and per-frame skinning.
+import {regions} from "./anatomy.js?v=20261222_m96";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const views = ["Chính diện", "Sau lưng", "Nghiêng", "Cúi 90°"];
+const stills = ["front","back","side","bend"];
+const buttons = list => list.map((v,i)=>'<button type="button" data-index="'+i+'">'+v+'</button>').join("");
+const asset = name => new URL("./assets/atlas_m9/"+name+"?v=20261222_m96",import.meta.url).href;
+
+export function mountPlate(host, training = false) {
+  host.classList.add("atlas");
+  host.dataset.renderer="m96-vp9-webp";
+  const labels=training ? ["Góc mẫu","Góc đối diện","Góc chéo"] : views;
+  host.innerHTML = `
+    <div class="angles" role="group" aria-label="Góc nhìn">${buttons(labels)}</div>
+    <div class="specimen" tabindex="0" role="group" aria-label="Dùng phím trái phải để đổi góc nhìn">
+      <figure><img class="atlas-poster" alt=""><video hidden muted playsinline loop preload="none" class="atlas-motion"></video></figure>
+      <span role="status"></span>
+    </div>
+    <div class="orbit">
+      <button class="play"></button><button class="slow" aria-label="Đổi tốc độ">0.5×</button>
+      <button class="turn" aria-expanded="false">${training?"Tua":"Xoay 360°"}</button>
+      <button class="reset" aria-label="Đặt lại góc nhìn">↺</button>
+    </div>
+    <div class="angles adjust" hidden><input type="range" aria-label="${training?"Tiến độ động tác":"Góc xoay"}" max="1000" value="0"><output></output></div>
+    <small class="legend"><b class="pace"></b><a target="_blank" rel="noopener" hidden>Écorché · CC BY-SA ↗</a></small>`;
+  const $ = s=>host.querySelector(s);
+  const stage=$(".specimen"), poster=$("img"), film=$("video"), play=$(".play"), slow=$(".slow");
+  const turn=$(".turn"), adjust=$(".adjust"), scrub=$("input"), status=$('[role="status"]');
+  const room=document.querySelector("#training"), note=document.querySelector("#atlasNote");
+  const credit=$(".legend a");
+  credit.href=new URL("./assets/atlas/credits.txt",import.meta.url);
+  let move=0, angle=0, visible=false, playing=!reduce.matches, rate=1, at=0, branch="", revision=0;
+  const name=()=>training?"m"+move+"-"+angle:"front";
+  const eligible=()=>visible && !document.hidden && !document.body.classList.contains("in-workspace")
+    && !host.closest("[hidden]") && (training ? room.open && move && !document.querySelector("dialog[open]:not(#training)") : !document.querySelector("dialog[open]"));
+  // Rest and turntable share one native decoder. Never use idle time as yaw.
+  let resting = !training && !reduce.matches;
+  function controls(){
+    play.textContent=playing?"Ⅱ Tạm dừng":training?"▶ Phát":"▶ Xoay";
+    play.setAttribute("aria-pressed",playing);
+    if (resting) {
+      play.textContent="Ⅱ Dừng hình";
+      play.setAttribute("aria-pressed","true");
+    }
+    slow.setAttribute("aria-pressed",rate===.5);
+    slow.textContent=rate===.5?"1×":"0.5×";
+    turn.setAttribute("aria-expanded",!adjust.hidden);
+    $(".angles").querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",!branch && i===angle));
+    scrub.value=Math.round(at*1000);
+    $("output").textContent=Math.round(at*(training?100:360))+(training?"%":"°");
+  }
+  function unload(){
+    revision++;
+    film.hidden=true;
+    poster.hidden=false;
+    if(film.hasAttribute("src")){
+      film.pause();
+      film.removeAttribute("src");
+      film.preload="none";
+      film.load();
+    }
+  }
+  function fallback(){
+    unload();
+    playing=false;resting=false;
+    status.textContent="Đang xem ảnh tĩnh. Nhấn phát để thử lại.";
+    controls();
+  }
+  function sync(){
+    if(!eligible()) { unload(); return; }
+    if(branch) return;
+    if(!playing && !resting) {
+      if(training && at>0 && !film.hasAttribute("src")) load();
+      return;
+    }
+    if(!film.hasAttribute("src")) load();
+    const id=revision;
+    film.play().catch(e=>{if(id===revision && e.name!=="AbortError")fallback()});
+  }
+  function load(){
+    status.textContent="";
+    // Seeking a paused clip has no play() call to override preload="none".
+    // Only the visible angle should fetch a frame, including in reduced motion.
+    film.preload="auto";
+    const id=++revision;
+    film.onloadedmetadata=()=>{
+      if(id!==revision)return;
+      if(!resting && at>0)film.currentTime=at*film.duration;
+      film.playbackRate=rate;
+    };
+    film.onloadeddata=film.onseeked=()=>{
+      if(id!==revision || film.readyState<2 || film.seeking)return;
+      film.hidden=false;
+      poster.hidden=true;
+    };
+    film.onerror=()=>{if(id===revision)fallback()};
+    film.src=asset((resting?stills[angle]+"-rest":name())+".webm");
+    film.load();
+  }
+  film.ontimeupdate=()=>{
+    if(!resting && !film.hidden && film.duration && !film.seeking){
+      at=film.currentTime/film.duration;
+      if(!adjust.hidden)controls();
+    }
+  };
+  function picture(){
+    const key=training?name():branch||stills[angle];
+    poster.alt=training?catalog[move][0]+" · "+labels[angle]:branch?$(".pace").textContent:views[angle];
+    film.setAttribute("aria-label",training || resting ? poster.alt : "Toàn thân xoay 360°");
+    poster.src=asset(key+".webp");
+    credit.hidden=!branch;
+    if(!branch)$(".pace").textContent=training?"Minh họa chuyển động · "+catalog[move][0]:"Minh họa tư thế · PoseBalance";
+    if(!training)note.textContent=angle===3?
+      "Quan sát hai bên lưng khi cúi. Hình này không đo độ gồ hay góc Cobb.":
+      "So hai bên cơ thể từ nhiều góc. Webcam không đo được góc Cobb.";
+    status.textContent="";
+    controls();
+  }
+  function select(i){
+    if(training && film.duration && !film.seeking)at=film.currentTime/film.duration;
+    unload();
+    branch="";
+    angle=i;
+    if(!training){resting=i!==3 && !reduce.matches;playing=false;at=[0,.5,.25,0][i]}
+    adjust.hidden=true;
+    picture();
+    sync();
+  }
+  $(".angles").onclick=e=>{if(e.target.matches("button"))select(+e.target.dataset.index)};
+  let origin=null;
+  stage.onpointerdown=e=>{
+    if(!e.isPrimary || e.button!==0)return;
+    stage.setPointerCapture(e.pointerId);
+    origin=e.clientX;
+  };
+  stage.onpointercancel=()=>{origin=null};
+  stage.onpointerup=e=>{
+    if(!e.isPrimary || origin===null)return;
+    const dx=e.clientX-origin;
+    origin=null;
+    if(Math.abs(dx)>30)select((angle+(dx<0?1:-1)+labels.length)%labels.length);
+  };
+  stage.onkeydown=e=>{
+    if(!["ArrowLeft","ArrowRight"].includes(e.key))return;
+    e.preventDefault();
+    select((angle+(e.key==="ArrowRight"?1:-1)+labels.length)%labels.length);
+  };
+  play.onclick=()=>{
+    if(resting){resting=false;unload();controls();return}
+    playing=!playing;
+    if(!playing)film.pause();
+    else if(!training){angle=0;branch="";picture()}
+    controls();sync();
+  };
+  slow.onclick=()=>{rate=rate===1?.5:1;film.playbackRate=rate;controls()};
+  turn.onclick=()=>{
+    if(!training && (resting || branch || angle!==0)){
+      resting=false;unload();branch="";angle=0;playing=true;picture();sync();
+    }
+    adjust.hidden=!adjust.hidden;controls();if(!adjust.hidden)scrub.focus()};
+  scrub.oninput=()=>{
+    if(resting){resting=false;unload()}
+    playing=false;
+    film.pause();
+    at=Math.min(.999,+scrub.value/1000);
+    if(!training){angle=0;branch="";picture()}
+    if(!film.hasAttribute("src"))load();
+    else if(film.duration) film.currentTime=at*film.duration;
+    controls();
+  };
+  function start(id){
+    unload();move=id;angle=0;branch="";at=0;rate=1;
+    adjust.hidden=true;playing=training&&!reduce.matches;resting=!training&&!reduce.matches;
+    picture();sync();
+  }
+  $(".reset").onclick=()=>start(move);
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(stage);
+  const observer=new MutationObserver(sync);
+  observer.observe(document.body,{attributeFilter:["class"]});
+  for(const e of [...document.querySelectorAll("dialog"),host,host.parentElement])
+    observer.observe(e,{attributeFilter:["open","hidden"]});
+  document.addEventListener("visibilitychange",sync);
+  window.addEventListener("pagehide",unload);
+  window.addEventListener("pageshow",sync);
+  reduce.addEventListener("change",()=>{if(reduce.matches){playing=false;resting=false;unload();controls()}});
+  if(!training){
+    start(0);
+
+    const panel=document.querySelector("#atlasRegions"),branches=document.querySelector("#atlasBranches");
+    const link=document.querySelector("#atlasLink"),info=document.querySelector("#atlasInfo");
+    panel.innerHTML=buttons(regions.map(r=>r[0]));
+    function showRegion(i,preview){
+      const [,id,tip,items]=regions[i];
+      [...panel.children].forEach((b,k)=>b.setAttribute("aria-pressed",k===i));
+      document.querySelectorAll("#academySpine details").forEach(d=>d.open=false);
+      branches.innerHTML=buttons(items.map(r=>r[1]));
+      function choose(j,show){
+        const [tag,name,fibre,cue,view]=items[j];
+        [...branches.children].forEach((b,k)=>b.setAttribute("aria-pressed",j===k));
+        info.innerHTML="<p><strong>"+fibre+"</strong> · "+cue+"</p><p>"+tip+"</p>";
+        if(!show)return;
+        unload();playing=false;resting=false;branch="region"+tag;angle=0;at=0;adjust.hidden=true;
+        $(".pace").textContent=name+" · ";
+        picture();
+      }
+      choose(0,preview);
+      branches.onclick=e=>{if(e.target.matches("button"))choose(+e.target.dataset.index,true)};
+      link.textContent=id===null?"Khám phá 17 đốt sống ↗":"▶ Xem động tác · "+(id?catalog[id][0]:"Thở cơ hoành")+" ↗";
+      link.href=id===null?"#spine":"#training/"+(!id?"breath":id===10?"gym":id>6?"core":"balance")+(id?"/"+id:"");
+    }
+    panel.onclick=e=>{if(e.target.matches("button"))showRegion(+e.target.dataset.index,true)};
+    showRegion(0,false);
+  }
+  return start;
+}
+
+// Educational examples only. These IDs never extend the six server-side exercise IDs.
+// Title, prime movers, stabilizers, names, three cues, breathing, common error, principle.
+export const catalog = {
+  1:["Dang tay",[1],[2,5],"Delta","Cơ thang và cơ lõi","Đứng vững, buông tay|Nâng hai tay sang ngang|Hạ chậm cùng lúc","Thở ra khi nâng, hít vào khi hạ.","Nhún vai, nghiêng người.","So khoảng cách từ tai đến vai để nhận ra bên nhấc sớm."],
+  2:["Tay V–W",[1,2],[5],"Delta và cơ thang","Cơ bụng","Đặt hai tay hình W|Duỗi lên hình V trong tầm dễ chịu|Thu khuỷu về W","Thở ra khi vươn, hít vào khi thu.","Ưỡn sườn hoặc rướn cổ.","Theo dõi đường đi của hai khuỷu giúp nhận ra bên đi nhanh hơn."],
+  3:["Chống đẩy cao",[3,9,1],[5,6],"Ngực, tay sau và vai","Cơ lõi và mông","Chống hai tay lên mặt tựa chắc|Gập khuỷu, hạ thân theo một trục|Đẩy đều hai tay","Hít vào khi hạ, thở ra khi đẩy.","Võng lưng hoặc lệch vai.","Giữ sườn và chậu cùng di chuyển để thân không võng giữa hai điểm tựa."],
+  4:["Dang chân",[6],[5],"Mông nhỡ","Cơ bụng chéo","Đứng cạnh tay vịn chắc|Đưa một chân sang bên|Thu về và đổi chân","Thở ra khi dang, hít vào khi thu.","Nghiêng thân, nhấc hông.","So độ ngang của hai mào chậu khi đổi chân trụ."],
+  5:["Chùng chân",[7,6],[5,8],"Đùi trước và mông","Cơ lõi và đùi sau","Đứng hai chân rộng bằng hông|Bước tới, hạ chậu trong tầm kiểm soát|Đạp chân trước trở về rồi đổi bên","Hít vào khi hạ, thở ra khi đứng lên.","Gối đổ vào trong hoặc chậu xoay.","Quan sát gối đi theo hướng bàn chân thay vì cố xuống sâu."],
+  6:["Squat",[7,6],[5,8],"Đùi trước và mông","Cơ lõi và đùi sau","Chia đều lực dưới hai bàn chân|Đẩy hông ra sau, gập gối|Đứng lên với lưng ở tư thế tự nhiên","Hít vào khi hạ, thở ra khi đứng.","Nhấc gót, lệch hông hoặc gối khép.","Giữ áp lực hai bàn chân tương đương giúp nhận ra lúc dồn người sang một bên."],
+  7:["Dead Bug",[5],[6],"Cơ ngang bụng và cơ chéo","Cơ đa liên và mông","Nằm ngửa, nâng tay và co gối|Duỗi tay và chân đối diện trong tầm ngắn|Thu về, đổi bên","Thở ra khi duỗi, hít vào khi thu.","Võng thắt lưng hoặc nín thở.","Rút ngắn tầm duỗi nếu sườn nhấc lên. Tay chân càng xa thân càng khó giữ trục."],
+  8:["Bird-Dog",[6,5],[1,2],"Mông và cơ đa liên","Đai vai và cơ bụng","Chống hai tay và hai gối|Vươn tay và chân đối diện|Thu chậm về giữa rồi đổi bên","Thở ra khi vươn, hít vào khi thu.","Nâng chân quá cao, xoay chậu.","Thử giữ hai mào chậu ngang nhau khi thay đổi điểm tựa."],
+  9:["Side Plank chống gối",[5,6],[1],"Cơ chéo bụng, vuông thắt lưng và mông nhỡ","Vai","Nằm nghiêng, gập gối, khuỷu dưới vai|Nâng hông nhẹ trên cẳng tay và gối|Hạ chậm, đổi bên","Thở ra khi nâng, thở đều khi giữ.","Sụp vai, xoay ngực về trước.","Hai bên thân lần lượt chống lại lực kéo nghiêng. Không ép vào tầm gây khó chịu."],
+  10:["Trượt tay trên tường",[2],[1,5],"Cơ thang và cơ quanh bả vai","Vai và cơ lõi","Đứng tựa tường, hai khuỷu gập|Trượt hai tay lên vừa tầm|Hạ tay đồng thời","Thở ra khi nâng, hít vào khi hạ.","Rướn cằm hoặc ưỡn lưng.","So độ cao hai khuỷu mà không ép vai vào tường."],
+  11:["Cầu mông",[6,8],[5],"Mông và đùi sau","Cơ lõi","Nằm ngửa, co gối, đặt hai chân vững|Ấn đều bàn chân và nâng hông|Hạ chậu chậm","Thở ra khi nâng, hít vào khi hạ.","Ưỡn thắt lưng hoặc đẩy lệch bên.","So hai bên chậu để giữ chuyển động ở hông thay vì bẻ lưng."]
+};
+export function describe(id, group) {
+  const [,,,main,stabilizer,steps,breath,error,why]=catalog[id];
+  const pane=document.querySelector("#trainingCues");
+  pane.innerHTML=`<div class="key"><span>Chủ vận · ${main}</span><span>Ổn định · ${stabilizer}</span></div>
+    <ol>${steps.split("|").map(s=>"<li>"+s+"</li>").join("")}</ol>
+    <p>${breath} <b>Tránh</b> · ${error}</p>
+    <p>${why} ${group==="gym"?"Khởi đầu bằng bên yếu hơn, giữ biên độ hai bên giống nhau, dừng ngay khi vai/hông lệch rõ hoặc đau.":"So hai bên 1:1 trong tầm dễ chịu, không cố ép đối xứng."}</p>`;
+}

@@ -546,7 +546,25 @@ def test_breath_360_video_loop_and_pages_bundle(tmp_path: Path) -> None:
 
     for root, prefix in [(source, "/assets/"), (site, "./assets/")]:
         js = (root / "app.js").read_text(encoding="utf-8")
-        assert prefix + "mannequin_3d/breath_360_3d.webm" in js
+        # The archived 12 s loop still ships, but the live guide and room
+        # interpolate the same M9 plates from their phase clocks.
+        mirror = (root / "coach-mirror.js").read_text(encoding="utf-8")
+        room = (root / "breath-room.js").read_text(encoding="utf-8")
+        assert "mannequin_3d/breath_360_3d.webm" not in js + mirror + room
+        assert prefix + "atlas_m9/" in js
+        assert "./assets/atlas_m9/breath-" in mirror
+        assert "ribGuide?.preview" in js and "avatar.preview" in room
+        for view in ("front", "side"):
+            frames = []
+            for level in ("", "-1", "-2", "-3", "-4"):
+                name = f"assets/atlas_m9/breath-{view}{level}.webp"
+                data = (root / name).read_bytes()
+                assert data == (source / name).read_bytes()
+                image = cv2.imread(str(root / name), cv2.IMREAD_UNCHANGED)
+                assert image.shape == (1152, 1536, 4)
+                assert image[0, 0, 3] == 0
+                frames.append(data)
+            assert len(set(frames)) == 5
         assert "breathExpansionAt" in js
         assert "syncVideoToTime" in js
         assert "video.pause()" in js

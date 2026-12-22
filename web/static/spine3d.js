@@ -507,6 +507,9 @@ export function createSpineAtlas(mountEl,options={}){
   return {select,getSelected:()=>selected,setActive(flag){
     active=Boolean(flag);
     if(active) request();
-    else {cancelAnimationFrame(raf);raf=0;drag=null;velocity=0;}
+    else {
+      cancelAnimationFrame(raf);raf=0;drag=null;velocity=0;
+      mesh=previousAngle=undefined;hits=[];canvas.width=canvas.height=1;
+    }
   }};
 }

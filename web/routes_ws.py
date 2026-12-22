@@ -254,6 +254,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
     film_scope_status = "FULL_SPINE_OK"
     use_calibrator = True
     advisory_acknowledged = False
+    debug_timing = False
 
     ft1_sessions = registry.get_ft1_sessions()
     calibrator: WebAngleCalibratorOnnx | None = (
@@ -346,6 +347,9 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                         film_scope_status = str(data["film_scope_status"])
                     if "use_calibrator" in data:
                         use_calibrator = bool(data["use_calibrator"])
+                    debug_timing = data.get("debug_timing") is True
+                    if isinstance(runner, MediaPipeTasksRunner):
+                        runner.profile_stages = debug_timing
                     if "advisory_acknowledged" in data:
                         advisory_acknowledged = data["advisory_acknowledged"] is True
                     elif cobb_deg != prev_cobb:
@@ -388,6 +392,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                 continue
             t0 = perf_counter_ns()
             bgr = _decode_jpeg_bytes(raw_bytes)
+            decoded = perf_counter_ns()
             if bgr is None:
                 await websocket.send_json({"type": "error", "detail": "Invalid frame JPEG"})
                 continue
@@ -396,12 +401,36 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
             last_ts_ms = ts_ms
             t_sec = ts_ms / 1000.0
             pose_frame = runner.process_frame(bgr, frame_idx, ts_ms)
+            posed = perf_counter_ns()
             frame_idx += 1
+
+            def _build_stage_ms(calib_ms: float | None = None, rules_ns: int | None = None) -> dict[str, Any]:
+                if not debug_timing:
+                    return {}
+                pose_ms = (posed - decoded) / 1e6
+                stages: dict[str, Any] = {
+                    "decode": (decoded - t0) / 1e6,
+                    "pose": pose_ms,
+                    "rules": ((rules_ns if rules_ns is not None else perf_counter_ns()) - posed) / 1e6,
+                }
+                if calib_ms is not None:
+                    stages["calib"] = calib_ms
+                    stages["rules"] = max(0.0, stages["rules"] - calib_ms)
+                profile = getattr(runner, "last_stage_ms", None)
+                if profile is not None:
+                    prepare_ms, inference_ms = profile
+                    stages.update(
+                        pose_prepare=prepare_ms,
+                        pose_inference=inference_ms,
+                        pose_post=max(0.0, pose_ms - prepare_ms - inference_ms),
+                    )
+                return stages
 
             is_side = EXERCISE_META[exercise_id]["recommended_camera_deg"] == "90"
             qg = quality_gate.evaluate(bgr, pose_frame, domain="webcam_pose", side_profile=is_side).to_dict()
             if pose_frame is None or not qg.get("accepted", False):
-                latency_ms = (perf_counter_ns() - t0) / 1e6
+                finished = perf_counter_ns()
+                latency_ms = (finished - t0) / 1e6
                 await websocket.send_json(
                     {
                         "type": "tab3_frame",
@@ -414,12 +443,14 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                         "latency_ms": round(latency_ms, 3),
                         "use_calibrator": use_calibrator,
                         "baseline_badge": _badge_text(),
+                        **({"stage_ms": _build_stage_ms(rules_ns=finished)} if debug_timing else {}),
                     }
                 )
                 continue
 
             if coach.safety.get("coaching_paused_for_ack"):
-                latency_ms = (perf_counter_ns() - t0) / 1e6
+                finished = perf_counter_ns()
+                latency_ms = (finished - t0) / 1e6
                 await websocket.send_json(
                     {
                         "type": "tab3_frame",
@@ -446,10 +477,12 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                         "latency_ms": round(latency_ms, 3),
                         "use_calibrator": use_calibrator,
                         "baseline_badge": _badge_text(),
+                        **({"stage_ms": _build_stage_ms(rules_ns=finished)} if debug_timing else {}),
                     }
                 )
                 continue
 
+            t_calib0 = perf_counter_ns()
             joints = _pose_frame_to_joints17(pose_frame)
             if ft1_adapter is not None:
                 h_img, w_img = bgr.shape[:2]
@@ -460,6 +493,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                     latency_ms=0.0,
                     dimensions=(float(w_img), float(h_img)),
                 )
+                calib_ms = (perf_counter_ns() - t_calib0) / 1e6
                 active_angles = calibrated_angles9 if use_calibrator else raw_angles9
                 latency_ms = (perf_counter_ns() - t0) / 1e6
                 coach_out["latency_ms"] = float(latency_ms)
@@ -472,6 +506,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                 conf9 = coco17_joint_confidences_to_angles9(joints)
                 assert calibrator is not None
                 calibrated_angles9, calib_meta = calibrator.predict_step(raw_angles9, conf9, exercise_id=exercise_id)
+                calib_ms = (perf_counter_ns() - t_calib0) / 1e6
                 active_angles = calibrated_angles9 if (use_calibrator and not calib_meta.get("passthrough", False)) else raw_angles9
 
                 latency_ms = (perf_counter_ns() - t0) / 1e6
@@ -517,6 +552,10 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                     total_reps=coach.total_reps,
                 )
 
+            # FT-1 update includes its integrated FSM. End all clocks together.
+            finished = perf_counter_ns()
+            latency_ms = (finished - t0) / 1e6
+            coach_out["latency_ms"] = latency_ms
             await websocket.send_json(
                 {
                     "type": "tab3_frame",
@@ -540,6 +579,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                     "latency_ms": round(latency_ms, 3),
                     "use_calibrator": use_calibrator,
                     "baseline_badge": _badge_text(),
+                    **({"stage_ms": _build_stage_ms(calib_ms=calib_ms, rules_ns=finished)} if debug_timing else {}),
                 }
             )
     except WebSocketDisconnect:

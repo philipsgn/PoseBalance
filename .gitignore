@@ -21,6 +21,27 @@ exports/
 
 # Local notebook outputs, checkpoints and acceptance reports
 /results/
+/reports/
+/notebooks/*.ipynb
+**/.ipynb_checkpoints/
+*_report.json
+*_report.jsonl
+*_report.md
+*.docx
+*.pptx
+*.pdf
+
+# Additional local documentation. Existing tracked project docs remain tracked.
+/docs/**/*.md
+/docs/**/*.json
+/docs/**/*.xlsx
+/docs/**/*.csv
+
+# Offline atlas studies superseded by the Web M9.6 player
+/web/static/assets/atlas_m8/
+/web/static/assets/monograph/
+/web/static/assets/atlas/*
+!/web/static/assets/atlas/credits.txt
 
 # Submission documents kept locally for the supervisor
 /PoseBalance_Capstone_Proposal_EN.*

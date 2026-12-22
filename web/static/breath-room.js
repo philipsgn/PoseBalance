@@ -32,14 +32,15 @@ export class GuideTiming {
   }
 }
 
-export function openRoom({phases, createMirror, getVoice, staticPages}) {
+export function openRoom({phases, createMirror, getVoice, staticPages, initialPlate}) {
   const room = document.querySelector("#breathingRoom");
   if (room.open || document.hidden) return;
   const find = id => room.querySelector("#room" + id);
-  const model = find("Model"), mirror = find("Mirror"), play = find("Play");
+  const mirror = find("Mirror"), play = find("Play");
   const camera = find("Camera"), watch = find("Watch"), voice = find("Voice");
   const feedback = find("Feedback"), reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  const avatar = createMirror(find("Rig"),find("Mode"),reduce);
+  const avatar = createMirror(find("Rig"),find("Mode"),reduce,initialPlate);
+  initialPlate = null;
   const local = !staticPages && ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
   const lifetime = new AbortController();
   const listen = (target,name,fn) => target.addEventListener(name,fn,{signal:lifetime.signal});
@@ -67,7 +68,7 @@ export function openRoom({phases, createMirror, getVoice, staticPages}) {
     visible:"Đang thấy hai vai",
     raised:"Hai vai đang cao hơn lúc đầu. Bạn thử thả lỏng vai nhé."
   };
-  let start = null, elapsed = 0, phase = -1, tickTimer, muted = false;
+  let start = null, elapsed = 0, phase = -1, tickTimer, tickFrame, muted = false;
   let stream, socket, captureTimer, timeout, cameraVersion = 0, lastCue = "", lastSpoken = -Infinity;
   let ownSpeech = null, phaseDeadline = 0, stablePace = "", consecutive = 0;
   let spokenPace = "", lastMotionAt = 0;
@@ -184,7 +185,7 @@ export function openRoom({phases, createMirror, getVoice, staticPages}) {
     voice.title = useClips || !getVoice() ? "Giọng Việt dự phòng trên máy" : getVoice().name;
     voice.setAttribute("aria-pressed", String(!muted));
   }
-  let videoSuspended = false;
+
   function draw() {
     const seconds = (elapsed + (performance.now()-start)/1000) % cycle;
     let i = 0, t = seconds;
@@ -201,18 +202,12 @@ export function openRoom({phases, createMirror, getVoice, staticPages}) {
     if (find("Clock").textContent !== left) find("Clock").textContent = left;
     if (!reduce.matches) {
       const fraction = i === 0 ? t/p.seconds : i === 1 ? 1 : 1-t/p.seconds;
-      room.style.setProperty("--air", String((1-Math.cos(Math.PI*fraction))/2));
-      room.style.setProperty("--progress", String(seconds/cycle));
-      if (!find("Rig").hidden) {
-        if (!model.paused) model.pause();
-        videoSuspended = true;
-      } else if (model.readyState >= 2) {
-        if (Math.abs(model.currentTime-seconds) > .22) model.currentTime = seconds;
-        if (videoSuspended) model.play().catch(() => {});
-        videoSuspended = false;
-      }
+      find("Rig").style.setProperty("--air", String((1-Math.cos(Math.PI*fraction))/2));
+      room.querySelector(".room-track i").style.setProperty("--progress", String(seconds/cycle));
+      avatar.preview(true,true);
     }
-    tickTimer = setTimeout(draw, reduce.matches ? Math.max(20, Math.ceil((1-t%1)*1000)) : 80);
+    if(reduce.matches)tickTimer=setTimeout(draw,Math.max(20,Math.ceil((1-t%1)*1000)));
+    else tickFrame=requestAnimationFrame(draw);
   }
   function pause() {
     if (start !== null) {
@@ -224,16 +219,18 @@ export function openRoom({phases, createMirror, getVoice, staticPages}) {
       find("Clock").textContent = "";
     }
     if (socket) stopWatch("Đã dừng quan sát · chỉ xem gương");
+    room.classList.remove("is-breathing");
     clearTimeout(tickTimer);
-    model.pause();
+    cancelAnimationFrame(tickFrame);
     silence();
   }
   listen(play,"click", () => {
     if (start !== null) return pause();
     start = performance.now();
     phase = -1;
+    room.classList.add("is-breathing");
     play.textContent = "Tạm dừng";
-    if (!reduce.matches) model.play().catch(() => {});
+    avatar.preview();
     draw();
   });
   listen(reduce,"change",pause);
@@ -253,6 +250,7 @@ export function openRoom({phases, createMirror, getVoice, staticPages}) {
     socket = null;
     old?.close();
     avatar.reset();
+    if (!lifetime.signal.aborted) avatar.preview();
     clearPace();
     lastCue = "";
     watch.setAttribute("aria-pressed","false");
@@ -363,8 +361,6 @@ export function openRoom({phases, createMirror, getVoice, staticPages}) {
     if (room.open) room.close();
     audio.removeAttribute("src");
     audio.load();
-    model.removeAttribute("src");
-    model.load();
   }
   listen(find("Exit"),"click",leave);
   listen(room,"cancel", e => { e.preventDefault(); leave(); });
@@ -377,16 +373,15 @@ export function openRoom({phases, createMirror, getVoice, staticPages}) {
   find("Privacy").textContent = local
     ? "Bật theo dõi để Coach mô phỏng thân trên và quan sát chuyển động áo tại máy. Không ghi hình, không dùng mic. Không xác nhận kỹ thuật thở."
     : "Chỉ xem gương và tập theo mẫu. Theo dõi chuyển động cần chạy PoseBalance trên localhost. Không ghi hình, không dùng mic.";
-  model.src = model.dataset.source;
-  model.currentTime = 0;
   play.textContent = "Bắt đầu thở";
   find("Phase").textContent = "Sẵn sàng";
   find("Clock").textContent = "";
   find("Cue").textContent = "Ngồi thoải mái, thả lỏng vai. Bạn có thể thở theo nhịp riêng.";
-  room.style.setProperty("--air","0");
-  room.style.setProperty("--progress","0");
+  find("Rig").style.setProperty("--air","0");
+  room.querySelector(".room-track i").style.setProperty("--progress","0");
   voiceLabel();
   clearPace();
   room.showModal();
+  avatar.preview(true);
   say("Mình sẽ thở cùng bạn.");
 }
