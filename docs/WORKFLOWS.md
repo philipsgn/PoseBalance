@@ -477,7 +477,8 @@ All team tracks (**Member A**, **Member B**, **Member C**) and AI coding agents 
 | **Phase 5** | Web Platform (`web/` + `src/advisor/`), Academy & Solo Local `n = 1` (`20–30` deferred / `UNVERIFIED`) | **`BASELINE LOCKED` (`0d8d278`, `Branch 5C OPEN`)** | FastAPI + Vanilla JS + Academy 4-2-6 breathing pacer + 6 REHAB24-6 cards + GitHub Pages `_site/` (`237 passed, 0 failed, 9 skipped`, `6/6` Phase 4 locks); `Branch 5C` webcam `< 35 ms` gate remains `OPEN` |
 | **Phase 6** | Video/GIF-First Academy & Core Mobility UX (`Hybrid 2027`) | **`EXIT_GATE_PASSED`** | Embedded existing 10 `.webm` loops + generated `< 300 KB` offline 360° breathing & early-sign loops (`AcademyMediaSlot` + `IntersectionObserver` + `prefers-reduced-motion` + `_site/` parity) |
 | **Phase 7** | AI Model Finetune & Calibration v2 | **`IN_PROGRESS`** | Close `Branch 5C` latency, Tab 3 Cross-View/rep GT, Tab 1 domain/prior shift calibration, Tab 2 native heatmap-entropy ONNX |
-| **Phase 8** | Clinical Validation & Human-in-the-Loop IRB | **`PLANNED / UNVERIFIED`** | Hospital IRB paired RGB + Scoliometer + 3D surface + indicated X-ray study; Orthopedist-approved Core Mobility HITL loop |
+| **Phase 8-Tab1** | Tab 1 Screening Upgrade (`A2` 3-Seed Ensemble & OOF Calibration) | **`CLOSED — MODEL FROZEN`** | Kaggle `A2_3class_balanced_sampler` (`595 FIT / 149 VAL / 749 TEST`), `T = 1.0`, SHA-bound `VAL` threshold `0.7740661849134934`, `TEST_SET AUROC = 0.8340` (replacing `0.8134`), binary UI/PDF without `%` (`models/tab1_gait_a2_p8_v1.onnx`) |
+| **Phase 8-IRB** | Clinical Validation & Human-in-the-Loop IRB | **`PLANNED / UNVERIFIED`** | Hospital IRB paired RGB + Scoliometer + 3D surface + indicated X-ray study; Orthopedist-approved Core Mobility HITL loop & school-health orientation (`UV-D4`) |
 | **Phase 9** | Production Cloud Deploy & Observability | **`PLANNED / UNVERIFIED`** | `Dockerfile`/`Caddyfile` auto-HTTPS, PostgreSQL (`DATABASE_URL`), RAM-only X-ray privacy, clean-checkout CI/CD |
 
 **Pragmatic Sync Tiers (Rule 9):**
@@ -830,3 +831,117 @@ Training UI v1 · Review #training on FastAPI and Pages under a project prefix. 
 **Branch 5C · 2026-12-20 · CPU harness entry.** Scope scripts/benchmark_e2e_web.py, tests/test_benchmark_e2e_web.py and governance docs only. Exit for the harness requires CPU TestClient AC run (100 measured frames after 10 warmups per WS, 30 file reads after 5 warmups for Tab 2), power and model provenance, response coverage, RSS, regression tests, frozen checks, verify_docs and git diff --check. Retain all gates. Live webcam, audio, battery and rep validation remain separate and UNVERIFIED.
 
 **Branch 5C · 2026-12-20** — Run .venv/Scripts/python.exe scripts/benchmark_e2e_web.py --mode all --power-mode ac --frames 100 --warmup 10 --xray-runs 30 --xray-warmup 5. For the unplugged check use --mode tab2 --power-mode battery --xray-runs 30 --xray-warmup 5 and verify power_confirmed. Focus Studio ?debug=1 exports a Tab 1 paint proxy and Tab 3 rep events separately. Do not equate event counts with live timing.
+
+### 2026-12-20 · Branch 5C OPEN — RC1 instrumentation audit
+Entry: 02c7bcc. Scope: Tab 3 WebSocket timing, app.js, index.html, Windows RSS monitor and regression tests only. Exit for instrumentation: strict opt-in, aligned frame reports, local Edge smoke, PID checks, CPU pytest, JS, docs and lock checks. No gate changes. Physical acceptance remains separate.
+
+**Branch 5C OPEN · 2026-12-20 · RC1 CPU audit.** Use scripts/monitor_branch5c_ram.py --server-pid <launcher PID> during Edge /?debug=1 to avoid unrelated servers. Export Tab 1 and Tab 3 JSON, note audio and manual reps. Stop monitor with Ctrl+C, then check Tab 2 unplugged. Validate with node tests/test_tab3_timing.cjs and pytest tests/test_monitor_branch5c_ram.py. Real webcam latency, live-session RAM, speaker audio, human rep count and unplugged performance remain UNVERIFIED.
+
+### UI Polish v2 · 2026-12-20 · AC only
+Entry RC1 + Branch 5C. Scope: static UI layout, routes and motion fixes only. Exit: live Edge 1280x800 and 375x812, CPU fixtures, JS, targeted pytest, docs and locks. No battery run or physical acceptance.
+
+**UI Polish v2 · 2026-12-20 · Branch 5C OPEN.** Check research open/close from navigation, six recovery posters, breathing endpoints, both motion preferences and non-overlapping Tab 1 controls. For this session keep AC connected throughout.
+
+**Archived portal typography v3 · 2026-12-20.** Entry UI v2. Only portal font loading, typography and text contrast. Exit: Edge DPR 1, Vietnamese glyph checks, mobile containment, JS, documentation and lock checks.
+
+**Archived portal typography v3 · 2026-12-20 · Branch 5C OPEN.** Verify Google font ranges and actual rendered glyphs on AC at DPR 1. Compare normal and italic Hero screenshots with and without text over the same background.
+
+**Museum edition · Branch 5C OPEN · 2026-12-20** — Entry RC1 + local UI. Static portal, training, breathing, local fonts and CPU-only visualization assets. Exit via Edge at four sizes, JS, targeted pytest, docs and frozen hashes. No model, data or acceptance changes.
+
+**Museum UI m4 · 2026-12-20 · Branch 5C OPEN.** Keep AC connected. Run .venv/Scripts/python.exe -m uvicorn web.app:app --port 8765, open /?debug=1 in Edge, check the three angles, bend, scrub, training groups and breathing guide. Enter Tab 1 and Tab 3, confirm no atlas workers. Capture both debug exports in one session, record audible prompts and actual reps. Verify the Pages build from a nested project path with external requests blocked. Keep generated test output outside results/.
+
+### 2026-12-20 · Atelier m5 · Locked UI scope
+Entry is the uncommitted m4 portal on 02c7bcc. Only web/static museum, figure, atlas worker and assets, portal HTML/CSS/JS, research and breath illustration, plus five coordination documents. Preserve AI, safety, AC-only gates, six Phase 4 hashes and six model hashes. Exit requires four-size Edge/Uvicorn replay, visual review of four poses, playback, breathing, research and workspace isolation, JS and focused Python tests, docs verification and diff check. Physical webcam performance remains UNVERIFIED and Branch 5C OPEN.
+
+**Atelier m5 · 2026-12-20 · Branch 5C OPEN.** On AC, run the local app on port 8765, open /?debug=1 in Edge, check automatic play, pause, half speed, angle and layer controls, seven regions, form comparison, the 4–2–6 guide and the 6/3/2/1 research filters. Verify reduced motion and no atlas worker in the two live workspaces. The viewer requires WebGL2, OffscreenCanvas and gzip decompression. Inspect exports/ui_atelier_20261220/index.html locally. Fake camera runs do not close the physical webcam gate.
+
+**Atelier m5 · motion follow-up.** The first isolated software WebGL samples were slow. Within the same web/static scope, allow an alternate CPU shading path for moving figures in the existing worker. Keep all poses, DQ transforms, offline meshes, detailed stills and AI isolation unchanged. Compare output on the same Edge fixtures before retaining it.
+
+### 2026-12-20 · Atelier m6 — resilient anatomy and guided breathing
+
+Entry is the local m5 UI. Scope is web/static presentation, mesh posters, CPU fallback, seating illustration and lifecycle only. Preserve safety, AI files and all gates. Exit requires Edge/Uvicorn normal and blocked WebGL checks, desktop/mobile layout, CPU/RSS sampling, assets under 4 MB, JS and targeted pytest suites, verify_docs and both hash checks. Branch 5C remains OPEN.
+
+**Atelier m6 · 2026-12-20.** The anatomy viewer uses a WebP first frame, Worker WebGL2, then main-thread WebGL2, independent CPU rasterization and finally stills. Training and the breathing room share a seated Canvas 2D illustration with frontal/lateral projections and a 4–2–6 clock. Camera shoulder tilt is illustrative only. Breathing correctness, physical camera timing, speaker output and prolonged memory stability are UNVERIFIED. Branch 5C remains OPEN.
+
+Edge headless 159.0.4402.55 / local Uvicorn :8765, four logical CPUs, synthetic media. WebGL2 and forced CPU paths covered all four views at 1280×800 and 375×812. Zero horizontal overflow or console/HTTP errors in the captured runs. The 29 new WebP files total 869,862 bytes. Local evidence: exports/ui_resilient_20261220/. Recheck with WebGL2 blocked, Worker failure and unavailable decompression separately. Inspect the four views, training tabs, controls, credits and inactive frame counters. Run node --check on the modules, the three timing/UI JS tests, pytest test_web_api / test_breath_motion / test_monitor_branch5c_ram / test_tab1_a2_binding, Phase 4 and ONNX hashes, verify_docs --stage all and git diff --check.
+
+### 2026-12-20 · Medical Atlas Studio m7
+Entry is the uncommitted Atelier m6 UI. Scope is web/static presentation, illustration assets and offline CPU media tooling. Preserve all model weights, safety rules, gate thresholds, locked files and notebooks. Exit requires independent Edge QA of perspective, framing, contacts, anonymous forms, eight direction/phase states and training media at 1280×800, 1440×900 and 375×812 including disabled WebGL; report CPU, RSS, file sizes, JS suites, targeted pytest, both six-file hash sets, verify_docs and git diff checks. No commit or push. Branch 5C stays OPEN.
+
+
+---
+
+### 2026-12-20 · Runbook Phiên Thực nghiệm Vật lý AC (`Branch 5C` Closure & `n = 3` Exploratory Repeatability)
+
+> **Ràng buộc trước khi chạy:** Ba mô hình ONNX đã **đóng băng tuyệt đối** (`Model Freeze`, `6/6` khóa Phase 4 và `6/6` hash `models/models_manifest.json` khớp). Máy laptop kiểm thử **luôn cắm sạc AC** (`power_confirmed = true`; chế độ chạy pin `UV-B2` nằm ngoài phạm vi cam kết và giữ `OUT OF SCOPE / UNVERIFIED`). Không chạm `Holdout 97`, không tinh chỉnh ngưỡng Chặng 1/2/3 sau khi đo.
+
+1. **Bước 1 — Khởi động Server & Trình giám sát RAM theo đúng PID (`UV-A2`):**
+   - *PowerShell 1 (Uvicorn):*
+     ```powershell
+     .venv\Scripts\python.exe -m uvicorn web.app:app --host 127.0.0.1 --port 8765
+     ```
+   - *PowerShell 2 (Mở Edge ở chế độ `?debug=1` và ghi JSON RAM tường minh qua `--output-json`, không đè lên file mặc định `ram_session.json`):*
+     ```powershell
+     $serverId = (Get-NetTCPConnection -LocalPort 8765 -State Listen).OwningProcess
+     Start-Process msedge.exe "http://127.0.0.1:8765/?debug=1"
+     .venv\Scripts\python.exe scripts/monitor_branch5c_ram.py --server-pid $serverId --output-json results/branch5c/ram_live_ac.json
+     ```
+2. **Bước 2 — Nghiệm thu Âm thanh (`UV-A3`), Luồng Quét Bước 1–5 + Xuất PDF (`UV-A4`), Độ trễ Pass 1 (`UV-A1`) & Độ lặp lại `n = 3` (một phần `UV-C1`):**
+   - Xác nhận cả `3` thành viên nhóm phát triển (`ID-01..03`, `>= 18` tuổi) đã ký `Informed Consent`; bật ẩn danh/che mờ khuôn mặt khi lưu tư liệu; không sử dụng X-quang cá nhân.
+   - Bấm kiểm tra âm thanh ở Chặng 1 và Phòng thở để xác nhận nghe rõ giọng hướng dẫn tiếng Việt (`TTS` / `WAV` fallback) và tiếng bíp trên loa vật lý (**`UV-A3`**).
+   - Mỗi thành viên thực hiện **tối thiểu `>= 5` lượt quét Chặng 1 độc lập** dưới cùng vị trí đặt máy và ánh sáng (**giữa mỗi lượt bắt buộc bước hẳn ra khỏi khung hình rồi bước vào đứng lại từ đầu**): hoàn tất Bước 1–4 + Bước 5 (kiểm tra nhắc đứng yên `NO_WALKING_MOTION`, đi bộ hoặc bỏ qua `SKIPPED_SPACE`), lưu hồ sơ và **bấm xuất báo cáo PDF tiếng Việt** (mở file PDF xác nhận không chứa `%` xác suất cá nhân, có đủ lưu ý độ nhạy `~0,52` và cảnh báo — **`UV-A4`**), đồng thời bấm tải file JSON timing (`posebalance-tab1-*.json`) cho từng lượt (**`UV-A1`**, một phần **`UV-C1`**).
+   - Điều kiện đạt cổng `UV-A1`: có khung hình người thật đi hết full-path (`quality_accepted_frames > 0`), và **tiêu chí chính `server_ms`** đạt `median < 35 ms`, `mean < 35 ms`, `p95 < 45 ms` (báo cáo kèm `capture_to_paint_proxy_ms`). *Chỉ khi `server_ms` người thật vượt `35 / 45 ms` mới chạy thêm 1 lượt đo đối chứng quan sát `MediaPipe Lite` (đối chiếu offline `splits/gate_b_comparison.json` 4 lát cắt `REHAB24-6`: `Full` `20.716 / 20.032 / 28.347 ms` vs `Lite` `16.720 / 15.178 / 23.709 ms`); giữ nguyên mặc định `Full`.*
+3. **Bước 3 — Nghiệm thu Tải Phim X-quang Chặng 2 Trực tiếp trên UI Edge (`UV-B1` / `FT-3`):**
+   - Ngay trên cửa sổ trình duyệt Edge đang mở thật, chuyển sang Chặng 2 và tải lên lần lượt **`3` ảnh X-quang toàn trục thuộc tập phát triển `AASCE`** (tuyệt đối không dùng ảnh `Holdout 97` hay ảnh X-quang cá nhân) để ghi nhận thời gian phản hồi thực tế qua giao diện trình duyệt (`<= 1,000 ms`, **`UV-B1`**) và xác nhận hiển thị xóa PII viền phim, hướng lồi giải phẫu cùng khuyến nghị trung tính `SPECIALIST_REFERRAL_ADVISORY` (`p90 |AE| = 14.15°`) hoặc trạng thái chưa vượt mốc tham vấn (`< 20°`).
+   - *Ghi chú về `CHEST_INCOMPLETE`:* Do tập phát triển `dataset/AASCE/train/` chỉ gồm phim cột sống chuẩn hóa của AASCE (không có sẵn file X-quang ngực lẻ thực tế), nhánh chặn `CHEST_INCOMPLETE` (`forward_blocked = True`) được kiểm chứng tự động qua bộ test hồi quy `pytest` (`tests/test_product_regression.py`, `tests/test_tab2_onnx.py`) thay vì tải tay trong phiên này.
+4. **Bước 4 — Nghiệm thu Độ trễ Pass 1 + `FT-1` (`UV-A1`) & Đối chiếu Đếm nhịp `Squats` + `Arm V-W` Chặng 3 (`UV-A5`):**
+   - Chuyển sang Chặng 3 (xác nhận cơ chế chờ bấm `xác nhận đã đọc` hoạt động nếu hồ sơ trước đó có góc Cobb `>= 20°`), thực hiện **`1` hiệp `Squats`** và **`1` hiệp `Arm V-W`** (`8–10` nhịp tự đếm rõ ràng mỗi bài), kết thúc từng hiệp, ghi lại số nhịp tự đếm so với số nhịp `FSM` và bấm tải file JSON đo thời gian & số nhịp (`posebalance-tab3-*.json` — **`UV-A1`**, **`UV-A5`**).
+5. **Bước 5 — Chốt Log RAM (`UV-A2`), Tính Thống kê `KHÁM PHÁ` (`n = 3`, một phần `UV-C1`) & Đồng bộ Tài liệu:**
+   - Nhấn `Ctrl+C` ở *PowerShell 2* để lưu `results/branch5c/ram_live_ac.json` (**`UV-A2`**), tắt Uvicorn ở *PowerShell 1*.
+   - Tính bảng kết quả theo từng cá nhân (`ID-01..03` qua `>= 5` lượt/người), `SEM` từ `SD trong-người` (ghi rõ `3` người × `>= 5` lượt chỉ có tối thiểu `12` bậc tự do, là ước lượng thô), `Bland–Altman`, `MDC95` (của quy trình đo trên 3 người nhóm phát triển) và `ICC` (chỉ mô tả) dưới nhãn **`KHÁM PHÁ — Độ lặp lại kỹ thuật nhóm phát triển`**.
+   - Các mã giữ nguyên ngoài Runbook AC này (`OUT OF SCOPE / DEFERRED / UNVERIFIED`): `UV-B2` (chạy pin), `UV-B3` (giấy phép thương mại/dữ liệu), phần `20–30` người ngoài nhóm của `UV-C1`, `UV-C2` (Cloud HTTPS/điện thoại thật/`Gate D`), `UV-D1` (`Scoliosis1K` subject-disjointness), `UV-D2` (prevalence thực địa & tổng quát hóa), `UV-D3` (xác nhận độc lập `cobb_solver_v2`), và `UV-D4` (lâm sàng/`Phase 8-IRB`).
+   - Cập nhật số đo thật vào 5 tài liệu gốc + `POSEBALANCE_MASTER_PHASE_PLAN.md` và chạy `python scripts/verify_docs.py --stage all` + bộ `pytest` đầy đủ trước khi khóa commit phát hành đồ án.
+
+---
+
+### 2026-12-21 · CV-Only Epoch-Sweep Diagnostic Protocol Lock (`CHẾ ĐỘ: CHẨN ĐOÁN` — Model Freeze Intact)
+
+- **Entry Gate:** `6/6` khóa nguồn `Phase 4` SHA-256 LF khớp, `6/6` hash `models/models_manifest.json` khớp; **KHÔNG** chạm `TEST 749`, `Holdout 97`, `130-view outer`, `models/*.onnx`, hoặc `web/static/*`.
+- **Allowed Files:** `scripts/diagnose_cv_epochs_tab1_tab3.py`, `tests/test_cv_epoch_diagnostics.py`, `notebooks/09_cv_epoch_diagnostics_tab1_tab3_gpu.ipynb`, `results/diagnostics_cv/*`, và đồng bộ `6` tài liệu quản trị.
+- **Stage 1 (`D-T1-01..12` trên `CV595` + `D-T3-01..06` trên `Phase 7d` `18`-fit inner split):**
+  - **Không** dùng tỷ số `SD_fold / SD_seed`; chỉ gán nhãn `UNDERFIT / OVERFIT / CHẠM TRẦN DỮ LIỆU` sau khi có đường cong `train` và `val` từng epoch; mọi loss đều là trung bình toàn epoch (không dùng last-batch MSE).
+  - `A2` triển khai (`models/tab1_gait_a2_p8_v1.onnx`, SHA-256 `253f04be...`) được xác nhận refit trên `595 FIT` đúng **`E = 12` epoch** (`scripts/train_tab1_phase8_cv.py:74,894-896`, `phase8_report.json` `"refit_epochs": 12`).
+  - `Nested-ES` (`80/20` theo cụm/chủ thể bên trong `fold_train`) **chỉ chọn `E*`**; sau đó **train lại `Fixed(E*)` trên `100% fold_train`** trước khi chấm `fold_eval_val`.
+  - `Tab 1` ghi rõ độ phân giải `32` cụm (`MDE 80%`, công suất ở `ΔAUROC = +0.015`, `"không chứng minh được"` là kết quả hợp lệ) và optimism do `CV595` từng chọn `A2`; mọi ứng viên vượt ngưỡng phải xác nhận lại trên seed chia cụm thứ hai (`random_state=777`).
+  - `Tab 3` ghi rõ `±0.0122°` trong `splits/tab3_calibration_results.json` là CI qua `3` seed mean; báo cáo bổ sung **10-participant bootstrap `95% CI`** từ dữ liệu `NB4 LOSO` và cho toàn bộ `D-T3-01..06`.
+- **Stage 2 (`Tab 2`, `seed=42`, `5` fold, `{30, 60, 100}`, `~3.8 T4-h`):** Đã chạy đủ ba lịch trên CV384. Ước tính ban đầu không phải thời gian đo.
+- **Exit Gate:** `tests/test_cv_epoch_diagnostics.py` xanh, `verify_docs.py --stage all` `5/5 PASS`, `git diff --check` exit `0`, đầy đủ `epoch_history.jsonl`, biểu đồ, phán đoán từng Tab, và khóa SHA-256 còn nguyên.
+
+### 2026-12-21 · Medical Atlas Studio m7 · visual review
+
+For the m7 teaching gallery, use the local CPU dependencies NumPy, SciPy, Numba, Pillow, OpenCV and imageio-ffmpeg. From the repository root run python scripts/render_medical_atlas.py, python scripts/atlas_regions.py and python scripts/atlas_seated.py. Inspect the anonymous figure, mat and support through the full cycle. Serve web.app:app on 8765, open /?debug=1 and compare all 16 states in each viewport with WebGL2 on/off. Use exports/medical_atlas_20261220/index.html for the reviewed gallery. assets.csv records the exact file sizes and hashes. tour.json and performance.json are local UI probes. Check AC before and during each measurement. See soak.json for the status of the longer run. Never substitute them for real webcam Pass 1.
+
+---
+
+### 2026-12-21 · Stage 1 Diagnostic Completion Ledger (`CHẾ ĐOÁN`)
+
+- **Run Completed:** `phanphat/posebalance-cv-diag-tab1-tab3` (`Tesla T4`, `3,710.65 s` compute / `4,288.9 s` wall-clock), outputs archived in `results/diagnostics_cv/kaggle_output_tab1_tab3/`.
+- **Verdicts Locked:** **Headline Tab 1 remains `A2 TEST 0.8340`.** Tab 1 = **mất ổn định tối ưu ở LR hằng; 100 epoch overfit** (`D-T1-07` `Warmup3+Cosine+Clip E=30` `AUROC = 0.9010` là **`EXPLORATORY, CV-only, đã tái lập nội bộ ở Stage 2 và v2`**, `HOLD`). Tab 3 = `OVERFIT` Cross-View from Epoch 1 (`val MSE 439.03 -> 655.15 deg²`, reject `E = 30/60`, keep `FT-1 E = 12`).
+- **Cập nhật sau Stage 1** · Đã hoàn tất Stage 2 và kiểm toán v2 theo protocol thực chạy bên dưới.
+
+### Đóng chẩn đoán CV · chuyển sang Branch 5C OPEN
+
+**P0 · kiểm tra cục bộ một phần.** Trên working tree đã có thay đổi Web chưa đưa vào commit tài liệu, 18/18 case qua với CPU và TestClient. Phạm vi gồm `tests/test_tab1_a2_binding.py` (SHA, ngưỡng, abstention, PDF, ACK boolean), che PII và ba trạng thái phim trên fixture tổng hợp, lịch sử riêng từng WebSocket, cache lỗi FT-1 và advisor offline bất đồng bộ. Starlette cảnh báo tương thích TestClient/httpx. Cần chạy lại trên đúng bản release và kiểm tra rò rỉ tài nguyên khi đổi Tab. Không dùng số ca pass này để đóng [các mục UNVERIFIED](CONTEXT.md#trạng-thái-còn-mở-theo-tab).
+
+Các đường dẫn notebook, script chẩn đoán, asset và kết quả mô tả môi trường nghiên cứu local. Commit tài liệu không đóng gói các tệp chưa theo dõi hoặc dữ liệu riêng. Checkout chỉ có tài liệu chưa đủ tái lập toàn bộ thí nghiệm.
+
+**Dừng GPU, refit, chọn lại ngưỡng và export.** Không chạy lại TEST 749, Holdout 97 hoặc outer 130-view. Các đề xuất sweep trước đây đã kết thúc. [Bằng chứng CV và quyết định triển khai](EXPERIMENTS_AND_METRICS.md#đóng-nghiên-cứu-cv-và-giữ-nguyên-triển-khai).
+
+Quy trình tái kiểm toán chỉ đọc từ `results/diagnostics_cv/`
+
+1. Kiểm SHA-256 CSV Tab 1 theo bảng gốc, logits hữu hạn, epoch cuối, seed chạy và khóa duy nhất (config, split, seed, sequence). Kiểm tra mỗi ô đủ 595 chuỗi và mỗi cụm thuộc một fold trong từng split.
+2. Nhóm theo config và split, căn đúng sequence trước khi trung bình logits ba seed. Tính metric với nhãn đánh giá đúng phép hoán vị. Đối chiếu từng seed với `nine_value_split_seed_auroc`, sau đó so bảng SGKF và INDEP riêng. Không nhân đôi SGKF42 khi đếm ô duy nhất.
+3. Với JSONL Tab 2/3 chỉ tính dòng theo fit ở epoch cuối từng lịch. Tách summary, kiểm tra fold và seed. Đối chiếu số pooled với report, không thay bằng trung bình đều theo fit. So đồ thị PRE_PATCH và POST_PATCH đúng phiên bản.
+4. Kiểm tra các cờ scored/exported hiện diện, đánh dấu thiếu nếu không có. Đối chiếu 6 SHA nguồn sau chuẩn hóa LF và 6 SHA ONNX theo byte. Chạy `python scripts/verify_docs.py --stage all` và `git diff --check`. Không gọi smoke có train.
+
+Chỉ xem xét mở nghiên cứu mới khi có dữ liệu độc lập được phép dùng, khóa trước danh tính/split, endpoint và gate, rồi có phê duyệt mới. Không dùng lại tập đã lộ để chọn ứng viên. Việc tiếp theo là rà soát lỗi tích hợp và lập phiên AC theo [kế hoạch](superpowers/plans/POSEBALANCE_MASTER_PHASE_PLAN.md#đóng-chẩn-đoán-ml-và-lộ-trình-nghiệm-thu).

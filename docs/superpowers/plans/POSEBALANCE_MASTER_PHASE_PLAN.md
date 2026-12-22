@@ -980,3 +980,89 @@ Training UI v1 · Decision log · User chose a dedicated full-screen practice vi
 **Branch 5C · 2026-12-20 · CPU harness entry.** Scope scripts/benchmark_e2e_web.py, tests/test_benchmark_e2e_web.py and governance docs only. Exit for the harness requires CPU TestClient AC run (100 measured frames after 10 warmups per WS, 30 file reads after 5 warmups for Tab 2), power and model provenance, response coverage, RSS, regression tests, frozen checks, verify_docs and git diff --check. Retain all gates. Live webcam, audio, battery and rep validation remain separate and UNVERIFIED.
 
 **Branch 5C · 2026-12-20** — Harness now exists, superseding the earlier missing-script note. AC TestClient numbers are internal diagnostics. Tab 2 AC p95 469.16 ms across 30 completed requests. No accepted synthetic pose frames. Keep 5C OPEN pending hardware checks and complete live timing including Tab 3. No gate or volunteer scope change.
+
+### 2026-12-20 · Branch 5C OPEN — RC1 instrumentation audit
+Entry: 02c7bcc. Scope: Tab 3 WebSocket timing, app.js, index.html, Windows RSS monitor and regression tests only. Exit for instrumentation: strict opt-in, aligned frame reports, local Edge smoke, PID checks, CPU pytest, JS, docs and lock checks. No gate changes. Physical acceptance remains separate.
+
+**Branch 5C OPEN · 2026-12-20 · RC1 CPU audit.** Edge headless 375x812 synthetic camera: zero horizontal overflow across portal, three tabs, mirror and stop. Reports downloaded live, at summary and after close without rep events. Scoped memory smoke recorded in results/branch5c/ram_smoke_scoped.json. Physical exit pending. Real webcam latency, live-session RAM, speaker audio, human rep count and unplugged performance remain UNVERIFIED.
+
+### UI Polish v2 · 2026-12-20 · AC only
+Entry RC1 + Branch 5C. Scope: static UI layout, routes and motion fixes only. Exit: live Edge 1280x800 and 375x812, CPU fixtures, JS, targeted pytest, docs and locks. No battery run or physical acceptance.
+
+**UI Polish v2 · 2026-12-20 · Branch 5C OPEN.** UI audit passed both viewport checks, 42 targeted CPU pytest cases and three JS suites. Physical webcam, speaker and human counting remain UNVERIFIED.
+
+**Archived portal typography v3 · 2026-12-20.** Entry UI v2. Only portal font loading, typography and text contrast. Exit: Edge DPR 1, Vietnamese glyph checks, mobile containment, JS, documentation and lock checks.
+
+**Archived portal typography v3 · 2026-12-20 · Branch 5C OPEN.** Edge typography checks completed at 1280x800 and 375x812. 22 visible button targets per viewport at least 44x44, JS checks and six frozen source hashes passed.
+
+**Museum edition · Branch 5C OPEN · 2026-12-20** — Entry RC1 + local UI. Static portal, training, breathing, local fonts and CPU-only visualization assets. Exit via Edge at four sizes, JS, targeted pytest, docs and frozen hashes. No model, data or acceptance changes.
+
+**Museum UI m4 · 2026-12-20 · Branch 5C OPEN.** The m4 UI review covers four responsive widths, local fonts, educational mesh rotation, breath pacing and workspace isolation. No promotion of training examples to AI exercises. Deployment remains pending visual review. The 60 FPS motion target was missed, and a live AC session is still required for Branch 5C.
+
+### 2026-12-20 · Atelier m5 · Locked UI scope
+Entry is the uncommitted m4 portal on 02c7bcc. Only web/static museum, figure, atlas worker and assets, portal HTML/CSS/JS, research and breath illustration, plus five coordination documents. Preserve AI, safety, AC-only gates, six Phase 4 hashes and six model hashes. Exit requires four-size Edge/Uvicorn replay, visual review of four poses, playback, breathing, research and workspace isolation, JS and focused Python tests, docs verification and diff check. Physical webcam performance remains UNVERIFIED and Branch 5C OPEN.
+
+**Atelier m5 · 2026-12-20 · Branch 5C OPEN.** Implemented in the uncommitted working tree on 02c7bcc. User review of the stills and side-by-side bend remains pending. This is an illustration pass only. Real webcam timing, speaker output and user validation remain UNVERIFIED. No phase transition, benchmark replacement or model promotion.
+
+**Atelier m5 · motion follow-up.** The first isolated software WebGL samples were slow. Within the same web/static scope, allow an alternate CPU shading path for moving figures in the existing worker. Keep all poses, DQ transforms, offline meshes, detailed stills and AI isolation unchanged. Compare output on the same Edge fixtures before retaining it.
+
+### 2026-12-20 · Atelier m6 — resilient anatomy and guided breathing
+
+Entry is the local m5 UI. Scope is web/static presentation, mesh posters, CPU fallback, seating illustration and lifecycle only. Preserve safety, AI files and all gates. Exit requires Edge/Uvicorn normal and blocked WebGL checks, desktop/mobile layout, CPU/RSS sampling, assets under 4 MB, JS and targeted pytest suites, verify_docs and both hash checks. Branch 5C remains OPEN.
+
+**Atelier m6 · 2026-12-20.** The anatomy viewer uses a WebP first frame, Worker WebGL2, then main-thread WebGL2, independent CPU rasterization and finally stills. Training and the breathing room share a seated Canvas 2D illustration with frontal/lateral projections and a 4–2–6 clock. Camera shoulder tilt is illustrative only. Breathing correctness, physical camera timing, speaker output and prolonged memory stability are UNVERIFIED. Branch 5C remains OPEN.
+
+Edge headless 159.0.4402.55 / local Uvicorn :8765, four logical CPUs, synthetic media. WebGL2 and forced CPU paths covered all four views at 1280×800 and 375×812. Zero horizontal overflow or console/HTTP errors in the captured runs. The 29 new WebP files total 869,862 bytes. Local evidence: exports/ui_resilient_20261220/. Recheck with WebGL2 blocked, Worker failure and unavailable decompression separately. Inspect the four views, training tabs, controls, credits and inactive frame counters. Run node --check on the modules, the three timing/UI JS tests, pytest test_web_api / test_breath_motion / test_monitor_branch5c_ram / test_tab1_a2_binding, Phase 4 and ONNX hashes, verify_docs --stage all and git diff --check.
+
+### 2026-12-20 · Medical Atlas Studio m7
+Entry is the uncommitted Atelier m6 UI. Scope is web/static presentation, illustration assets and offline CPU media tooling. Preserve all model weights, safety rules, gate thresholds, locked files and notebooks. Exit requires independent Edge QA of perspective, framing, contacts, anonymous forms, eight direction/phase states and training media at 1280×800, 1440×900 and 375×812 including disabled WebGL; report CPU, RSS, file sizes, JS suites, targeted pytest, both six-file hash sets, verify_docs and git diff checks. No commit or push. Branch 5C stays OPEN.
+
+
+---
+
+## 2026-12-20 · Pre-Physical-Execution Plan & Capstone Defense Narrative Lock (`DOC_LOCK`)
+
+- **Cấu trúc Bảo vệ 3 Chặng & Sợi chỉ Đỏ:** Khóa câu chuyện sản phẩm xuyên suốt 6 tài liệu theo hành trình **Chặng 1: Phát hiện (`Tab 1`) → Chặng 2: Xác nhận (`Tab 2`) → Chặng 3: Đồng hành (`Tab 3`)**, thống nhất bởi nguyên lý **"AI biết khi nào nên từ chối"** và bảng ánh xạ phân luồng tham khảo 3 mức (*Tiếp tục theo dõi* gồm `NO_SIGNAL` và X-quang chưa vượt mốc tham vấn `< 20°`, vẫn cảnh báo `p90 |AE| = 14.15°` và lệch bậc `30/97` để người có triệu chứng hoặc lo ngại đi khám; *Nên đo lại* — với `SIGNAL_CHECK` là nên đo lại và cân nhắc đi khám nếu tín hiệu lặp lại; *Nên đi khám* tại `SPECIALIST_REFERRAL_ADVISORY` `>= 20°`; ghi rõ là **ánh xạ mức tài liệu dựa trên trạng thái kỹ thuật hiện có, chưa triển khai nhãn UI**, và không dùng `reconcile_tab1_tab2` làm bộ kích hoạt chuyển khám). Nền tảng hiện được thiết kế cho người trưởng thành trẻ (`>= 18` tuổi); định hướng cho thiếu niên cùng phụ huynh và y tế học đường giữ nghiêm ngặt ở mức **`ĐỊNH HƯỚNG, UNVERIFIED`** (không thử nghiệm trên trẻ vị thành niên).
+- **Quy ước Định danh Thống nhất `Phase 8-Tab1` / `Phase 8-IRB` & Model Freeze:**
+  1. **`Phase 8-Tab1` (`CLOSED — MODEL FROZEN`):** `models/tab1_gait_a2_p8_v1.onnx` (SHA-256 prefix `253f04be`, `T = 1.0`, ngưỡng `VAL` `0.7740661849134934`, `TEST_SET AUROC = 0.8340` thay thế `0.8134` lịch sử; công khai trên `OOF CV595` bootstrap ghép cặp `32` cụm từ `results/phase8/oof_calibration_b/extra_cis.json`: `ΔAUROC = +0.0113 [-0.0228, +0.0461]` chứa `0`, `ΔECE-15 = -0.0714 [-0.0965, -0.0378]`, `ΔNLL3 = -0.1576 [-0.2259, -0.0857]`, và `TEST_SET` *prior diagnostic use disclosed*).
+  2. **`Phase 3 / Gate C` (`CLOSED — MODEL FROZEN`):** `models/tab2_xray_68lm.onnx` (SHA-256 prefix `d5a7826d`, `4` ORT threads, solver cổ điển `baseline_raw_max`; công khai `Holdout 97` đã mở niêm phong, giữ `Phase 7f` geometric loss `Main MAE 9.75° → 10.54°` [`9.7519° → 10.5365°`] ở `HOLD_CV_VERIFIED` và `cobb_solver_v2` ở trạng thái *product candidate opt-in, chưa xác nhận độc lập*).
+  3. **`Phase 4 / Tab 3` (`CLOSED — MODEL FROZEN`):** `models/tab3_angle_calib.onnx` (prefix `387c120e`) + cặp `FT-1` (prefix `99026ec5`, `9671b72c`, `1` ORT thread; công khai `Phase 7c-2c / 7d / 7e` đều `HOLD`).
+  4. **`Phase 8-IRB` (`PLANNED / UNVERIFIED`):** Nghiên cứu đối chiếu lâm sàng tương lai tại bệnh viện có hội đồng đạo đức.
+- **Phạm vi Đóng Thực nghiệm Cuối cùng theo Đúng 14 Mã Cố định (`UV-A1` .. `UV-D4`):**
+  - **Đóng thực nghiệm trong phiên đo laptop cắm sạc AC (`Branch 5C`):** `UV-A1` (độ trễ webcam người thật Chặng 1 & 3 — tiêu chí chính `server_ms` `< 35/45 ms`, báo cáo kèm `capture_to_paint_proxy_ms`; giữ mặc định `MediaPipe Full` theo `splits/gate_b_comparison.json` lát cắt 4 video `REHAB24-6` `max_side=640`, `num_poses=1`: `Full` `20.716 / 20.032 / 28.347 ms` vs `Lite` `16.720 / 15.178 / 23.709 ms`, chỉ đo quan sát `Lite` nếu `server_ms` người thật vượt ngưỡng), `UV-A2` (`Peak RSS` `Uvicorn + Edge` qua `monitor_branch5c_ram.py --server-pid <PID> --output-json results/branch5c/ram_live_ac.json`), `UV-A3` (loa tiếng Việt + tiếng bíp), `UV-A4` (quét Bước 1–5 + xuất PDF tiếng Việt không hiện `%` xác suất), `UV-A5` (đối chiếu nhịp tự đếm vs `FSM` cho cả `Squats` và `Arm V-W`), `UV-B1` (tải `3` ảnh X-quang `AASCE` tập dev qua UI Edge `FT-3`), và **một phần `UV-C1`** qua giao thức lặp lại `n = 3` thành viên nhóm phát triển (`>= 5` lượt/người bước ra rồi đứng lại; `SEM` từ `SD trong-người` chỉ có tối thiểu `12` bậc tự do nên là ước lượng thô; `Bland–Altman`; `MDC95` của quy trình đo trên 3 người nhóm phát triển; `ICC` chỉ mô tả dưới nhãn `KHÁM PHÁ`).
+  - **Giữ minh bạch ở trạng thái `OUT OF SCOPE / DEFERRED / UNVERIFIED`:** `UV-B2` (chạy pin — ngoài chính sách AC-Only), `UV-B3` (giấy phép thương mại/chi tiết `AASCE` & `Zenodo 4413665`), phần `20–30` tình nguyện viên độc lập của `UV-C1`, `UV-C2` (Cloud HTTPS `Branch 5E`, điện thoại thật, `Gate D` / `Ablation 2B`), `UV-D1` (`Scoliosis1K` subject-disjointness), `UV-D2` (prevalence thực địa & tổng quát hóa ngoài `TEST 749` / `10` người `REHAB24-6`), `UV-D3` (xác nhận độc lập `cobb_solver_v2`), và `UV-D4` (hiệu lực lâm sàng, cúi `90°` 2D / ảnh chụp lại X-quang, sinh lý cơ hoành & định hướng thiếu niên/học đường trong `Phase 8-IRB`).
+
+---
+
+## 2026-12-21 · CV-Only Epoch-Sweep Diagnostic Protocol Lock (`CHẾ ĐỘ: CHẨN ĐOÁN`)
+
+- **Entry Gate:** `6/6` Phase 4 SHA-256 LF locks & `6/6` `models/models_manifest.json` hashes intact; zero touch on `TEST 749`, `Holdout 97`, `130-view outer`, `models/*.onnx`, or `web/static/*`.
+- **Allowed Files:** `scripts/diagnose_cv_epochs_tab1_tab3.py`, `tests/test_cv_epoch_diagnostics.py`, `notebooks/09_cv_epoch_diagnostics_tab1_tab3_gpu.ipynb`, `results/diagnostics_cv/*`, and sync updates in the 6 governance docs.
+- **Stage 1 (`D-T1-01..12` on `CV595` + `D-T3-01..06` on `Phase 7d` `18`-fit inner split):** Per-epoch `epoch_history.jsonl` with full-epoch mean losses only (no last-batch MSE), zero `SD_fold / SD_seed` ratios, deployed `A2` refit confirmed at `E = 12`, `Nested-ES -> Retrain-100%` rule (ES selects `E*` only, then retrain fresh `Fixed(E*)` on `100% fold_train` before scoring `fold_eval_val`), 32-cluster MDE/power disclosure + second cluster-split confirmation (`random_state=777`) for Tab 1, and 10-participant bootstrap `95% CI` for `NB4 LOSO MAE` and Tab 3 inner configs.
+- **Stage 2 (`Tab 2`, `seed=42`, `5` folds, `{30, 60, 100}`, `~3.8 T4-h`):** Đã chạy đủ ba lịch trên CV384. Ước tính ban đầu không phải thời gian đo.
+- **Exit Gate:** `tests/test_cv_epoch_diagnostics.py` pass, `verify_docs.py --stage all` `5/5 PASS`, `git diff --check` exit `0`, complete `epoch_history.jsonl` + curves + verdicts.
+
+### 2026-12-21 · Medical Atlas Studio m7 · visual review
+
+Edge 159.0.4402.55 on local Uvicorn, WebGL2 on and off at 1280×800, 1440×900 and 375×812. Independent review passed 96 sampled screenshots with no detected clipping, horizontal overflow, blank plates, console errors or HTTP errors. Mobile reading content scrolls vertically. Estimated figure height was 56.8–86.2% of stage height. All sampled states cleared the 55% floor. Some fell outside the preferred 65–80% range. Evidence is in exports/medical_atlas_20261220/qa/visual_qa_summary.json. The independent reviewer accepted the corrected Bird-Dog contact, mobile Squat framing and room drawing. Offline media and AC browser checks only. Branch 5C OPEN. Long-duration RAM stability, webcam timing and clinical interpretation remain UNVERIFIED. No commit or push. Pending owner visual approval.
+
+---
+
+## 2026-12-21 · Stage 1 CV-Only Epoch-Sweep Diagnostic Result (`STAGE1_DONE`, Model Freeze Intact)
+
+- **Evidence:** `results/diagnostics_cv/kaggle_output_tab1_tab3/stage1_diagnostic_report.md`, `stage1_audit_summary.json`, `stage1/epoch_history.jsonl` (`13,619` rows), `stage1/plots/{tab1,tab3}_epoch_curves.png` (`Tesla T4`, `3,710.65 s` compute).
+- **Verdicts:** **Headline Tab 1 remains `A2 TEST 0.8340`.** Tab 1 = **mất ổn định tối ưu ở LR hằng; 100 epoch overfit** (`D-T1-07` `Warmup3+Cosine+Clip E=30` `AUROC = 0.9010`, `NLL3 = 0.5240`, `ECE-15 = 0.0417`, `Macro-F1 = 0.5607`, `SD_seed = 0.0108` là **`EXPLORATORY, CV-only, đã tái lập nội bộ ở Stage 2 và v2`**; `HOLD`). Tab 3 = `OVERFIT` Cross-View from Epoch 1 (`val MSE 439.03 -> 501.54 -> 558.42 -> 655.15 deg²`, `D-T3-01` `501.54` matches `18` `ft1_aspect_inner` checkpoints `501.5378 deg²`; keep frozen `FT-1 E=12`).
+- **Cập nhật sau Stage 1** · Đã hoàn tất Stage 2 và kiểm toán v2 theo protocol thực chạy bên dưới.
+
+## Đóng chẩn đoán ML và lộ trình nghiệm thu
+
+**RESEARCH COMPLETED · PROMOTION HOLD · Branch 5C OPEN.** Giữ A2 E12, HRNet-W18 FP32 và FT-1 E12. Đã kết thúc Stage 2 và v2. Không lập thêm sweep, refit hay đánh giá lại ba tập khóa. [Bằng chứng CV và quyết định triển khai](../../EXPERIMENTS_AND_METRICS.md#đóng-nghiên-cứu-cv-và-giữ-nguyên-triển-khai). Chưa phê duyệt phát hành Capstone hay Production.
+
+Các bước dưới đây chỉ là kế hoạch, thực hiện tuần tự sau khi duyệt phạm vi từng bước.
+
+| Ưu tiên | Việc của Agent | Việc của chủ dự án và bằng chứng cần có |
+|---|---|---|
+| P0 · Độ tin cậy | Đối chiếu SHA, provenance, ngưỡng. Kiểm thử abstention qua UI/PDF, PII, CHEST_INCOMPLETE, xác nhận advisory, advisor fallback. Kiểm tra fallback âm thầm, giải phóng camera, WebSocket và bộ nhớ khi đổi Tab, accessibility desktop/mobile. | Duyệt ma trận lỗi và tiêu chí chặn phát hành. Ghi lại đường tái hiện, kết quả hồi quy và phần chưa đo. |
+| P1 · Branch 5C | Chuẩn bị một phiên Focus Studio AC. Phân tách replay, thời gian server và webcam → UI. Tổng hợp median, mean, p95, peak RAM toàn ứng dụng và sai lệch rep. | Chủ dự án chủ động bật webcam, xác nhận âm thanh tiếng Việt và đếm rep thật. Pass 1 median và mean <35 ms/frame, p95 <45 ms/frame. Tab 2 tệp → kết quả p95 ≤1.000 ms/ảnh trên đầu vào được phép ngoài tập khóa. Không yêu cầu rút sạc. Thiếu hoặc trượt gate thì giữ OPEN. |
+| P2 · Thực địa | Soạn protocol cho 20–30 tình nguyện viên sau phê duyệt riêng. Chỉ đo jitter, FPS, drift PAV và nhất quán đếm rep. | Phạm vi hiện tại solo n=1. Chưa tuyển người. Cần informed consent, ẩn danh khuôn mặt, không thu X-quang. Không suy rộng thành độ chính xác y khoa. |
+| P3 · Bảo vệ SP27 | Lập ma trận tuyên bố → artifact → metric → giới hạn, checklist tái lập và câu hỏi phản biện trong hồ sơ hiện hữu. | Duyệt bằng chứng và danh sách UNVERIFIED. Phân biệt benchmark nội bộ, xác minh kỹ thuật, kiểm định ngoài mẫu và xác nhận lâm sàng trước quyết định phát hành. |

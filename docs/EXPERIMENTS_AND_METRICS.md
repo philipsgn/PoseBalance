@@ -659,3 +659,199 @@ Light-stage final check · 30 passed, 0 failed, 0 skipped (web API, motion, prod
 **Stabilization Final · 2026-12-19** — Edge headless 375×812 with offline API fixtures and reduced motion, CSS pixels rounded to two decimals. Portal and Tabs 1–3 each had zero document overflow. Camera 113.34×44, voice 44×44, webcam 103.39×44, upload 84.67×44, safety QA 313×44, three article arrows 44×44, five steps 61.80×44. All six frozen LF source hashes and six ONNX manifest hashes matched. CPU pytest .venv 317 passed, 20 skipped, 0 failed. Python310 Phase 7d/e/f 28 passed, 1 skipped (onnx unavailable for in-memory export), 0 failed. These suites overlap. No live webcam or hardware latency measurement.
 
 **Branch 5C · 2026-12-20** — Local results/branch5c/benchmark_e2e_web_ac.json, d03ee4f plus working sources, ORT 1.32.0, 4 logical CPUs, threads 1/4/1. Mean/median/p95/max in ms: synthetic Tab 1 9.90/9.68/11.89/15.31 and Tab 3 13.17/12.87/15.91/18.36, 100 frames each after 10 warmups, zero pose detections. Supplemental benchmark_e2e_web_ac_mannequin.json used a static rendered model with 100/100 pose detections and 0/100 accepted per endpoint. Neither report establishes webcam latency or FT-1 coaching latency. Tab 2 AC 436.57/436.17/469.16/478.07 over 30 requests after 5 warmups, 3 development images ×10, PII and 68 landmarks and Cobb 30/30. Lifetime process peak 471.83 MiB. No accuracy scoring.
+
+**Branch 5C OPEN · 2026-12-20 · RC1 CPU audit.** results/branch5c/ram_smoke.json auto-discovery included two server trees (5 Python processes, peak total 1166.16 MiB). Independent scoped run ram_smoke_scoped.json: PID 7200 and child 11956, 15 Edge processes, 6 samples over 5.02 s, peak combined 983.21 MiB, mean 943.04 MiB. edge_scoped.json: 115 synthetic rejects, zero full-path frames, capture-to-second-callback median/mean/p95 49.20/58.23/119.80 ms. These exceed numeric targets but cannot score physical Pass 1. Real webcam latency, live-session RAM, speaker audio, human rep count and unplugged performance remain UNVERIFIED.
+
+**UI Polish v2 · 2026-12-20 · Branch 5C OPEN.** Edge results/branch5c/ui_{1280,375}.json: reference cards 272x540 and 347x228, five controls 44x44 and about 60.2x44 respectively. Both menus 44x44. Zero horizontal overflow or observed script/HTTP errors. Shoulder fixture changed 72,954 canvas pixels between air endpoints.
+
+**Archived portal typography v3 · 2026-12-20 · Branch 5C OPEN.** results/branch5c/type_v3/edge_{1280,375}.json: Edge DPR 1, Vietnamese subset loaded 9/9. Minimum sampled contrast badge/title/emphasis/description 6.68/13.53/6.34/9.47 desktop and 5.79/10.10/5.11/7.92 mobile. Same-column ink gaps 8 and 4 px. Zero horizontal overflow.
+
+**Museum UI m4 · 2026-12-20 · Branch 5C OPEN.** Edge headless on local Uvicorn, GPU disabled and synthetic camera. In viewport order 1280×800, 375×812, 768×1024, 1440×900, first atlas frame took 275 / 140 / 209 / 192 ms and single-view auto-rotation delivered 51.45 / 52.00 / 56.43 / 53.65 bitmap updates per second in short samples. The 60 FPS objective is unmet. No atlas workers remained on webcam entry. In the layout run, the main JS heap stayed within 3.04–3.07 MiB across two idle readings 1.8 s apart. Sustained RSS, VRAM and real webcam latency remain UNVERIFIED. No timing gate changed.
+
+**m4 typography and layout** · At DPR 1 the eight local Vietnamese face combinations loaded on Edge. Minimum foreground contrast over sampled glyph positions, in order badge / title / italic emphasis / body, was 6.98 / 13.91 / 5.09 / 10.26 at 1280 and 6.98 / 13.63 / 4.67 / 10.22 at 375. No horizontal overflow on the four audited sizes. The 44-high step buttons fit in their card. A local Pages subpath test blocked external requests and loaded both families. Local screenshots and JSON are in exports/ui_museum_20261220/. The 42 targeted tests passed with one dependency deprecation warning.
+
+**Atelier m5 · 2026-12-20 · Branch 5C OPEN.** Edge headless on Uvicorn :8765 with fake media devices and --disable-gpu. Desktop anatomy panels measured 1240×712 at 1280×800 and 1400×780 at 1440×900. Mobile and tablet stack vertically. Across those desktop sizes, 375×812 and 768×1024, no document or open dialog horizontal overflow, console errors or HTTP errors were observed. The region rail intentionally scrolls on small screens. Cormorant Garamond and Be Vietnam Pro loaded Vietnamese faces. Minimum sampled hero contrast 4.67:1. Research filters returned 6/3/2/1. Paired breathing amplitude fixture changed 182,107 canvas pixels at 640×480. Synthetic output only. The 943 sampled deformation states had finite edge lengths, which does not establish anatomical correctness or rule out self-intersection.
+
+**Rendering limits.** In separate short samples without concurrent pytest, the gallery and Side Plank worker delivered 40.0 / 24.4 bitmap updates per second at 1280 and 24.7 / 33.6 at 375. These are worker output rates, not presented FPS or webcam latency. No sustained 60 FPS claim. After hiding the gallery or closing training the counters stopped, surfaces reset to 1×1 and there were no atlas workers in the live workspaces. Reduced motion stopped auto-play. The four targeted Python suites passed 42 tests with one dependency warning. JS checks passed. Evidence in exports/ui_atelier_20261220/. Physical webcam performance, audible prompts and clinical effectiveness remain UNVERIFIED.
+
+**m5 timing context.** In the earlier software WebGL2 run the gallery / Side Plank delivered 8.1 / 4.1 at 1280 and 7.4 / 7.1 at 375. Before and after samples each span about 3.2 s in a single run per size, without concurrent pytest. Uncontrolled machine load may affect the difference. See before_isolated_* and isolated_* for raw counts and elapsed milliseconds. The supplement_* run overlapped pytest and is excluded from this comparison.
+
+**Atelier m6 · 2026-12-20.** The anatomy viewer uses a WebP first frame, Worker WebGL2, then main-thread WebGL2, independent CPU rasterization and finally stills. Training and the breathing room share a seated Canvas 2D illustration with frontal/lateral projections and a 4–2–6 clock. Camera shoulder tilt is illustrative only. Breathing correctness, physical camera timing, speaker output and prolonged memory stability are UNVERIFIED. Branch 5C remains OPEN.
+
+Edge headless 159.0.4402.55 / local Uvicorn :8765, four logical CPUs, synthetic media. WebGL2 and forced CPU paths covered all four views at 1280×800 and 375×812. Zero horizontal overflow or console/HTTP errors in the captured runs. The 29 new WebP files total 869,862 bytes. Local evidence: exports/ui_resilient_20261220/. In gl1280.json / cpu1280.json (2.4 s moving samples), median/p95 draw submission took 4.3/6.4 and 10.2/11.9 ms. Median/p95 presentation callback intervals were 16.7/18.4 and 33.35/36.5 ms. Breath draw medians were 1.1 and 1.0 ms. No draws and no atlas worker on pause, Tab 1 or Tab 3. Sampled Edge + server RSS (MiB) on default path: anatomy 656.3 + 99.9, breath 605.3 + 100.0, Tab 1 921.7 + 208.5. Summed process working sets can double-count shared pages. Samples are neither peak nor proof of no leak. No physical webcam or Pass 1 gate conclusion.
+
+In a separate three-cycle check (lifecycle.json), Edge RSS after entering Tab 1 was 865.0 / 864.4 / 879.2 MiB and Uvicorn RSS 208.7 / 213.7 / 216.2 MiB. Five illustration buffers returned to 1×1 and the atlas frame count stayed fixed in each sample. The increase of 21.7 MiB combined from first to last does not establish a leak or a steady state. Edge CPU during the short active breathing sample reached 40.16% of four logical CPUs. Report callback timing separately from draw work and physical presentation. All 16 movement selections drew nonempty canvases, six exercise videos reached readyState 4, six Studio images decoded, reduced motion held the frame count constant and a synthetic shoulder-tilt input changed the illustration. The gallery includes negative-control runs during development and the final WebGL2/CPU runs, with 88 captures in total.
+
+
+---
+
+## 5. Tổng hợp Bằng chứng Bảo vệ Đồ án, Giao thức Độ lặp lại `n = 3` & Danh mục 14 Mục `UNVERIFIED` (`2026-12-20` Doc Lock)
+
+### 5.1. Đính chính Headline Chặng 1 Hiện hành & Đối chiếu Trạng thái Kiểm thử Tự động
+- **Headline Chặng 1 (`Phase 8-Tab1` `A2` thay thế `0.8134` lịch sử):** Con số `Positive-vs-Rest AUROC = 0.8134` (ngưỡng `0.365628`, `Neutral OvR AUROC = 0.4914`) trong báo cáo Step 0 thuộc về mô hình đơn lẻ 1 seed lịch sử (`models/tab1_gait.onnx`) và **đã bị thay thế** trong sản phẩm hiện hành bởi **`Phase 8-Tab1` `A2` (`A2_3class_balanced_sampler`, 3-seed ensemble `42, 43, 777`, `models/tab1_gait_a2_p8_v1.onnx`, SHA-256 prefix `253f04be`)** với `T = 1.0` (chọn theo quy tắc tiền đăng ký trên `OOF CV595` vì `T_OOF` nhị phân `0.9682` và 3 lớp `0.9033` đều thuộc `[0.80, 1.25]`, kèm công khai rằng `T = 1.0` từng được xem sau khi thấy `T = 3.5` trên `TEST_SET`) và ngưỡng khóa trên `149 VAL` bằng chính mô hình refit **`0.7740661849134934`** (bootstrap CI ngưỡng trên `15` ca dương `VAL`: `[0.7473, 0.8908]`, nguồn `results/phase8/oof_calibration_b/extra_cis.json:34-50`).
+  - Trên `TEST_SET` (`749` chuỗi — *prior diagnostic use disclosed*, không còn là tập kiểm tra mù hoàn toàn): `Positive-vs-Rest AUROC = 0.8340`, `Neutral OvR AUROC = 0.7478`, `Macro-F1 = 0.5830`, `Sens = 0.5227` (`TP = 219`, `FN = 200`), `Spec = 0.9242` (`TN = 305`, `FP = 25`), `ECE-15 = 0.0504`, `NLL = 0.7695`, `Brier = 0.4251` (`splits/tab1_calibration_config.json:36-50`).
+  - **Giới hạn thống kê bắt buộc nêu ngang cấp (bootstrap ghép cặp theo cụm, `2,000` lượt trên `32` cụm `StratifiedGroupKFold` của `595` chuỗi `OOF CV595`, `boot_seed = 20261219`, nguồn `results/phase8/oof_calibration_b/extra_cis.json:5-25` và `splits/tab1_calibration_config.json:27-34`):** `A2` (`OOF AUROC = 0.8464`) so với `A0` 3-seed ensemble (`OOF AUROC = 0.8351`) cho `ΔAUROC = +0.0113 [-0.0228, +0.0461]` (chứa `0`) và `ΔSens@Spec90 = -0.0678 [-0.1892, +0.2163]` (chứa `0`). Do đó **không tuyên bố `A2` vượt trội khả năng xếp hạng so với `A0`**; lý do triển khai `A2` là cải thiện hiệu chỉnh xác suất trên OOF (**`ECE-15: 0.1415 → 0.0701`, `ΔECE-15 = -0.0714 [-0.0965, -0.0378]`**; **`NLL3: 0.7824 → 0.6249`, `ΔNLL3 = -0.1576 [-0.2259, -0.0857]`**), tăng `Macro-F1` (`+0.0794 [+0.0046, +0.1437]`), khôi phục `Neutral recall` (`+0.3051 [0.0000, +0.5227]`) và ổn định hóa phương sai giữa các seed (`seed 43 = 0.7829` vs `seed 42 = 0.8486`). Vì chỉ có `32` cụm nên các khoảng CI bootstrap theo cụm này còn thô.
+- **Đối chiếu số lượng kiểm thử tự động (`.venv` & `Python 3.10` `28` vs `29` passed):**
+  - *`.venv` (`Python 3.12`, môi trường web không cài `torch`):* Con số `237 passed` ở cột mốc Phase 5 (`0d8d278`) là snapshot lịch sử; bản khóa ổn định `02c7bcc` (`2026-12-19`) đạt `317 passed, 0 failed, 20 skipped`. Sau khi bổ sung các bài test `Branch 5C` và `Medical Atlas Studio` trong working tree ngày `2026-12-20`, `pytest --collect-only` ghi nhận **`346` bài test được thu thập** (trạng thái log full-suite mới nhất trên đĩa ghi rõ là **`CHƯA XÁC MINH`** cho đến khi chạy chốt sau phiên đo `Branch 5C`).
+  - *`Python 3.10` (môi trường kiểm chứng `torch` cho 3 file `tests/test_tab3_phase7d.py`, `tests/test_tab3_phase7e.py`, `tests/test_tab2_phase7f.py` — tổng cộng đúng **`29` bài test** khi chạy `--collect-only`):* (1) Chạy bằng `Python 3.10` mặc định (`torch 2.0.0+cpu`, chưa cài gói `onnx`) đạt **`28 passed, 1 skipped, 0 failed`** — test duy nhất bị skip là `tests/test_tab3_phase7e.py:47` (`test_opset17_memory_only`, qua `pytest.importorskip("onnx")`); (2) Chạy cùng `Python 3.10` kèm thư mục gói `onnx` cô lập có sẵn tại `results/branch5c/opset_deps` (`PYTHONPATH=results/branch5c/opset_deps`) đạt **`29 passed, 0 skipped, 0 failed`** (`28 + 1 = 29`).
+
+### 5.2. Bảng Ma trận Bằng chứng Bảo vệ Đồ án (`Defense Evidence Matrix` — Dương & Âm/`HOLD` Ngang Cấp)
+
+| Chặng / Hệ thống | Đóng góp Kỹ thuật & Mô hình (Đã Đóng Băng) | Bằng chứng Dương (Số đo & Nguồn) | Kết quả Âm / `HOLD` Ngang Cấp (Bằng chứng Trung thực) | Cơ chế "AI Biết Khi Nào Từ Chối" & Giới hạn |
+| :--- | :--- | :--- | :--- | :--- |
+| **Nền tảng Thị giác & Độ trễ CPU (`Gate B` / `Branch 5C`)** | Kiến trúc 2-Pass trên CPU 4 luồng logic (cắm sạc AC); `MediaPipe Full` + `ONNX Runtime` (`1 / 4 / 1` threads). | `Gate B` offline 4 lát cắt `REHAB24-6` (`max_side=640`, `num_poses=1`, `240` frame sau `5` warmup/lát, `splits/gate_b_comparison.json`): `runs.mediapipe_full_max640_p1.aggregate` `mean = 20.716 ms`, `med = 20.032 ms`, `p95 = 28.347 ms` (`48.271 FPS`, jitter lọc `0.000705`); `lite_max640_p1.aggregate` `mean = 16.720 ms`, `med = 15.178 ms`, `p95 = 23.709 ms`; `Tab 2` HTTP E2E AC (`30` lượt, `results/branch5c/benchmark_e2e_web_ac.json`): `med = 436.17 ms`, `p95 = 469.16 ms <= 1,000 ms`. | **`REJECTED` `RTMPose-t/s + YOLOX-tiny` ở Pass 1:** `K=1` `mean ~80 ms`, `K=5` `p95 = 77.32–94.97 ms`; **`HOLD` nghiệm thu WS synthetic/mannequin:** `100` frame synthetic (`p95 = 11.89 / 15.91 ms`) và mannequin 3D (`p95 = 22.23 / 23.45 ms`) đều có `quality_accepted_frames = 0`, không được tính là PASS webcam người thật. | Không hạ `QualityGate` để lấy số đẹp; tiêu chí Pass 1 chính là `server_ms` trên người thật (`capture_to_paint_proxy_ms` chỉ báo cáo minh bạch); chỉ đo đối chứng `Lite` nếu `server_ms` người thật vượt `35/45 ms`. |
+| **Chặng 1 — Phát hiện (`Tab 1` · `Phase 8-Tab1` `Gate A`)** | 5 bước quét tư thế hình học chuẩn hóa + `A2` 3-seed `ST-GCN-lite` ensemble (`models/tab1_gait_a2_p8_v1.onnx`, `T = 1.0`, ngưỡng `0.7740661849134934`). | `OOF CV595` (`results/phase8/oof_calibration_b/extra_cis.json`, bootstrap `32` cụm): `AUROC = 0.8464`, `ECE-15 = 0.0701` (`ΔECE-15 = -0.0714 [-0.0965, -0.0378]` vs `A0`), `NLL3 = 0.6249` (`ΔNLL3 = -0.1576 [-0.2259, -0.0857]`); `TEST_SET (749)`: `AUROC = 0.8340`, `Spec = 0.9242`, `ECE-15 = 0.0504`. | **`HOLD` `T = 3.5`:** làm xấu hiệu chỉnh `TEST_SET` (`ECE-15 = 0.2149` vs `0.0504` ở `T = 1.0`); **`HOLD` ngưỡng OOF `0.3972`:** thất bại chuyển giao (`Spec TEST = 0.4848`); **`HOLD` `A4 Mirror` (`AUROC = 0.6335`), `A5 Jitter` (`0.8019`) & prior offset** (sụp lớp `Neutral`); `ΔAUROC` `A2 vs A0` (`+0.0113 [-0.0228, +0.0461]`) chứa `0`. | `QualityGate` + `Selective Prediction` (`ABSTAINED` bắt buộc quay lại, ẩn `%`); công khai `Sens = 0.5227` (bỏ sót `~47.7%` chuỗi dương), ngưỡng khóa từ `15` ca dương `VAL`, `TEST_SET` *prior diagnostic use disclosed*, subject-disjointness `UNVERIFIED`. |
+| **Chặng 2 — Xác nhận (`Tab 2` · `Gate C`)** | `Auto-PII Redaction` + `HRNet-W18 FP32` 68 mốc (`models/tab2_xray_68lm.onnx`, `4` threads) + solver Cobb cổ điển `baseline_raw_max` + hướng lồi `AP`. | `Holdout 97` (`results/phase8/step0_recheck/claims_audit.json`): `Main Cobb MAE = 6.9357°`, sai số tuyệt đối p90 (AE) = `14.1511°`, `Convexity = 94.85%`, đúng bậc `65/97`, lệch `>= 2` bậc `2/97`; solver trên GT sạch đạt `MAE = 0.0026°`. | **`HOLD_CV_VERIFIED` `Phase 7f` (`HRNet-W18` + geometric midline loss `λ = 0.25`, `30` fits):** `CV384 Main Cobb MAE` xấu đi `9.7519° ± 0.9376° → 10.5365° ± 0.6081°` (`9.75° → 10.54°`, `+0.7846°`); **`HOLD` `cobb_solver_v2` (`centerline_spline_inflection`):** **product candidate opt-in, chưa xác nhận độc lập** (đổi định nghĩa hình học Cobb, sàn lỗi GT sạch `CV384 MAE = 3.8442°` / cực đại `128.8518°` ở ca `161 A AP`, tăng bỏ sót `@20° FN` `1.2% → 6.4%` trên `CV384`, đánh giá sau khi mở `Holdout 97`); **`HOLD` `4-pass TTA`** (`+2,368.9 ms` mean / `4,243.01 ms` p95; nguồn `results/2026-12-16/ai_reliability/tab2_risk_coverage_report.json`: `tta_interval_calibration.tta_extra_ms_mean`, `tta_extra_ms_p95`). | `Film Scope Gatekeeper` chặn `CHEST_INCOMPLETE` (`forward_blocked = True`); `SPECIALIST_REFERRAL_ADVISORY` trung tính ở `>= 20°` kèm sai số tuyệt đối p90 (AE) = `14.15°`; ngay cả khi chưa vượt mốc tham vấn (`< 20°`) vẫn cảnh báo sai số để người có triệu chứng đi khám; `Holdout 97` đã mở niêm phong. |
+| **Chặng 3 — Đồng hành (`Tab 3` · `REHAB24-6`)** | 6 bài tập đối xứng + cặp ONNX `FT-1` pixel-metric (`tab3_ft1_geometry.onnx` + `tab3_ft1_residual.onnx`) + `FSM` đếm nhịp & chấm lỗi. | `NB4 LOSO (10 folds)`: giảm `3D Joint Angle MAE` từ `18.1406° → 9.3015°`; `FT-1 Cross-View` clean `Macro-F1`: `0.4983 → 0.5432` (vượt baseline hoán vị ngẫu nhiên `0.5084 ± 0.0028` thêm `+3.48` điểm phần trăm; nguồn `results/phase8/step0_recheck/claims_audit.json`: `tab3.ft1_cross_view_60folds_overall.pooled_clean.checkpoint_fallback` và `tab3.chance_and_majority_baselines_clean.overall.random_perm_mean_f1`). | **`HOLD` `Phase 7c-2c` (Ex2 dwell):** tăng `FP` và làm rơi `Spec` (`77.10% → 39.25%`); **`HOLD` `Phase 7d` (`18/18` inner fits):** `Ex4` `MAE 6.222° → 6.361°`, `Ex5` tăng nhịp dư `12.67 → 18.33`; **`HOLD` `Phase 7e`:** `0/6` bài đạt đồng thời cổng `c17→c18` & `c18→c17`; **`HOLD` `Leg Lunge` follow-up (`-0.0469`)**; hướng `c17→c18` của `FT-1` có CI chứa `0`. | Tạm dừng `AWAITING_ACK` ở `>= 20°` cho đến khi nhận `acknowledged === True`; cảnh báo tránh `Yoga` vặn xoắn sâu; chỉ `10` người trong `REHAB24-6`, chọn `Squats` & `Leg Abduction` để minh họa là hậu nghiệm (*post-hoc*), không tuyên bố cải thiện `MAE` góc `Squat` (`26.30°`). |
+
+### 5.3. Giao thức Phiên Đo Độ Lặp Lại Kỹ Thuật `n = 3` & Nghiệm Thu Vật Lý `Branch 5C` (`KHÁM PHÁ`)
+- **Phạm vi & Đạo đức (`KHÁM PHÁ`, không phải kiểm định lâm sàng):** Thực hiện trên **`n = 3` thành viên trưởng thành (`>= 18` tuổi) của nhóm phát triển** có ký `Informed Consent`, che mờ khuôn mặt, **không chụp hoặc thu thập X-quang cá nhân**, máy laptop luôn **cắm sạc AC**. Tuyệt đối không gắn nhãn kết quả này là kiểm định quần thể, không suy diễn độ nhạy/độ đặc hiệu thực địa và chỉ đóng một phần `UV-C1` (`20–30` tình nguyện viên độc lập giữ `DEFERRED / UNVERIFIED`).
+- **Thiết kế đo lặp lại cho 3 chỉ số hình học Chặng 1 (`SHD_norm`, `PHD_norm`, `Trunk Tilt`):**
+  - Mỗi thành viên thực hiện **tối thiểu `m >= 5` lượt quét độc lập** dưới cùng giao thức khoảng cách camera, chiều cao đặt máy và ánh sáng phòng; **giữa các lượt bắt buộc bước hẳn ra khỏi khung hình rồi bước vào đứng lại từ đầu** để đo đúng biến thiên tái định vị tư thế thực tế.
+  - Báo cáo bảng số thô theo **từng người (`ID-01`, `ID-02`, `ID-03`)** (trung bình, `SD trong-người`, trung vị, `IQR` qua `>= 5` lượt của từng cá nhân).
+  - Các chỉ số tổng hợp kèm theo dưới nhãn **`KHÁM PHÁ`**:
+    1. **Sai số chuẩn phép đo (`SEM`)** tính trực tiếp từ **độ lệch chuẩn gộp trong-người (`SD trong-người`, $s_w = \sqrt{\frac{1}{n}\sum_{i=1}^{n} s_{w,i}^2}$)**: $\text{SEM} = s_w$. `SEM` gộp từ `3` người × `>= 5` lượt/người chỉ có tối thiểu `12` bậc tự do ($\text{df} = \sum_{i=1}^{3}(m_i - 1) = 12$ khi $m_i = 5$), nên là **ước lượng thô**.
+    2. **Thống kê độ lệch cặp lượt đo (`Bland–Altman` lặp lại trong cùng người):** độ lệch trung bình ($\bar{d}$) và giới hạn đồng thuận `95% LoA` ($\bar{d} \pm 1.96 \cdot s_d$).
+    3. **Ngưỡng thay đổi tối thiểu phát hiện được ở mức kỹ thuật (`MDC95`):** $\text{MDC}_{95} = 1.96 \times \sqrt{2} \times \text{SEM}$ — **ghi rõ đây là `MDC95` của quy trình đo trên 3 người nhóm phát triển**, chỉ phản ánh biên độ nhiễu đặt lại tư thế/keypoint của quy trình hiện tại, không dùng để kết luận biến thiên bệnh lý theo thời gian.
+    4. **Hệ số tương quan nội lớp (`ICC(3,1)`):** **chỉ báo cáo ở mức mô tả**, không dùng suy luận thống kê vì `n = 3` người cho khoảng tin cậy quá rộng.
+- **Đo đồng thời các hạng mục `Branch 5C` trong cùng phiên AC:** kiểm tra **tiêu chí Pass 1 chính `server_ms`** (`median/mean < 35 ms`, `p95 < 45 ms`; báo cáo kèm `capture_to_paint_proxy_ms`, `UV-A1`), `Peak RSS` `Uvicorn + Edge` (`UV-A2`), âm thanh giọng Việt + tiếng bíp (`UV-A3`), luồng Bước 1–5 + xuất PDF tiếng Việt không hiện `%` xác suất (`UV-A4`), đối chiếu nhịp người thật vs `FSM` cho cả **`Squats` và `Arm V-W`** (`UV-A5`), và tải `3` ảnh X-quang `AASCE` tập dev qua UI Edge đang mở (`UV-B1` / `FT-3`).
+
+<a id="uv-register"></a>
+
+### 5.4. Danh mục Kiểm kê Đầy đủ 14 Hạng mục `UNVERIFIED / OPEN` (Mã Cố định `UV-A1` .. `UV-D4`)
+
+| Mã | Hạng mục chưa xác minh | Nhóm | Trạng thái hiện tại | Bằng chứng để đóng / Quy tắc công bố |
+| :--- | :--- | :--- | :--- | :--- |
+| `UV-A1` | Độ trễ Webcam người thật → UI ở Chặng 1 & Chặng 3 trên AC (`server_ms` chính: `median/mean < 35 ms`, `p95 < 45 ms`; `capture_to_paint_proxy_ms` chỉ báo cáo) | A · Phiên đo AC | `OPEN / UNVERIFIED` | Tải JSON `/?debug=1` trên phiên người thật `n = 3` (`quality_accepted_frames > 0`); chỉ đo đối chứng quan sát `Full` vs `Lite` nếu `server_ms` vượt ngưỡng, giữ mặc định `Full`. |
+| `UV-A2` | `Peak RSS` toàn ứng dụng (`Uvicorn + Edge`) trong phiên người thật vận hành webcam | A · Phiên đo AC | `OPEN / UNVERIFIED` | Thu bằng `scripts/monitor_branch5c_ram.py --server-pid <PID> --output-json results/branch5c/ram_live_ac.json` xuyên suốt phiên đo AC. |
+| `UV-A3` | Phát âm hướng dẫn tiếng Việt (`TTS` / `WAV` fallback) & tiếng bíp qua loa vật lý | A · Phiên đo AC | `OPEN / UNVERIFIED` | Xác nhận nghe thực tế ở Chặng 1, Phòng thở và Chặng 3 trên máy thật. |
+| `UV-A4` | Luồng quét Chặng 1 đầy đủ Bước 1–5 (`NO_WALKING_MOTION`, đi bộ hoặc `SKIPPED_SPACE`) & xuất PDF tiếng Việt | A · Phiên đo AC | `OPEN / UNVERIFIED` | Hoàn tất lượt quét thật + mở kiểm tra file PDF xuất ra (không chứa `%` xác suất cá nhân, có đủ lưu ý độ nhạy `~0,52` và cảnh báo). |
+| `UV-A5` | Đối chiếu đếm nhịp người thật ở Chặng 3 (`Squats` và `Arm V-W`) với `FT-1` + `FSM` | A · Phiên đo AC | `OPEN / UNVERIFIED` | Ghi nhận số nhịp tự đếm so với số nhịp hệ thống và file JSON hiệp tập trên `Squats` & `Arm V-W`. |
+| `UV-B1` | Tải phim X-quang Chặng 2 qua giao diện trình duyệt Edge đang mở thật (`FT-3`) | B · Kiểm tra cục bộ | `OPEN / UNVERIFIED` | Tải `3` ảnh `AASCE` tập phát triển trực tiếp trên UI Edge AC, xác nhận thời gian phản hồi `<= 1,000 ms`, che PII, hướng lồi và hiển thị `SPECIALIST_REFERRAL_ADVISORY`. |
+| `UV-B2` | Hiệu năng Chặng 2 & webcam khi laptop rút sạc chạy pin (`Battery Mode`) | B · Khóa chính sách | `OUT OF SCOPE / UNVERIFIED` | Đã khóa chính sách trạm vận hành **cắm sạc AC** xuyên suốt 6 tài liệu; giữ nhãn `UNVERIFIED` cho chế độ pin. |
+| `UV-B3` | Quyền phân phối thương mại, giấy phép chi tiết mức tệp (`AASCE`, `Zenodo 4413665`) & phản hồi bảng xếp hạng `AASCE 128` | B · Quản trị dữ liệu | `UNVERIFIED` cho thương mại | Khóa phạm vi đồ án ở nghiên cứu học thuật phi thương mại, không tái phân phối dữ liệu gốc; đánh giá nội bộ trên split nhóm `384 / 97`. |
+| `UV-C1` | Độ lặp lại kỹ thuật đa người (`20–30` tình nguyện viên độc lập vs `n = 3` thành viên nhóm phát triển) | C · Phạm vi thực nghiệm | `PARTIAL PLANNED (n = 3)` | Phiên `n = 3` (`>= 5` lượt/người bước ra rồi đứng lại, `SEM` `12` df ước lượng thô, nhãn `KHÁM PHÁ`) đóng phần nội bộ; cohort độc lập `20–30` người giữ `DEFERRED / UNVERIFIED`. |
+| `UV-C2` | Triển khai Cloud HTTPS (`Branch 5E`), hiệu năng điện thoại vật lý thật & Pilot `Gate D` / `Ablation 2B` | C · Tùy chọn mở rộng | `PLANNED / DEFERRED / UNVERIFIED` | Giữ ngoài đường găng bảo vệ local AC (`375×812` mới kiểm trên Edge headless); chỉ mở khi có phê duyệt riêng. |
+| `UV-D1` | Tính độc lập theo cá nhân (`Subject-disjointness`) giữa `FIT 595` / `VAL 149` / `TEST 749` trên `Scoliosis1K-Pose` | D · Giới hạn cố hữu | **Giữ `UNVERIFIED` cố hữu** | Thiếu bảng ánh xạ `1,493 → 1,050` từ tác giả gốc; chỉ kết luận ở mức chuỗi (`sequence-level`, `0` trùng `sequence_id`). |
+| `UV-D2` | Tỷ lệ hiện mắc thực địa (`Prevalence` cho `PPV` Chặng 1) & tổng quát hóa ngoài `TEST 749` (*prior diagnostic use disclosed*) và ngoài `10` người `REHAB24-6` | D · Giới hạn cố hữu | **Giữ `UNVERIFIED` cố hữu** | Chỉ báo bảng `PPV` minh họa theo tỷ lệ giả định `2%–10%` kèm nhãn `UNVERIFIED`; đóng băng toàn bộ trọng số ONNX. |
+| `UV-D3` | Xác nhận độc lập cho ứng viên `cobb_solver_v2` (`centerline_spline_inflection`) | D · Giới hạn cố hữu | **Giữ `UNVERIFIED` cố hữu** | `Holdout 97` đã mở niêm phong; giữ `baseline_raw_max` làm mặc định và ghi `cobb_solver_v2` là *product candidate opt-in, chưa xác nhận độc lập*. |
+| `UV-D4` | Hiệu lực y khoa lâm sàng, bước cúi nghiêng `90°` 2D / ảnh chụp lại phim X-quang bằng điện thoại, sinh lý cơ hoành Phòng thở & định hướng đối tượng thiếu niên/học đường | D · Giới hạn cố hữu | **Giữ `UNVERIFIED` cố hữu** | Thuộc lộ trình `Phase 8-IRB` tại bệnh viện tương lai; không thu thập dữ liệu hay đo thử nghiệm trên trẻ vị thành niên. |
+
+### 2026-12-21 · Medical Atlas Studio m7 · visual review
+
+Edge 159.0.4402.55 on local Uvicorn, WebGL2 on and off at 1280×800, 1440×900 and 375×812. Independent review passed 96 sampled screenshots with no detected clipping, horizontal overflow, blank plates, console errors or HTTP errors. Mobile reading content scrolls vertically. Estimated figure height was 56.8–86.2% of stage height. All sampled states cleared the 55% floor. Some fell outside the preferred 65–80% range.
+
+34 VP9 clips at 24 fps and 67 WebP images total 16,227,481 bytes. Separate checks loaded all 33 exercise angles and 27 branch plates. All 18 breathing crop pairs changed.
+
+AC was detected at the start of the earlier performance.json reference during concurrent QA, before the redraw cap. Edge process RSS for Dead Bug was 656.1 MiB open and 656.2 MiB after closing. The breathing study measured 740.6 and 722.5 MiB. The earlier Canvas median was 1.5 ms with p95 4.9 ms. Browser RSS can count shared pages more than once. Windows reported power_plugged=False for both subsequent runs. Those results were excluded. Final AC performance, leak freedom, real webcam latency and physical audio remain UNVERIFIED. Branch 5C OPEN.
+
+### 2026-12-21 · Stage 1 CV-Only Epoch-Sweep Diagnostics (`phanphat/posebalance-cv-diag-tab1-tab3`, `CHẾ ĐOÁN`)
+
+- **Compute & Integrity:** Kaggle `Tesla T4` (`torch=2.11.0+cu130`), compute `3,710.65 s` (`≈ 1.03 T4-h`), wall-clock `4,288.9 s`, `13,619` rows in `results/diagnostics_cv/kaggle_output_tab1_tab3/stage1/epoch_history.jsonl`, `0` errors/NaNs/forbidden ratios, `test_749_scored = false`, `holdout_97_scored = false`, `outer_130_views_scored = false`. Full audit: `results/diagnostics_cv/kaggle_output_tab1_tab3/stage1_diagnostic_report.md` and `stage1_audit_summary.json`.
+- **Tab 1 (`CV595`, `32` clusters, `MDE 80% = +0.0786`, power at `+0.015 = 7.7%`, ref `SE_clu = 0.01760`, median sweep `SE_clu = 0.02806`):**
+  - Deployed `A2` refit confirmed at `E = 12` (`phase8_report.json` `"refit_epochs": 12`, `train_tab1_phase8_cv.py:74,894-896`). Parity disclosure: `A2_BASELINE_E12` (`seed=s`, prob-mean) scored `AUROC = 0.8260, NLL3 = 0.9039, ECE-15 = 0.0712, SD_seed = 0.04576` vs Phase 8 `A2` (`seed=s+1000*fold`, logit-mean) `AUROC = 0.8464, NLL3 = 0.6249, ECE-15 = 0.0701, Macro-F1 = 0.5456, Neutral recall = 0.5085, Sens@Spec90 = 0.4915`.
+  - Complete `D-T1-01..12` table (`AUROC` / `Sens@Spec90` / `Macro-F1` / `NeuR` / `ECE-15` / `NLL3` / `E*`): `01` `0.8026/0.4237/0.4701/0.2373/0.0565/0.6913/-`; `02` `0.8390/0.5593/0.5147/0.3559/0.0926/0.6771/13.0`; `03` `0.8530/0.4576/0.4932/0.2203/0.0960/0.7290/-`; `04` `0.8246/0.4746/0.4560/0.3051/0.0485/0.8077/20.0`; `05` `0.8652/0.5763/0.5567/0.2373/0.0808/0.7913/-`; `06` `0.8310/0.3729/0.4589/0.3220/0.0393/0.8023/16.0`; **`07` (`Warmup3+Cosine+Clip E=30`) `0.9010/0.6441/0.5607/0.3051/0.0417/0.5240/-` (`ΔAUROC = +0.0750 [+0.0381, +0.1262]`, `SD_seed = 0.0108`, `gate=False` due to `NeuR < 0.40`)**; `08` `0.8254/0.5085/0.4401/0.2034/0.0616/0.8810/10.0`; `09` `0.9009/0.6102/0.5674/0.2373/0.0998/0.6375/-`; `10` `0.8923/0.6441/0.4997/0.4915/0.0684/0.7118/12.0`; `11` `0.8935/0.5932/0.5230/0.1356/0.1191/0.8914/-`; `12` `0.8224/0.3898/0.4510/0.3220/0.0405/0.8770/13.0`.
+  - **Verdict:** **Headline Tab 1 remains `A2 TEST 0.8340`.** **mất ổn định tối ưu ở LR hằng; 100 epoch overfit** (`E = 60..100`: `trCE -> 0.0017`, `trAUC -> 1.0000`, `val NLL3 -> 0.8914`, `NeuR -> 0.1356`). `D-T1-07` (`E = 30`) is **`EXPLORATORY, CV-only, đã tái lập nội bộ ở Stage 2 và v2`**. Gate status: `HOLD`.
+- **Tab 3 (`Phase 7d` `18`-fit Cross-View inner split, `D-T3-01..06`):**
+  - Full-epoch pixel-target `MSE (deg²)` (`train` vs `val Cross-View`): `D-T3-01 (E=12)` `109.97` vs `501.54` (`sdF=118.52, sdS=8.99`; matches `18` `ft1_aspect_inner` checkpoints `501.5378 deg²`); `D-T3-02 (ES E_max=12)` `E*=9.0 [6..12]`; `D-T3-03 (E=30)` `71.58` vs `558.42` (`+11.3%`); `D-T3-04 (ES E_max=30)` `E*=12.0 [4..26]`; `D-T3-05 (E=60)` `49.58` vs `655.15` (`+30.6%`; `val` trends upward with fluctuations from `439.03` at `E=1`); `D-T3-06 (ES E_max=60)` `E*=12.0 [4..24]`.
+  - Auxiliary `MAE/F1` disclosure: Stage 1 JSON added residual onto `rec["raw"]`; patched to `rec["pixel"]` and rechecked locally (`0-GPU`) on the `18` `E=12` checkpoints: `MAE1.0 = 14.5718°`, `MAE0.5 = 13.5474°`, `MF1_parent = 0.5316`, `MF1_ft1 = 0.5432` (`6,342` clean rep-views).
+  - `NB4 LOSO MAE` CI granularity: `tab3_calibration_results.json` (`sources.gate_b.candidates.residual_mlp.loso.cal_mae_deg`) `9.3015° ± 0.0122°` is across `3` seed means; `10`-participant bootstrap `95% CI` (`cpu_report_local.json`, `1,000` resamples `person_id`) is `raw 18.1406° [17.4264°, 19.0263°]`, `α=0.50 11.6470° [11.0792°, 12.3171°]`, `α=1.00 9.3015° [8.5698°, 10.1592°]`.
+  - **Verdict:** **Cross-View overfit sau minimum MSE ở epoch 1.** Reject extending epochs past `12`; keep frozen `FT-1 (E=12)`.
+
+## Đóng nghiên cứu CV và giữ nguyên triển khai
+
+| Tab | Quyết định | Bằng chứng quyết định | Điều còn thiếu |
+|---|---|---|---|
+| 1 | A2 E12, v2 HOLD | D-T1-07 tăng AUROC nhưng giảm recall Neutral | UV-D1, kiểm định độc lập |
+| 2 | HRNet-W18 FP32, HOLD | E100 giảm sai số Cobb trung bình nhưng giảm Convexity | Độ ổn định giữa seed |
+| 3 | FT-1 E12, HOLD | E30 và E60 tăng sai số góc trên inner | Đếm fallback thực tế |
+
+### Tab 1 · CV595 và kiểm toán v2
+
+Nguồn tại `results/diagnostics_cv/tab1_v2_audit/` gồm `t1_audit.log`, `t1_audit/tab1_v2_audit_report.json` và `t1_audit/tab1_audit_oof_logits.csv` (SHA-256 `2d7f7bd5793d785471b8b9e044d76297be7862fd5e4506da7af181e450ee9480`). 595 chuỗi gồm 477 Negative, 59 Neutral, 59 Positive. Cả 83.895 dòng có logits hữu hạn, không thiếu giá trị và `epoch_captured == max_epochs`. Mỗi ô gồm 595 dự đoán OOF ở epoch cuối cố định, không chọn epoch theo validation.
+
+- SGKF (42, 777, 2026) có 13 cấu hình × 3 split × 3 seed = 117 ô. RAND106 và RAND107 chỉ thêm 4 × 2 × 3 = 24 ô. Tổng **141 ô duy nhất × 595 = 83.895**. Hai bảng đại diện 153 lượt tính, chung 12 ô SGKF42.
+- Seed gốc 42/43/777, seed chạy bằng seed gốc + 1000 × fold. Với từng split, lấy trung bình ba vector logits trước softmax. Dùng `eval_label` cho permutation. AUROC và Sens@Spec90 đo Positive so với phần còn lại. Sens90 là độ nhạy lớn nhất khi specificity ≥ 0,90 trên OOF, không phải độ nhạy ở ngưỡng triển khai.
+- Bảng dùng số JSON tại T=1, trung bình đều ba split sau làm tròn từng split. Với INDEP D-T1-07, tính trực tiếp trước làm tròn cho Macro-F1 0.5508 và ECE 0.0566. ECE tính trên logits gộp cũng có thể khác trung bình ECE theo split.
+
+#### SGKF
+
+| Cấu hình | AUROC | Sens@Spec90 | Macro-F1 | Neutral recall | ECE-15 | NLL3 |
+|---|---:|---:|---:|---:|---:|---:|
+| `A2_E12_CONTROL` | 0.8248 | 0.4350 | 0.4776 | 0.4294 | 0.0703 | 0.7563 |
+| `COS_W0_C0_E12` | 0.8493 | 0.5424 | 0.4957 | 0.3672 | 0.0906 | 0.7351 |
+| `COS_W1_C1_E12` | 0.8753 | 0.5650 | 0.5358 | 0.3898 | 0.0462 | 0.6398 |
+| `FACT_CONST_W0_C0_E30` | 0.8572 | 0.4915 | 0.4893 | 0.2542 | 0.1199 | 0.7322 |
+| `FACT_CONST_W0_C1_E30` | 0.8441 | 0.5706 | 0.4991 | 0.2316 | 0.1345 | 0.8069 |
+| `FACT_CONST_W1_C0_E30` | 0.8433 | 0.4689 | 0.4914 | 0.2655 | 0.1228 | 0.7806 |
+| `FACT_CONST_W1_C1_E30` | 0.8482 | 0.4972 | 0.4927 | 0.2034 | 0.1543 | 0.8368 |
+| `FACT_COS_W0_C0_E30` | 0.8919 | 0.6045 | 0.5397 | 0.3333 | 0.0567 | 0.5864 |
+| `FACT_COS_W0_C1_E30` | 0.9002 | 0.6780 | 0.5394 | 0.3277 | 0.0600 | 0.5692 |
+| `FACT_COS_W1_C0_E30` | 0.8967 | 0.6328 | 0.5399 | 0.3164 | 0.0569 | 0.5708 |
+| `D-T1-07` | 0.9005 | 0.6723 | 0.5386 | 0.2768 | 0.0666 | 0.5719 |
+| `PERM_WITHIN_CLUSTER` | 0.5492 | 0.1356 | 0.3425 | 0.1412 | 0.0825 | 0.9295 |
+| `PERM_GLOBAL` | 0.4609 | 0.1073 | 0.3316 | 0.2034 | 0.0810 | 0.9474 |
+
+#### INDEP
+
+| Cấu hình | AUROC | Sens@Spec90 | Macro-F1 | Neutral recall | ECE-15 | NLL3 |
+|---|---:|---:|---:|---:|---:|---:|
+| `A2_E12_CONTROL` | 0.8217 | 0.4294 | 0.4869 | 0.4802 | 0.0803 | 0.7347 |
+| `D-T1-07` | 0.8981 | 0.6780 | 0.5507 | 0.3164 | 0.0565 | 0.5402 |
+| `PERM_WITHIN_CLUSTER` | 0.5566 | 0.1412 | 0.3576 | 0.1412 | 0.0927 | 0.9144 |
+| `PERM_GLOBAL` | 0.4945 | 0.1186 | 0.3452 | 0.2316 | 0.0748 | 0.9266 |
+
+INDEP dùng SGKF42 và hai cách chia cụm RAND106/107. ARI từng cặp 42–106, 42–107, 106–107 lần lượt 0.256, 0.236, 0.228. Cả hai bảng tái sử dụng cùng 595 chuỗi. Chín cấu hình còn lại không có RAND106/107.
+
+#### Factorial, replication và điều kiện thay mô hình
+
+Ở E30, 2 lịch LR × warmup 0/3 epoch × clipping tắt/1.0 tạo tám ô. `D-T1-07` chính là COS W1 C1 E30. Hiệu ứng chính trung bình lên AUROC của cosine so với LR hằng là **+0.0491**, warmup −0.0012 và clipping +0.0010. Cosine đóng góp lớn nhất trong thiết kế này. Chưa chứng minh hai yếu tố còn lại bắt buộc hoặc có cấu hình tối ưu toàn cục.
+
+| So sánh D-T1-07 với A2 E12 | A2 | D-T1-07 | ΔAUROC | CI 95% ghép cặp theo cụm |
+|---|---:|---:|---:|---|
+| Stage 2 replication | 0.8179 | 0.9022 | +0.0842 | [0.0573, 0.1104] |
+| v2 SGKF | 0.8248 | 0.9005 | +0.0757 | [0.0417, 0.1030] |
+| v2 INDEP | 0.8217 | 0.8981 | +0.0764 | [0.0397, 0.1080] |
+
+CI trích từ báo cáo bootstrap 2.000 lượt trên 32 cụm, bao gồm `stage2_tab1_tab3/s2_a/tab1_replication_report.json` dưới `results/diagnostics_cv/`. Tiêu chí chính Stage 2 được chọn sau khi xem Stage 1 split 42. Hướng cải thiện lặp lại nội bộ, số từng lần chạy khác nhau, nguyên nhân chênh lệch UNVERIFIED. Chưa có external validation. Các CI từng so sánh không loại bỏ thiên lệch chọn cấu hình.
+
+Giữ gate gốc tại `scripts/diagnose_cv_epochs_tab1_tab3.py` (TAB1_PROMOTION_GATE). ΔAUROC ≥ 0.015, cận dưới CI 95% > 0, ECE-15 ≤ 0.0750, NLL3 ≤ 0.6249 và Neutral recall ≥ 0.40. Không ứng viên v2 nào qua đủ. D-T1-07 giảm Neutral recall từ 0.4294 xuống 0.2768 (Δ bootstrap −0.1525, CI [−0.2396, −0.0115]). COS W1 C1 E12 còn trượt NLL3. Nếu có dữ liệu độc lập, ưu tiên nghiên cứu FACT_COS_W0_C1_E30 (ΔAUROC +0.0753, CI [0.0430, 0.1002]), vẫn trượt Neutral và thiếu hai split RAND.
+
+Giữ **A2 E12, AUROC TEST 0.8340** theo báo cáo lịch sử đã công khai việc xem TEST trước đó. Chọn lại bằng TEST 749 gây thiên lệch. Chỉ 15 ca Positive tại VAL149 khiến một ca tương ứng 1/15 độ nhạy. Không refit, chọn lại ngưỡng hoặc chấm lại TEST.
+
+#### Kiểm soát rò rỉ và nhiệt độ
+
+25/25 fold không giao cụm theo 32 nhóm nhân trắc giả định. Oracle dùng tỷ lệ Positive của chính cụm chứa chuỗi (kể cả nhãn chuỗi đó), AUROC 0.7303 chỉ mô tả phân bố. Hoán vị nội cụm giữ số lượng từng lớp mỗi nhóm (đổi 30.92% nhãn), toàn cục giữ tổng từng lớp (đổi 35.29%). Global gần chance là tín hiệu tích cực. Within khoảng 0.55 có thể phản ánh phân bố nhóm. Mỗi kiểu chỉ có một hoán vị cố định. Các seed huấn luyện không tạo phân phối null đủ để kết luận ý nghĩa thống kê. **UV-D1 vẫn UNVERIFIED** vì không có ánh xạ danh tính đã xác minh.
+
+| Logits OOF gộp 3 split | T tối ưu NLL nhị phân | T tối ưu NLL ba lớp | T theo Option B (nhị phân / ba lớp) |
+|---|---:|---:|---|
+| D-T1-07 SGKF | 1.650874 | 1.511599 | 1.650874 / 1.511599 |
+| D-T1-07 INDEP | 1.578196 | 1.398412 | 1.578196 / 1.398412 |
+| COS_W1_C1_E12 SGKF | 0.974423 | 0.954073 | 1 / 1 |
+| FACT_COS_W0_C1_E30 SGKF | 1.486483 | 1.371726 | 1.486483 / 1.371726 |
+
+Option B giữ 1 khi T thuộc [0.80, 1.25], ngoài khoảng dùng T OOF cho đúng mục tiêu. Với D-T1-07 SGKF, T nhị phân giảm NLL nhị phân 0.2491 → 0.2247 và ECE gộp 0.0654 → 0.0366. Fit và đo trên cùng 1.785 dự đoán lặp của 595 chuỗi nên calibration ngoài mẫu còn UNVERIFIED. T vô hướng dương giữ nguyên argmax ba lớp. A2 triển khai vẫn T=1.
+
+### Tab 2 · CV384, seed 42
+
+`results/diagnostics_cv/stage2_tab2/s2_b/` gồm `tab2_diag_report.json`, `epoch_history_tab2.jsonl` và `plots/tab2_epoch_curves.png`. Trung bình đều 5 fold tại epoch cuối của từng lịch, tách 950 dòng theo fold khỏi 190 dòng tổng hợp.
+
+| E | Train eval loss | Val eval loss | NME | Main Cobb MAE | Convexity |
+|---:|---:|---:|---:|---:|---:|
+| 30 | 0.4130 | 11.5026 | 0.021853 | 8.9294° | 92.96% |
+| 60 | 0.1110 | 13.2586 | 0.021781 | 9.1773° | 92.45% |
+| 100 | 0.0489 | 13.9497 | 0.021306 | 8.3903° | 91.92% |
+
+9.6972 là minimum val loss tại epoch 11 của lịch E30. E60 xấu hơn E30 về NME ở 2/5 fold nên chưa chạm quy tắc bỏ qua E100 (≥3/5). E100 cải thiện NME và Main MAE so với E30 nhưng giảm Convexity 1.04 điểm phần trăm và tăng val loss. Chỉ một seed. Giữ Gate C và HRNet-W18 FP32.
+
+### Tab 3 · Cross-View inner sau bản vá
+
+`results/diagnostics_cv/stage2_tab1_tab3/s2_a/` gồm `tab3_postpatch_report.json`, `epoch_history_tab3_postpatch.jsonl` và `plots/tab3_epoch_curves_postpatch.png`. Tách 1.836 dòng theo fit khỏi 102 dòng tổng hợp. Mỗi lịch có 18 fit, 3 nhóm × 2 hướng × 3 seed. Nhãn log `outer_fixed` thuộc vòng chẩn đoán inner, không phải chấm outer 130 view.
+
+| E | Train MSE (deg²) | Val MSE (deg²) | MAE full pooled | MAE α0.5 pooled | Clean F1 FT-1 pooled |
+|---:|---:|---:|---:|---:|---:|
+| 12 | 109.975 | 501.538 | 14.5718° | 13.5474° | 0.5432 |
+| 30 | 71.581 | 558.422 | 15.5319° | 13.6979° | 0.5413 |
+| 60 | 49.579 | 655.151 | 16.4570° | 13.7987° | 0.5408 |
+
+MSE trung bình đều theo fit. MAE full trung bình đều 18 fit lần lượt 14.5457°, 15.5063°, 16.4303°. JSON pooled chia tổng sai số cho tổng phần tử và tính F1 trên rep gộp. PRE_PATCH dùng `rec["raw"]` khi cộng residual cho MAE/F1. POST_PATCH ưu tiên `rec["pixel"]`, số fallback thực tế UNVERIFIED. Val MSE thấp nhất ở epoch 1 rồi tăng có dao động trong khi train MSE giảm. Bootstrap ghép cặp theo 10 người trong report cho E60 trừ E12 có ΔMAE full +1.8853° [1.6303, 2.1164], ΔMAE α0.5 +0.2513° [0.1112, 0.3852] và ΔClean F1 −0.0024 [−0.0164, 0.0089]. Chưa có cải thiện F1 đáng tin cậy. Giữ FT-1 E12.
