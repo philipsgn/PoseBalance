@@ -6,10 +6,19 @@ const stills = ["front","back","side","bend"];
 const buttons = list => list.map((v,i)=>'<button type="button" data-index="'+i+'">'+v+'</button>').join("");
 const asset = name => new URL("./assets/atlas_m9/"+name+"?v=20261222_m96",import.meta.url).href;
 
+const coreClips = {
+  7: ["01-dead-bug"], 8: ["02-bird-dog"],
+  9: ["03a-side-plank", "03b-side-plank"],
+  11: ["04-bridge"], 12: ["05-plank"]
+};
+function coreAsset(file) {
+  return new URL("./assets/training/core60v2/" + file, import.meta.url).href;
+}
+
 export function mountPlate(host, training = false) {
   host.classList.add("atlas");
   host.dataset.renderer="m96-vp9-webp";
-  const labels=training ? ["Góc mẫu","Góc đối diện","Góc chéo"] : views;
+  let labels=training ? ["Góc mẫu","Góc đối diện","Góc chéo"] : views;
   host.innerHTML = `
     <div class="angles" role="group" aria-label="Góc nhìn">${buttons(labels)}</div>
     <div class="specimen" tabindex="0" role="group" aria-label="Dùng phím trái phải để đổi góc nhìn">
@@ -30,6 +39,7 @@ export function mountPlate(host, training = false) {
   const credit=$(".legend a");
   credit.href=new URL("./assets/atlas/credits.txt",import.meta.url);
   let move=0, angle=0, visible=false, playing=!reduce.matches, rate=1, at=0, branch="", revision=0;
+  const clip=()=>training && coreClips[move]?.[angle];
   const name=()=>training?"m"+move+"-"+angle:"front";
   const eligible=()=>visible && !document.hidden && !document.body.classList.contains("in-workspace")
     && !host.closest("[hidden]") && (training ? room.open && move && !document.querySelector("dialog[open]:not(#training)") : !document.querySelector("dialog[open]"));
@@ -94,7 +104,7 @@ export function mountPlate(host, training = false) {
       poster.hidden=true;
     };
     film.onerror=()=>{if(id===revision)fallback()};
-    film.src=asset((resting?stills[angle]+"-rest":name())+".webm");
+    film.src=clip()?coreAsset(clip()+".mp4"):asset((resting?stills[angle]+"-rest":name())+".webm");
     film.load();
   }
   film.ontimeupdate=()=>{
@@ -107,7 +117,7 @@ export function mountPlate(host, training = false) {
     const key=training?name():branch||stills[angle];
     poster.alt=training?catalog[move][0]+" · "+labels[angle]:branch?$(".pace").textContent:views[angle];
     film.setAttribute("aria-label",training || resting ? poster.alt : "Toàn thân xoay 360°");
-    poster.src=asset(key+".webp");
+    poster.src=clip()?coreAsset(clip()+".webp"):asset(key+".webp");
     credit.hidden=!branch;
     if(!branch)$(".pace").textContent=training?"Minh họa chuyển động · "+catalog[move][0]:"Minh họa tư thế · PoseBalance";
     if(!training)note.textContent=angle===3?
@@ -138,10 +148,10 @@ export function mountPlate(host, training = false) {
     if(!e.isPrimary || origin===null)return;
     const dx=e.clientX-origin;
     origin=null;
-    if(Math.abs(dx)>30)select((angle+(dx<0?1:-1)+labels.length)%labels.length);
+    if(labels.length>1 && Math.abs(dx)>30)select((angle+(dx<0?1:-1)+labels.length)%labels.length);
   };
   stage.onkeydown=e=>{
-    if(!["ArrowLeft","ArrowRight"].includes(e.key))return;
+    if(labels.length===1 || !["ArrowLeft","ArrowRight"].includes(e.key))return;
     e.preventDefault();
     select((angle+(e.key==="ArrowRight"?1:-1)+labels.length)%labels.length);
   };
@@ -169,6 +179,15 @@ export function mountPlate(host, training = false) {
     controls();
   };
   function start(id){
+    if(training){
+      labels=coreClips[id] ? (id===9 ? ["Bên A","Bên B"] : ["Góc mẫu"]) : ["Góc mẫu","Góc đối diện","Góc chéo"];
+      const bar=$(".angles");
+      bar.hidden=labels.length===1;
+      bar.innerHTML=buttons(labels);
+      bar.setAttribute("aria-label",id===9?"Chọn bên tập":"Góc nhìn");
+      stage.setAttribute("aria-label",labels.length===1 ? catalog[id][0] : "Dùng phím trái phải để đổi bên hoặc góc nhìn");
+      host.dataset.renderer=coreClips[id]?"core60v2":"m96-vp9-webp";
+    }
     unload();move=id;angle=0;branch="";at=0;rate=1;
     adjust.hidden=true;playing=training&&!reduce.matches;resting=!training&&!reduce.matches;
     picture();sync();
@@ -227,6 +246,7 @@ export const catalog = {
   8:["Bird-Dog",[6,5],[1,2],"Mông và cơ đa liên","Đai vai và cơ bụng","Chống hai tay và hai gối|Vươn tay và chân đối diện|Thu chậm về giữa rồi đổi bên","Thở ra khi vươn, hít vào khi thu.","Nâng chân quá cao, xoay chậu.","Thử giữ hai mào chậu ngang nhau khi thay đổi điểm tựa."],
   9:["Side Plank chống gối",[5,6],[1],"Cơ chéo bụng, vuông thắt lưng và mông nhỡ","Vai","Nằm nghiêng, gập gối, khuỷu dưới vai|Nâng hông nhẹ trên cẳng tay và gối|Hạ chậm, đổi bên","Thở ra khi nâng, thở đều khi giữ.","Sụp vai, xoay ngực về trước.","Hai bên thân lần lượt chống lại lực kéo nghiêng. Không ép vào tầm gây khó chịu."],
   10:["Trượt tay trên tường",[2],[1,5],"Cơ thang và cơ quanh bả vai","Vai và cơ lõi","Đứng tựa tường, hai khuỷu gập|Trượt hai tay lên vừa tầm|Hạ tay đồng thời","Thở ra khi nâng, hít vào khi hạ.","Rướn cằm hoặc ưỡn lưng.","So độ cao hai khuỷu mà không ép vai vào tường."],
+  12:["Plank cẳng tay",[5],[1,6],"Cơ bụng","Vai và mông","Đặt khuỷu tay dưới vai, hai cẳng tay song song|Tựa trên mũi chân, giữ đầu và thân thẳng hàng|Hạ gối để kết thúc","Thở đều khi giữ tư thế.","Võng lưng hoặc nâng hông quá cao.","Giữ lực đều trên hai cẳng tay."],
   11:["Cầu mông",[6,8],[5],"Mông và đùi sau","Cơ lõi","Nằm ngửa, co gối, đặt hai chân vững|Ấn đều bàn chân và nâng hông|Hạ chậu chậm","Thở ra khi nâng, hít vào khi hạ.","Ưỡn thắt lưng hoặc đẩy lệch bên.","So hai bên chậu để giữ chuyển động ở hông thay vì bẻ lưng."]
 };
 export function describe(id, group) {

@@ -527,7 +527,15 @@ def test_breath_360_video_loop_and_pages_bundle(tmp_path: Path) -> None:
     assert src_webm.is_file() and site_webm.is_file()
     assert src_webm.read_bytes() == site_webm.read_bytes()
     assert 0 < src_webm.stat().st_size < 450_000
-    assert list(site.rglob("*.mp4")) == []
+    core = Path("assets/training/core60v2")
+    clips = {"01-dead-bug", "02-bird-dog", "03a-side-plank", "03b-side-plank",
+             "04-bridge", "05-plank", "PoseBalance-Core-v2"}
+    assert set(site.rglob("*.mp4")) == {site / core / f"{name}.mp4" for name in clips}
+    for name in clips:
+        rel = core / f"{name}.mp4"
+        assert (site / rel).read_bytes() == (source / rel).read_bytes()
+        if name != "PoseBalance-Core-v2":
+            assert (site / rel.with_suffix(".webp")).is_file()
 
     cap = cv2.VideoCapture(str(src_webm))
     try:

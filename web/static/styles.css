@@ -4520,3 +4520,10 @@ body.in-workspace:has(#tab3.is-active) {--signal:#FCD34D}
   #portalView #secExplore #anatomy {padding:17px 14px}
   #portalView #secExplore .study-duo {gap:12px}
 }
+#training .training-actions [hidden] {display:none!important}
+#training #coreSequence:not([hidden]) {
+  display:inline-flex;align-items:center;min-height:44px;padding:0 16px;
+  color:white;background:#075958;border-radius:24px;font-size:14px;text-decoration:none;
+}
+#training #coreSequence:hover {background:#064640}
+#trainingAtlas[data-renderer="core60v2"] .specimen {background:#e8eceb}

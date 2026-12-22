@@ -77,6 +77,12 @@ def build_site(out_dir: Path) -> None:
         shutil.rmtree(out_dir)
     shutil.copytree(STATIC_SRC, out_dir, ignore=shutil.ignore_patterns("*.mp4", "video", "gif"))
 
+    # Keep the existing MP4 exclusion for unrelated offline exports.
+    core = Path("assets/training/core60v2")
+    for name in ("01-dead-bug", "02-bird-dog", "03a-side-plank", "03b-side-plank",
+                 "04-bridge", "05-plank", "PoseBalance-Core-v2"):
+        shutil.copy2(STATIC_SRC / core / f"{name}.mp4", out_dir / core)
+
     hub = _load_content_hub()
     portal_payload = _rewrite_json_asset_urls(hub.get_portal_content(True))
     news_payload = _rewrite_json_asset_urls(hub.fetch_scoliosis_news(True))

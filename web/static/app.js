@@ -1340,7 +1340,7 @@ async function initPortalContent(resetPage = false) {
     const res = await fetch(portalUrl, IS_STATIC_PAGES ? undefined : { cache: "no-store" });
     if (res.ok) {
       state.portalData = await res.json();
-      renderAcademy(state.portalData.academy, await import("./museum.js?v=20261222_m96"));
+      renderAcademy(state.portalData.academy, await import("./museum.js?v=core60v2"));
       const isLive = state.portalData.explore_source_type === "hybrid_live_rss";
       if (exploreBadge) {
         exploreBadge.textContent = state.portalData.explore_source_label || "Cẩm nang Cột sống PoseBalance (Sẵn sàng)";
@@ -3842,7 +3842,7 @@ function initTraining(moves, {mountPlate, catalog, describe}) {
   const demo = $("#trainingDemo"), choices = $("#trainingChoices");
   const groups = {
     balance: [2, 1, 3, 4, 5, 6],
-    core: [7,8,9,3,6],
+    core: [7,8,9,11,12],
     gym: [3,6,5,10,11],
     breath: [],
   };
@@ -3885,13 +3885,15 @@ function initTraining(moves, {mountPlate, catalog, describe}) {
   function pick(id) {
     current = moves.find(m => m.id === id) || {id, title:catalog[id][0], alt_vi:catalog[id][0]};
     current = {...current, media_url: `/assets/atlas_m9/m${id}-0.webm?v=20261222_m96`};
-    demo.hidden = false;
+    demo.hidden = group === "core";
+    $("#coreSequence").hidden = group !== "core";
     $("#trainingCoach").hidden = group !== "balance";
     describe(id, group);
     still();
     for (const button of choices.children) button.setAttribute("aria-pressed", String(+button.value === id));
-    image.src = `/assets/atlas_m9/m${id}-0.webp?v=20261222_m96`;
     showFigure(id);
+    image.src = atlas.querySelector(".atlas-poster").src;
+    if (atlas.dataset.renderer === "core60v2") current.media_url = image.src.replace(/\.webp$/, ".mp4");
     image.alt = current.alt_vi;
     video.setAttribute("aria-label", current.alt_vi);
     $("#trainingName").textContent = current.title;
