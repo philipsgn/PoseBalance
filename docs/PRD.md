@@ -165,3 +165,44 @@ Trong câu chuyện sản phẩm và báo cáo bảo vệ đồ án, **PoseBalan
 ### Phạm vi công bố sau kiểm toán ML
 
 Giữ ba chức năng và các giới hạn an toàn hiện hành. Khi giải thích kết quả sàng lọc, nêu rằng mô hình có thể bỏ sót và không thay thế đánh giá chuyên môn. Khả năng xếp hạng Positive tốt hơn trong nghiên cứu v2 đi kèm giảm nhận diện đúng Neutral. Không dùng AUROC CV xấp xỉ 0.90 làm cam kết hiệu quả sản phẩm, xác suất cá nhân hoặc bằng chứng trên người mới. TEST lịch sử đã được xem. Hiệu quả ngoài mẫu độc lập vẫn UNVERIFIED (UV-D1). [Bằng chứng CV và quyết định triển khai](EXPERIMENTS_AND_METRICS.md#đóng-nghiên-cứu-cv-và-giữ-nguyên-triển-khai).
+
+### Cập nhật kiểm toán CV và quyết định giữ triển khai
+
+- Tab 1 giữ A2 TEST 0.8340 theo hồ sơ cũ. LR hằng có dấu hiệu mất ổn định tối ưu, 100 epoch có dấu hiệu overfit. D-T1-07 ổn định qua chia lại CV nội bộ (3 split), chưa xác nhận độc lập và chưa thay model. Điểm cuối được chọn sau khi xem split 42.
+- Trên hai split 42 và 2026, AUROC trung bình C0 → C3 tăng 0.8535 → 0.9053. A2 vẫn tốt hơn C3 về ECE và recall Neutral, trong khi C3 tốt hơn về NLL. Đối chứng chỉ hoán vị train cho AUROC 0.4577 và 0.4293, giá trị sau thấp hơn dải kỳ vọng, cả hai dưới mốc dừng 0.58. C0..C5 là phân tích hồi cứu. Chỉ đối chứng nhãn hoán vị train và kiểm T_OOF là tiền kiểm của vòng này theo `results/audit_bundle/prereg_stage3.json`. Điểm số là softmax P(lớp Positive) từ logit trung bình của 3 seed. Sens@Spec90 dùng ngưỡng theo OOF (oracle), không phải ngưỡng khóa từ VAL.
+- Tab 2 giữ nguyên số epoch. Gate C đã so HRNet-W18 với RTMPose-s/m chính thức trên CV384. Không có bằng chứng cải thiện đáng kể khi tăng epoch với 1 seed. Kernel B dùng 10.47 T4-h compute so với dự toán 3.8 T4-h. Flip-TTA KHÁM PHÁ, CV-only, HOLD vì p95 ONNX CPU trên AC từ file đến Cobb là 1.151,99 ms, vượt 1.000 ms.
+- Tab 3 HOLD. Sai số validation tăng sớm khi đổi góc máy c17 ↔ c18 trên 10 người, phù hợp với lệch miền. Chưa tách được tác động riêng của camera và người tập. Branch 5C OPEN, phiên AC người thật vẫn UNVERIFIED. CI ghép cặp theo người dùng 2.000 lượt bootstrap đã công bố. Mannequin và smoke test không được tính là bằng chứng trên người thật.
+
+Không đổi thông điệp trên giao diện hoặc PDF. Phiên nội bộ chỉ đánh giá kỹ thuật.
+
+
+### Tab 2 · Tách kiểm tra ảnh gốc khỏi mặt nạ PII
+
+Ở lượt trước, 6 ảnh CV (index 6, 14, 15, 19, 21, 42) bị `BORDER_CLIPPED` trước ONNX do vùng che PII làm tăng tỷ lệ pixel bão hòa ở viền. API một lượt cũng gặp lỗi. WebApp kiểm chất lượng ảnh gốc trước khi che, giữ nguyên ngưỡng. Khi bật che PII, chỉ ảnh đã xử lý đi vào suy luận và bản xem trước.
+
+Sau sửa, API một lượt qua TestClient và flip-TTA đều trả Cobb trên 40/40 ảnh CV. Đây là kiểm tra kỹ thuật trên ảnh phát triển, không đo độ chính xác. Flip-TTA KHÁM PHÁ vẫn HOLD. Phiên AC tuần tự từ file đến Cobb có mean 1.067,25 ms, median 982,84 ms và p95 1.474,36 ms trên 40 lượt sau 5 lượt làm nóng. Mẫu nhỏ, không so trực tiếp tốc độ với 34 lượt trước, không bao gồm HTTP. Branch 5C OPEN.
+
+Nguồn cục bộ trong `results/branch5c/` gồm `quality_baseline.log`, `quality_after40.log` và `onnx_flip_ac_after.json` (rows, summary).
+
+### Tab 2 · Cách ly kết quả giữa các lượt tải phim
+
+Khi chọn hoặc thả phim mới, xóa ảnh xem trước, số đo và vùng che thủ công của phim trước. Giữ vùng che khi phân tích lại cùng phim. Phân biệt Auto-PII tắt với đã bật nhưng chưa che vùng nào. Lỗi tải phải hiện ngay ở bước tải và cho phép thử lại.
+
+### Tab 2 · Phạm vi phim và chuyển hồ sơ
+
+Phim vùng chỉ hiển thị độ nghiêng vùng. Khi chuyển hồ sơ, giao diện xóa tệp, ảnh và kết quả Tab 2 của hồ sơ trước cùng xác nhận của Tab 3. Khi xuất hiện yêu cầu xác nhận trong lúc mở camera, dừng camera cho đến khi người dùng xác nhận và mở lại.
+
+### Phase 5 · Quyền truy cập hồ sơ và PDF
+
+Hai nút PDF tải PoseBalance.pdf bằng phiên hiện tại. Khi đổi tài khoản, tải lại trang để loại bỏ kết quả, ảnh và trạng thái cũ. Nếu phiên không còn hiệu lực khi đọc hồ sơ, người dùng có thể đăng nhập hoặc chọn phiên khách mới. Phiên mới không chuyển dữ liệu cũ.
+
+### Phase 5 · Điều hướng Astra và vùng chạm
+
+Menu công cụ mở ở tab hiện tại. Dùng phím lên, xuống, Home hoặc End để chọn vị trí, Enter hoặc Space để mở và Escape để quay lại nút menu. Hộp thoại bài viết, hồ sơ và tổng kết hiệp dùng dialog gốc. Tôn trọng tùy chọn giảm chuyển động khi cuộn giữa các khu vực.
+
+
+### Phase 5 · Gia cố Quyền riêng tư P0 và Trạng thái Lỗi UI P1
+
+- Hộp thoại tài khoản bổ sung nút **Đăng xuất** (khi đang đăng nhập email) và **Xóa hồ sơ này** (xác nhận hai bước, xóa dữ liệu hồ sơ hiện tại trên server trước khi đổi người đo).
+- Thay `window.alert` khi xuất PDF bằng banner thông báo inline có nút đóng và thử kết nối lại khi không liên lạc được máy chủ.
+- Mọi biểu mẫu đăng nhập, đăng ký, hỏi đáp an toàn, tải ảnh/clip và X-quang đều khóa nút khi đang gửi, xử lý rõ lỗi `401`, `413` và quá thời gian chờ. Giữ nguyên mọi cảnh báo phi chẩn đoán, nhãn độ nhạy Tab 1 `~0.52`, không hiển thị phần trăm xác suất cá nhân.

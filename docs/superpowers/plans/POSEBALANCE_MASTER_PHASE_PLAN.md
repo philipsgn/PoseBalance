@@ -1051,7 +1051,7 @@ Edge 159.0.4402.55 on local Uvicorn, WebGL2 on and off at 1280×800, 1440×900 a
 ## 2026-12-21 · Stage 1 CV-Only Epoch-Sweep Diagnostic Result (`STAGE1_DONE`, Model Freeze Intact)
 
 - **Evidence:** `results/diagnostics_cv/kaggle_output_tab1_tab3/stage1_diagnostic_report.md`, `stage1_audit_summary.json`, `stage1/epoch_history.jsonl` (`13,619` rows), `stage1/plots/{tab1,tab3}_epoch_curves.png` (`Tesla T4`, `3,710.65 s` compute).
-- **Verdicts:** **Headline Tab 1 remains `A2 TEST 0.8340`.** Tab 1 = **mất ổn định tối ưu ở LR hằng; 100 epoch overfit** (`D-T1-07` `Warmup3+Cosine+Clip E=30` `AUROC = 0.9010`, `NLL3 = 0.5240`, `ECE-15 = 0.0417`, `Macro-F1 = 0.5607`, `SD_seed = 0.0108` là **`EXPLORATORY, CV-only, đã tái lập nội bộ ở Stage 2 và v2`**; `HOLD`). Tab 3 = `OVERFIT` Cross-View from Epoch 1 (`val MSE 439.03 -> 501.54 -> 558.42 -> 655.15 deg²`, `D-T3-01` `501.54` matches `18` `ft1_aspect_inner` checkpoints `501.5378 deg²`; keep frozen `FT-1 E=12`).
+- **Verdicts:** **Headline Tab 1 remains `A2 TEST 0.8340`.** Tab 1 = **mất ổn định tối ưu ở LR hằng; 100 epoch overfit** (`D-T1-07` `Warmup3+Cosine+Clip E=30` `AUROC = 0.9010`, `NLL3 = 0.5240`, `ECE-15 = 0.0417`, `Macro-F1 = 0.5607`, `SD_seed = 0.0108` là **`EXPLORATORY, CV-only, ổn định qua chia lại CV nội bộ ở Stage 2 và v2`**; `HOLD`). Tab 3 = `OVERFIT` Cross-View from Epoch 1 (`val MSE 439.03 -> 501.54 -> 558.42 -> 655.15 deg²`, `D-T3-01` `501.54` matches `18` `ft1_aspect_inner` checkpoints `501.5378 deg²`; keep frozen `FT-1 E=12`).
 - **Cập nhật sau Stage 1** · Đã hoàn tất Stage 2 và kiểm toán v2 theo protocol thực chạy bên dưới.
 
 ## Đóng chẩn đoán ML và lộ trình nghiệm thu
@@ -1066,3 +1066,46 @@ Các bước dưới đây chỉ là kế hoạch, thực hiện tuần tự sau
 | P1 · Branch 5C | Chuẩn bị một phiên Focus Studio AC. Phân tách replay, thời gian server và webcam → UI. Tổng hợp median, mean, p95, peak RAM toàn ứng dụng và sai lệch rep. | Chủ dự án chủ động bật webcam, xác nhận âm thanh tiếng Việt và đếm rep thật. Pass 1 median và mean <35 ms/frame, p95 <45 ms/frame. Tab 2 tệp → kết quả p95 ≤1.000 ms/ảnh trên đầu vào được phép ngoài tập khóa. Không yêu cầu rút sạc. Thiếu hoặc trượt gate thì giữ OPEN. |
 | P2 · Thực địa | Soạn protocol cho 20–30 tình nguyện viên sau phê duyệt riêng. Chỉ đo jitter, FPS, drift PAV và nhất quán đếm rep. | Phạm vi hiện tại solo n=1. Chưa tuyển người. Cần informed consent, ẩn danh khuôn mặt, không thu X-quang. Không suy rộng thành độ chính xác y khoa. |
 | P3 · Bảo vệ SP27 | Lập ma trận tuyên bố → artifact → metric → giới hạn, checklist tái lập và câu hỏi phản biện trong hồ sơ hiện hữu. | Duyệt bằng chứng và danh sách UNVERIFIED. Phân biệt benchmark nội bộ, xác minh kỹ thuật, kiểm định ngoài mẫu và xác nhận lâm sàng trước quyết định phát hành. |
+
+**Phase 6 · Core Stability v4** — `#training/core` uses seven M9.3 MP4 loops for five demonstrations (two Side Plank sides and floor/elevated plank), static WebP previews and a separate full sequence. Pages includes these eight MP4s only. Check playback, reduced motion and seeking after build. Default floor plank has a straight shoulder–hip–ankle axis inclined 8.59° in profile. The separate raised-foot illustration is horizontal (0°). These are rig measurements only. Clinical accuracy and target laptop performance remain UNVERIFIED.
+
+### Cập nhật kiểm toán CV và quyết định giữ triển khai
+
+- Tab 1 giữ A2 TEST 0.8340 theo hồ sơ cũ. LR hằng có dấu hiệu mất ổn định tối ưu, 100 epoch có dấu hiệu overfit. D-T1-07 ổn định qua chia lại CV nội bộ (3 split), chưa xác nhận độc lập và chưa thay model. Điểm cuối được chọn sau khi xem split 42.
+- Trên hai split 42 và 2026, AUROC trung bình C0 → C3 tăng 0.8535 → 0.9053. A2 vẫn tốt hơn C3 về ECE và recall Neutral, trong khi C3 tốt hơn về NLL. Đối chứng chỉ hoán vị train cho AUROC 0.4577 và 0.4293, giá trị sau thấp hơn dải kỳ vọng, cả hai dưới mốc dừng 0.58. C0..C5 là phân tích hồi cứu. Chỉ đối chứng nhãn hoán vị train và kiểm T_OOF là tiền kiểm của vòng này theo `results/audit_bundle/prereg_stage3.json`. Điểm số là softmax P(lớp Positive) từ logit trung bình của 3 seed. Sens@Spec90 dùng ngưỡng theo OOF (oracle), không phải ngưỡng khóa từ VAL.
+- Tab 2 giữ nguyên số epoch. Gate C đã so HRNet-W18 với RTMPose-s/m chính thức trên CV384. Không có bằng chứng cải thiện đáng kể khi tăng epoch với 1 seed. Kernel B dùng 10.47 T4-h compute so với dự toán 3.8 T4-h. Flip-TTA KHÁM PHÁ, CV-only, HOLD vì p95 ONNX CPU trên AC từ file đến Cobb là 1.151,99 ms, vượt 1.000 ms.
+- Tab 3 HOLD. Sai số validation tăng sớm khi đổi góc máy c17 ↔ c18 trên 10 người, phù hợp với lệch miền. Chưa tách được tác động riêng của camera và người tập. Branch 5C OPEN, phiên AC người thật vẫn UNVERIFIED. CI ghép cặp theo người dùng 2.000 lượt bootstrap đã công bố. Mannequin và smoke test không được tính là bằng chứng trên người thật.
+
+Chờ duyệt riêng trước mọi refit hay pretrain. Chưa có quyết định thay mô hình.
+
+
+### Tab 2 · Tách kiểm tra ảnh gốc khỏi mặt nạ PII
+
+Ở lượt trước, 6 ảnh CV (index 6, 14, 15, 19, 21, 42) bị `BORDER_CLIPPED` trước ONNX do vùng che PII làm tăng tỷ lệ pixel bão hòa ở viền. API một lượt cũng gặp lỗi. WebApp kiểm chất lượng ảnh gốc trước khi che, giữ nguyên ngưỡng. Khi bật che PII, chỉ ảnh đã xử lý đi vào suy luận và bản xem trước.
+
+Sau sửa, API một lượt qua TestClient và flip-TTA đều trả Cobb trên 40/40 ảnh CV. Đây là kiểm tra kỹ thuật trên ảnh phát triển, không đo độ chính xác. Flip-TTA KHÁM PHÁ vẫn HOLD. Phiên AC tuần tự từ file đến Cobb có mean 1.067,25 ms, median 982,84 ms và p95 1.474,36 ms trên 40 lượt sau 5 lượt làm nóng. Mẫu nhỏ, không so trực tiếp tốc độ với 34 lượt trước, không bao gồm HTTP. Branch 5C OPEN.
+
+Nguồn cục bộ trong `results/branch5c/` gồm `quality_baseline.log`, `quality_after40.log` và `onnx_flip_ac_after.json` (rows, summary).
+
+### Tab 2 · Cách ly kết quả giữa các lượt tải phim
+
+Hồi quy Tab 2 yêu cầu không dùng lại mặt nạ của phim khác, không ghi đè hồ sơ bằng QUALITY_REJECTED và không để phản hồi Advisor cũ thay hướng dẫn mới. Đã kiểm tra bằng CPU với dữ liệu mô phỏng. Branch 5C OPEN, giữ nguyên Gate C.
+
+### Tab 2 · Phạm vi phim và chuyển hồ sơ
+
+Kiểm tra nhất quán phạm vi phim giữa Tab 2, Advisor, PDF và Tab 3 bằng fixture CPU. Không đổi mốc chuyển khám, không huấn luyện hoặc chấm lại tập giữ riêng. Branch 5C OPEN.
+
+### Phase 5 · Quyền truy cập hồ sơ và PDF
+
+Đã kiểm tra quyền sở hữu phiên khách, hồ sơ, PDF và lưu kết quả bằng CPU cục bộ. Không suy rộng thành kiểm toán an toàn toàn hệ thống. Trước khi triển khai rộng cần đánh giá vòng đời token và dữ liệu lưu trên thiết bị dùng chung. Branch 5C OPEN.
+
+### Phase 5 · Điều hướng Astra và vùng chạm
+
+Đã kiểm tra điều hướng, vùng chạm và tràn ngang trên Edge headless desktop và mobile. Branch 5C OPEN. Hiệu năng webcam, âm thanh và thao tác trên thiết bị cảm ứng thật vẫn UNVERIFIED trong vòng UI này.
+
+
+### Phase 5 · Release Readiness Local Snapshot (2026-12-22)
+
+- Đã hoàn tất P0 Privacy (hash SHA-256 token + TTL, `POST /api/auth/logout`, `DELETE /api/profile`, khóa endpoint `rear-bend`/`advisor/*`, giới hạn upload `413`, WS `AUTH_REQUIRED` và Tab 3 server-authoritative), P1 UI Astra hardening (`375×812`, `1280×800`, `1440×900` live + `--pages` + fault-injection), và công cụ Branch 5C (`preflight_branch5c.py`, `ingest_branch5c_exports.py`).
+- Đã dọn dữ liệu demo PII cũ cục bộ và tách 16 script Blender offline khỏi Git (lưu cục bộ tại `exports/atlas_blender_archive/`).
+- Chỉ commit local để khóa `ui_commit` SHA sạch cho Branch 5C (chưa push remote). **Branch 5C vẫn OPEN** cho phiên đo AC `n=3` thực địa.

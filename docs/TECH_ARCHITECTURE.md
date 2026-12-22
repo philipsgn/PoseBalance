@@ -827,3 +827,49 @@ web/static/museum.js uses native muted VP9 video with WebP stills, discrete exer
 - Registry tiếp tục ràng buộc SHA-256 theo `models/models_manifest.json`. A2 E12 dùng `tab1_gait_a2_p8_v1.onnx`, T=1.0, ngưỡng Positive-vs-Rest 0.7740661849134934. Không nạp logits, nhiệt độ Option B hay ngưỡng từ ứng viên v2 vào runtime.
 - Tab 2 giữ HRNet-W18 FP32 và tính Cobb qua 68 mốc. Tab 3 giữ FT-1 E12. Không thay graph, guardrail, cấu hình fallback hoặc hợp đồng WebSocket.
 - Trong đánh giá offline, `scripts/diagnose_cv_epochs_tab1_tab3.py:947` dùng `rec["raw"]` nếu `pixel` thiếu hoặc null. Trường `angle_base` mô tả đường ưu tiên. Số lần fallback thực tế UNVERIFIED. Đề xuất kiểm đếm theo fit trong đợt kỹ thuật sau. [Bằng chứng CV và quyết định triển khai](EXPERIMENTS_AND_METRICS.md#đóng-nghiên-cứu-cv-và-giữ-nguyên-triển-khai).
+
+**Phase 6 · Core Stability v4** — `#training/core` uses seven M9.3 MP4 loops for five demonstrations (two Side Plank sides and floor/elevated plank), static WebP previews and a separate full sequence. Pages includes these eight MP4s only. Check playback, reduced motion and seeking after build. Default floor plank has a straight shoulder–hip–ankle axis inclined 8.59° in profile. The separate raised-foot illustration is horizontal (0°). These are rig measurements only. Clinical accuracy and target laptop performance remain UNVERIFIED.
+
+### Cập nhật kiểm toán CV và quyết định giữ triển khai
+
+- Tab 1 giữ A2 TEST 0.8340 theo hồ sơ cũ. LR hằng có dấu hiệu mất ổn định tối ưu, 100 epoch có dấu hiệu overfit. D-T1-07 ổn định qua chia lại CV nội bộ (3 split), chưa xác nhận độc lập và chưa thay model. Điểm cuối được chọn sau khi xem split 42.
+- Trên hai split 42 và 2026, AUROC trung bình C0 → C3 tăng 0.8535 → 0.9053. A2 vẫn tốt hơn C3 về ECE và recall Neutral, trong khi C3 tốt hơn về NLL. Đối chứng chỉ hoán vị train cho AUROC 0.4577 và 0.4293, giá trị sau thấp hơn dải kỳ vọng, cả hai dưới mốc dừng 0.58. C0..C5 là phân tích hồi cứu. Chỉ đối chứng nhãn hoán vị train và kiểm T_OOF là tiền kiểm của vòng này theo `results/audit_bundle/prereg_stage3.json`. Điểm số là softmax P(lớp Positive) từ logit trung bình của 3 seed. Sens@Spec90 dùng ngưỡng theo OOF (oracle), không phải ngưỡng khóa từ VAL.
+- Tab 2 giữ nguyên số epoch. Gate C đã so HRNet-W18 với RTMPose-s/m chính thức trên CV384. Không có bằng chứng cải thiện đáng kể khi tăng epoch với 1 seed. Kernel B dùng 10.47 T4-h compute so với dự toán 3.8 T4-h. Flip-TTA KHÁM PHÁ, CV-only, HOLD vì p95 ONNX CPU trên AC từ file đến Cobb là 1.151,99 ms, vượt 1.000 ms.
+- Tab 3 HOLD. Sai số validation tăng sớm khi đổi góc máy c17 ↔ c18 trên 10 người, phù hợp với lệch miền. Chưa tách được tác động riêng của camera và người tập. Branch 5C OPEN, phiên AC người thật vẫn UNVERIFIED. CI ghép cặp theo người dùng 2.000 lượt bootstrap đã công bố. Mannequin và smoke test không được tính là bằng chứng trên người thật.
+
+Gate B là đường webcam. Kết quả RTMPose với YOLOX-tiny không dùng để kết luận về X-quang.
+
+
+### Tab 2 · Tách kiểm tra ảnh gốc khỏi mặt nạ PII
+
+Ở lượt trước, 6 ảnh CV (index 6, 14, 15, 19, 21, 42) bị `BORDER_CLIPPED` trước ONNX do vùng che PII làm tăng tỷ lệ pixel bão hòa ở viền. API một lượt cũng gặp lỗi. WebApp kiểm chất lượng ảnh gốc trước khi che, giữ nguyên ngưỡng. Khi bật che PII, chỉ ảnh đã xử lý đi vào suy luận và bản xem trước.
+
+Sau sửa, API một lượt qua TestClient và flip-TTA đều trả Cobb trên 40/40 ảnh CV. Đây là kiểm tra kỹ thuật trên ảnh phát triển, không đo độ chính xác. Flip-TTA KHÁM PHÁ vẫn HOLD. Phiên AC tuần tự từ file đến Cobb có mean 1.067,25 ms, median 982,84 ms và p95 1.474,36 ms trên 40 lượt sau 5 lượt làm nóng. Mẫu nhỏ, không so trực tiếp tốc độ với 34 lượt trước, không bao gồm HTTP. Branch 5C OPEN.
+
+Nguồn cục bộ trong `results/branch5c/` gồm `quality_baseline.log`, `quality_after40.log` và `onnx_flip_ac_after.json` (rows, summary).
+
+Dùng `src/tab2_xray/runtime.py::analyze_upload` cho WebApp và replay. Hàm cấp thấp trong notebook 07 giữ nguyên phiên bản đóng băng.
+
+### Tab 2 · Cách ly kết quả giữa các lượt tải phim
+
+Tab 2 chỉ gửi một yêu cầu phân tích tại một thời điểm. Giao diện kiểm tra phiên kết quả trước khi cập nhật từ ảnh, hồ sơ và Advisor. Payload Advisor bỏ ảnh xem trước và landmarks_norm. ProfileStore lưu QUALITY_REJECTED vào screening_runs nhưng không thay tab2_json. CHEST_INCOMPLETE vẫn cập nhật trạng thái chặn.
+
+### Tab 2 · Phạm vi phim và chuyển hồ sơ
+
+Hồ sơ, Advisor Tab 2 và PDF dùng extract_tab2_summary. Khi có forward_to_tab3, chỉ boolean true được phép truyền Cobb trên phim FULL_SPINE_OK. Trên web, fullSpineCobb áp dụng cùng điều kiện cho số đo JSON, applyXraySafety cập nhật trước Advisor. Phản hồi hồ sơ cũ bị bỏ qua theo profileRevision.
+
+### Phase 5 · Quyền truy cập hồ sơ và PDF
+
+POST /api/auth/guest cấp X-Session-Token (giá trị session_token trong JSON). Các API hồ sơ, PDF, ảnh, clip, phim và lưu hiệp yêu cầu header này. Thiếu hoặc sai phiên trả 401, profile_id khác phiên trả 403. Đăng ký có guest_profile_id kiểm tra chủ sở hữu khách trong cùng giao dịch cập nhật. WebSocket Tab 1 kiểm tra phiên lúc lưu. API hồ sơ và PDF trả private, no-store. PDF được đọc từ thư mục tạm riêng rồi dọn trước khi trả. Token vẫn lưu ở localStorage.
+
+### Phase 5 · Điều hướng Astra và vùng chạm
+
+web/static/app.js điều phối tablist dọc với kích hoạt thủ công và khôi phục tiêu điểm cho liên kết #training, #research sau khi đóng dialog. CSS đặt vùng chạm tối thiểu cao 44 px cho liên kết điều hướng, nút chuyển tab và liên kết nghiên cứu. Cache giao diện astra-nav1.
+
+
+### Phase 5 · Hợp đồng Bảo mật P0 và API/WS
+
+- `src/advisor/storage.py`: lưu `session_token` dạng `sha256:<hex>` kèm `session_expires_at` (env `POSEBALANCE_SESSION_TTL_HOURS`, mặc định `168`); tự nâng cấp lược đồ DB cũ qua `PRAGMA table_info` + `ALTER TABLE`; bổ sung `logout_session()` (xoay sang `revoked:<hex>`) và `delete_profile()` xóa giao dịch `screening_runs`, `workout_sets`, `spine_profiles`, `users`.
+- `web/app.py`: thêm `POST /api/auth/logout`, `DELETE /api/profile`; gắn `Cache-Control: private, no-store` cho mọi endpoint auth/profile/PDF; bắt buộc `_resolve_profile` (`401`) trên `/api/tab1/rear-bend`, `/api/advisor/summarize`, `/api/advisor/qa`; giới hạn upload `413` (`10 MiB` ảnh Tab 1, `15 MiB` X-quang Tab 2, `25 MiB` clip Tab 1, `8 MiB` ảnh lưng 2D).
+- `web/routes_ws.py`: `/ws/tab1/posture` và `/ws/tab3/coach` xác thực `session_token` ở `config` và kiểm tra thu hồi giữa phiên, trả `{"type": "error", "code": "AUTH_REQUIRED"}` khi thiếu/hết hạn/bị thu hồi; `/ws/tab3/coach` ghi đè `cobb_deg`, `cobb_uncertainty_deg`, `film_scope_status` từ `ProfileStore.get_profile_bundle()`.
+- `web/static/app.js`: bổ sung `fetchWithTimeout`, `showInlineStatus`, `handleSessionExpired`, bỏ gửi `guest_profile_id` khi đã đăng nhập email, truyền `session_token` vào `syncTab3Config()`, truyền `authHeaders()` tới `rear-bend`/`advisor/summarize`/`advisor/qa`.

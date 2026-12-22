@@ -926,7 +926,7 @@ For the m7 teaching gallery, use the local CPU dependencies NumPy, SciPy, Numba,
 ### 2026-12-21 · Stage 1 Diagnostic Completion Ledger (`CHẾ ĐOÁN`)
 
 - **Run Completed:** `phanphat/posebalance-cv-diag-tab1-tab3` (`Tesla T4`, `3,710.65 s` compute / `4,288.9 s` wall-clock), outputs archived in `results/diagnostics_cv/kaggle_output_tab1_tab3/`.
-- **Verdicts Locked:** **Headline Tab 1 remains `A2 TEST 0.8340`.** Tab 1 = **mất ổn định tối ưu ở LR hằng; 100 epoch overfit** (`D-T1-07` `Warmup3+Cosine+Clip E=30` `AUROC = 0.9010` là **`EXPLORATORY, CV-only, đã tái lập nội bộ ở Stage 2 và v2`**, `HOLD`). Tab 3 = `OVERFIT` Cross-View from Epoch 1 (`val MSE 439.03 -> 655.15 deg²`, reject `E = 30/60`, keep `FT-1 E = 12`).
+- **Verdicts Locked:** **Headline Tab 1 remains `A2 TEST 0.8340`.** Tab 1 = **mất ổn định tối ưu ở LR hằng; 100 epoch overfit** (`D-T1-07` `Warmup3+Cosine+Clip E=30` `AUROC = 0.9010` là **`EXPLORATORY, CV-only, ổn định qua chia lại CV nội bộ ở Stage 2 và v2`**, `HOLD`). Tab 3 = `OVERFIT` Cross-View from Epoch 1 (`val MSE 439.03 -> 655.15 deg²`, reject `E = 30/60`, keep `FT-1 E = 12`).
 - **Cập nhật sau Stage 1** · Đã hoàn tất Stage 2 và kiểm toán v2 theo protocol thực chạy bên dưới.
 
 ### Đóng chẩn đoán CV · chuyển sang Branch 5C OPEN
@@ -945,3 +945,49 @@ Quy trình tái kiểm toán chỉ đọc từ `results/diagnostics_cv/`
 4. Kiểm tra các cờ scored/exported hiện diện, đánh dấu thiếu nếu không có. Đối chiếu 6 SHA nguồn sau chuẩn hóa LF và 6 SHA ONNX theo byte. Chạy `python scripts/verify_docs.py --stage all` và `git diff --check`. Không gọi smoke có train.
 
 Chỉ xem xét mở nghiên cứu mới khi có dữ liệu độc lập được phép dùng, khóa trước danh tính/split, endpoint và gate, rồi có phê duyệt mới. Không dùng lại tập đã lộ để chọn ứng viên. Việc tiếp theo là rà soát lỗi tích hợp và lập phiên AC theo [kế hoạch](superpowers/plans/POSEBALANCE_MASTER_PHASE_PLAN.md#đóng-chẩn-đoán-ml-và-lộ-trình-nghiệm-thu).
+
+**Phase 6 · Core Stability v4** — `#training/core` uses seven M9.3 MP4 loops for five demonstrations (two Side Plank sides and floor/elevated plank), static WebP previews and a separate full sequence. Pages includes these eight MP4s only. Check playback, reduced motion and seeking after build. Default floor plank has a straight shoulder–hip–ankle axis inclined 8.59° in profile. The separate raised-foot illustration is horizontal (0°). These are rig measurements only. Clinical accuracy and target laptop performance remain UNVERIFIED.
+
+### Cập nhật kiểm toán CV và quyết định giữ triển khai
+
+- Tab 1 giữ A2 TEST 0.8340 theo hồ sơ cũ. LR hằng có dấu hiệu mất ổn định tối ưu, 100 epoch có dấu hiệu overfit. D-T1-07 ổn định qua chia lại CV nội bộ (3 split), chưa xác nhận độc lập và chưa thay model. Điểm cuối được chọn sau khi xem split 42.
+- Trên hai split 42 và 2026, AUROC trung bình C0 → C3 tăng 0.8535 → 0.9053. A2 vẫn tốt hơn C3 về ECE và recall Neutral, trong khi C3 tốt hơn về NLL. Đối chứng chỉ hoán vị train cho AUROC 0.4577 và 0.4293, giá trị sau thấp hơn dải kỳ vọng, cả hai dưới mốc dừng 0.58. C0..C5 là phân tích hồi cứu. Chỉ đối chứng nhãn hoán vị train và kiểm T_OOF là tiền kiểm của vòng này theo `results/audit_bundle/prereg_stage3.json`. Điểm số là softmax P(lớp Positive) từ logit trung bình của 3 seed. Sens@Spec90 dùng ngưỡng theo OOF (oracle), không phải ngưỡng khóa từ VAL.
+- Tab 2 giữ nguyên số epoch. Gate C đã so HRNet-W18 với RTMPose-s/m chính thức trên CV384. Không có bằng chứng cải thiện đáng kể khi tăng epoch với 1 seed. Kernel B dùng 10.47 T4-h compute so với dự toán 3.8 T4-h. Flip-TTA KHÁM PHÁ, CV-only, HOLD vì p95 ONNX CPU trên AC từ file đến Cobb là 1.151,99 ms, vượt 1.000 ms.
+- Tab 3 HOLD. Sai số validation tăng sớm khi đổi góc máy c17 ↔ c18 trên 10 người, phù hợp với lệch miền. Chưa tách được tác động riêng của camera và người tập. Branch 5C OPEN, phiên AC người thật vẫn UNVERIFIED. CI ghép cặp theo người dùng 2.000 lượt bootstrap đã công bố. Mannequin và smoke test không được tính là bằng chứng trên người thật.
+
+Dùng results/branch5c/session_pack/checklist.txt và scripts/analyze_branch5c_repeatability.py. Chốt commit giao diện trước khi đo. SYNTHETIC chỉ kiểm công thức.
+
+
+### Tab 2 · Tách kiểm tra ảnh gốc khỏi mặt nạ PII
+
+Ở lượt trước, 6 ảnh CV (index 6, 14, 15, 19, 21, 42) bị `BORDER_CLIPPED` trước ONNX do vùng che PII làm tăng tỷ lệ pixel bão hòa ở viền. API một lượt cũng gặp lỗi. WebApp kiểm chất lượng ảnh gốc trước khi che, giữ nguyên ngưỡng. Khi bật che PII, chỉ ảnh đã xử lý đi vào suy luận và bản xem trước.
+
+Sau sửa, API một lượt qua TestClient và flip-TTA đều trả Cobb trên 40/40 ảnh CV. Đây là kiểm tra kỹ thuật trên ảnh phát triển, không đo độ chính xác. Flip-TTA KHÁM PHÁ vẫn HOLD. Phiên AC tuần tự từ file đến Cobb có mean 1.067,25 ms, median 982,84 ms và p95 1.474,36 ms trên 40 lượt sau 5 lượt làm nóng. Mẫu nhỏ, không so trực tiếp tốc độ với 34 lượt trước, không bao gồm HTTP. Branch 5C OPEN.
+
+Nguồn cục bộ trong `results/branch5c/` gồm `quality_baseline.log`, `quality_after40.log` và `onnx_flip_ac_after.json` (rows, summary).
+
+Kiểm tra hồi quy bằng `python -m pytest tests/test_tab2_upload_quality.py -q`. Khi cần đo lại trên Windows AC dùng `python scripts/benchmark_tab2_flip_ac.py`. Ghi riêng lý do từ chối, số lượt suy luận và phạm vi phim.
+
+### Tab 2 · Cách ly kết quả giữa các lượt tải phim
+
+Chạy pytest tests/test_web_api.py::test_tab1_photo_tab2_xray_and_pii_storage_isolation. Với Uvicorn web.app:app tại 127.0.0.1:8879 và Edge, chạy python tests/check_tab2_upload_ui.py bằng môi trường có Playwright. Kiểm thử trình duyệt dùng phản hồi giả lập, không tải phim thật.
+
+### Tab 2 · Phạm vi phim và chuyển hồ sơ
+
+Chạy pytest tests/test_advisor.py tests/test_web_api.py tests/test_tab3_safety.py rồi kiểm tra tests/check_tab2_upload_ui.py trên Edge. Xác minh phim vùng không chuyển Cobb, phim ngực còn chặn sau lần thử bị từ chối và đăng nhập hồ sơ khác xóa ảnh cũ.
+
+### Phase 5 · Quyền truy cập hồ sơ và PDF
+
+Khi chạy benchmark HTTP, khởi tạo phiên khách trước vòng đo rồi truyền X-Session-Token mỗi lượt. Chạy tests/test_web_api.py và tests/test_product_regression.py. Chỉ chạy tests/check_tab2_upload_ui.py trên Uvicorn cổng 8879 với POSEBALANCE_DB_PATH trỏ tới cơ sở dữ liệu thử riêng vì script tạo tài khoản thử và tải PDF.
+
+### Phase 5 · Điều hướng Astra và vùng chạm
+
+Dùng Uvicorn tại 127.0.0.1:8879 với DB thử và Python Playwright chạy tests/check_workspace_ui.py. Kiểm tra kích thước, lỗi JavaScript chưa xử lý, lỗi HTTP nội bộ, Escape, phím mũi tên và trả tiêu điểm. Dùng thêm tests/check_tab2_upload_ui.py cho hồ sơ và PDF.
+
+
+### Phase 5 · Quy trình Preflight & Nạp Log Branch 5C (AC `n=3`)
+
+1. Chạy `.venv\Scripts\python.exe scripts/preflight_branch5c.py --db-path exports/branch5c_live.db` để kiểm tra nguồn AC Online, `web/` sạch trong Git, DB cô lập trống, 3 ảnh AASCE dev CV không dính holdout 97 và cấu trúc CSV.
+2. Khởi động server cô lập: `$env:POSEBALANCE_DB_PATH="exports/branch5c_live.db"; .venv\Scripts\python.exe -m uvicorn web.app:app --host 127.0.0.1 --port 8765`, tùy chọn kiểm tra `--check-server http://127.0.0.1:8765`.
+3. Thực hiện đo `ID-01..03` có đồng thuận; giữa mỗi người bấm **Xóa hồ sơ này** trong modal tài khoản để xóa sạch dữ liệu demo.
+4. Nạp các file JSON xuất từ trình duyệt bằng `scripts/ingest_branch5c_exports.py --input <json...> --participant <ID> --tab <1|3>` (bỏ `gait_score=true` ở Tab 1, giữ frame từ chối ở Tab 3, không tự điền `0` cho chỉ số thiếu), sau đó chạy `scripts/analyze_branch5c_repeatability.py results/branch5c/session_pack`.

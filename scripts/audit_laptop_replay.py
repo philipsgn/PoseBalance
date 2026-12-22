@@ -28,7 +28,8 @@ from src.core_vision.mediapipe_coco17 import COCO17_NAMES
 from src.core_vision.mediapipe_tasks_runner import MediaPipeTasksRunner
 from src.tab1_gait.gait_preprocessor import pose_frames_to_array, preprocess_gait_sequence
 from src.tab1_gait.gait_inference import GaitClassifierOnnx
-from src.tab2_xray.landmark_inference import XRayLandmarkOnnx, analyze_xray
+from src.tab2_xray.landmark_inference import XRayLandmarkOnnx
+from src.tab2_xray.runtime import analyze_upload
 from src.tab3_coach import (
     AngleCalibratorOnnx, ExerciseCoach, coco17_joint_confidences_to_angles9, compute_angles_coco17,
 )
@@ -177,14 +178,14 @@ def xray_replay(model_path=HRNET):
     files = [p for p in sorted((dataset / "train").glob("*.jpg")) if p.name not in holdout]
     chosen = [files[i] for i in np.linspace(0, len(files) - 1, 12, dtype=int)]
     for path in chosen[:3]:
-        analyze_xray(cv2.imread(str(path), cv2.IMREAD_GRAYSCALE), model=model)
+        analyze_upload(cv2.imread(str(path), cv2.IMREAD_GRAYSCALE), model=model)
     accepted, rejected, overall, loads = [], [], [], []
     scopes = Counter()
     for path in chosen * 2:
         start = perf_counter_ns()
         image = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
         loaded = perf_counter_ns()
-        result = analyze_xray(image, model=model)
+        result, _ = analyze_upload(image, model=model)
         elapsed = (perf_counter_ns() - start) / 1e6
         loads.append((loaded - start) / 1e6)
         overall.append(elapsed)

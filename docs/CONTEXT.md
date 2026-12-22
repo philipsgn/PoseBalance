@@ -556,7 +556,7 @@ The anonymous m7 figure replaces the m6 interactive actor in the posture and tra
 ### 2026-12-21 · Stage 1 CV-Only Epoch-Sweep Diagnostic Summary (`CHẾ ĐOÁN`, Model Freeze Intact)
 
 - **Scope & Freeze:** Executed `phanphat/posebalance-cv-diag-tab1-tab3` on Kaggle Tesla T4 (`3,710.65 s` compute, `4,288.9 s` wall-clock, `0` errors/NaNs). Zero scoring of `TEST 749`, `Holdout 97`, or `130-view outer`. All `6/6` Phase 4 LF SHA-256 locks and `6/6` `models/models_manifest.json` ONNX hashes remain `MATCH`.
-- **Tab 1 (`CV595`, `D-T1-01..12`):** Deployed `A2` refit is confirmed at `E = 12` (`scripts/train_tab1_phase8_cv.py:74,894-896`, `phase8_report.json`). **Headline Tab 1 remains `A2 TEST 0.8340`.** Verdict: **mất ổn định tối ưu ở LR hằng; 100 epoch overfit** (at `E = 60..100`, `NLL3 -> 0.8914`, `Neutral recall -> 0.1356`). `D-T1-07` (`Warmup(3)+Cosine+clip_grad_norm(1.0)`, `E = 30`: `AUROC = 0.9010`, `Sens@Spec90 = 0.6441`, `Macro-F1 = 0.5607`, `ECE-15 = 0.0417`, `NLL3 = 0.5240`, `SD_seed = 0.0108`) is tagged **`EXPLORATORY, CV-only, đã tái lập nội bộ ở Stage 2 và v2`**. Gate status remains `HOLD` (`Neutral recall = 0.3051 < 0.40`, `split_seed=777` not auto-triggered; parity note: `A2_BASELINE_E12` used `seed=s` / prob-mean `0.8260` vs Phase 8 `seed=s+1000*fold` / logit-mean `0.8464`). On `32` clusters, `MDE 80%` is `+0.0786` (`power at +0.015 = 7.7%`).
+- **Tab 1 (`CV595`, `D-T1-01..12`):** Deployed `A2` refit is confirmed at `E = 12` (`scripts/train_tab1_phase8_cv.py:74,894-896`, `phase8_report.json`). **Headline Tab 1 remains `A2 TEST 0.8340`.** Verdict: **mất ổn định tối ưu ở LR hằng; 100 epoch overfit** (at `E = 60..100`, `NLL3 -> 0.8914`, `Neutral recall -> 0.1356`). `D-T1-07` (`Warmup(3)+Cosine+clip_grad_norm(1.0)`, `E = 30`: `AUROC = 0.9010`, `Sens@Spec90 = 0.6441`, `Macro-F1 = 0.5607`, `ECE-15 = 0.0417`, `NLL3 = 0.5240`, `SD_seed = 0.0108`) is tagged **`EXPLORATORY, CV-only, ổn định qua chia lại CV nội bộ ở Stage 2 và v2`**. Gate status remains `HOLD` (`Neutral recall = 0.3051 < 0.40`, `split_seed=777` not auto-triggered; parity note: `A2_BASELINE_E12` used `seed=s` / prob-mean `0.8260` vs Phase 8 `seed=s+1000*fold` / logit-mean `0.8464`). On `32` clusters, `MDE 80%` is `+0.0786` (`power at +0.015 = 7.7%`).
 - **Tab 3 (`Phase 7d` `18`-fit inner split, `D-T3-01..06`):** Verdict: **`OVERFIT` on Cross-View (`c17 <-> c18`) from Epoch 1 onward** (`val MSE` rises `439.03 -> 501.54 -> 558.42 -> 655.15 deg²`, while `train MSE` drops `243.01 -> 49.58 deg²`; `D-T3-01` `501.54 deg²` matches local `0-GPU` recheck on `18` `ft1_aspect_inner` checkpoints `501.5378 deg²`). `NB4 LOSO MAE` `±0.0122°` (`tab3_calibration_results.json`) is seed-mean CI across `3` seeds; `10`-participant bootstrap `95% CI` is `9.3015° [8.5698°, 10.1592°]` (`cpu_report_local.json`).
 
 ### Đóng nghiên cứu ML · giữ nguyên ba mô hình
@@ -575,3 +575,45 @@ HOLD áp dụng cho việc thay mô hình hoặc phương pháp. UNVERIFIED ch�
 Xem [danh mục 14 mã và cách thu bằng chứng](EXPERIMENTS_AND_METRICS.md#uv-register). Các phép đo solo, kế hoạch nội bộ ba người và cohort độc lập là ba mức bằng chứng riêng.
 
 **Tab 1 v2 hoàn thành nghiên cứu, HOLD thay thế.** Giữ A2 E12 và AUROC TEST lịch sử 0.8340, công khai việc đã xem TEST. Lợi ích của cosine với lớp Positive lặp lại trên CV595 nhưng recall Neutral giảm. 32 cụm nhân trắc không xác nhận danh tính người (UV-D1 UNVERIFIED). Giữ HRNet-W18 FP32 cho Tab 2 và FT-1 E12 cho Tab 3. Dừng các lượt tăng epoch. Branch 5C OPEN, chưa xác nhận phát hành. [Bằng chứng CV và quyết định triển khai](EXPERIMENTS_AND_METRICS.md#đóng-nghiên-cứu-cv-và-giữ-nguyên-triển-khai).
+
+**Phase 6 · Core Stability v4** — `#training/core` uses seven M9.3 MP4 loops for five demonstrations (two Side Plank sides and floor/elevated plank), static WebP previews and a separate full sequence. Pages includes these eight MP4s only. Check playback, reduced motion and seeking after build. Default floor plank has a straight shoulder–hip–ankle axis inclined 8.59° in profile. The separate raised-foot illustration is horizontal (0°). These are rig measurements only. Clinical accuracy and target laptop performance remain UNVERIFIED.
+
+### Cập nhật kiểm toán CV và quyết định giữ triển khai
+
+- Tab 1 giữ A2 TEST 0.8340 theo hồ sơ cũ. LR hằng có dấu hiệu mất ổn định tối ưu, 100 epoch có dấu hiệu overfit. D-T1-07 ổn định qua chia lại CV nội bộ (3 split), chưa xác nhận độc lập và chưa thay model. Điểm cuối được chọn sau khi xem split 42.
+- Trên hai split 42 và 2026, AUROC trung bình C0 → C3 tăng 0.8535 → 0.9053. A2 vẫn tốt hơn C3 về ECE và recall Neutral, trong khi C3 tốt hơn về NLL. Đối chứng chỉ hoán vị train cho AUROC 0.4577 và 0.4293, giá trị sau thấp hơn dải kỳ vọng, cả hai dưới mốc dừng 0.58. C0..C5 là phân tích hồi cứu. Chỉ đối chứng nhãn hoán vị train và kiểm T_OOF là tiền kiểm của vòng này theo `results/audit_bundle/prereg_stage3.json`. Điểm số là softmax P(lớp Positive) từ logit trung bình của 3 seed. Sens@Spec90 dùng ngưỡng theo OOF (oracle), không phải ngưỡng khóa từ VAL.
+- Tab 2 giữ nguyên số epoch. Gate C đã so HRNet-W18 với RTMPose-s/m chính thức trên CV384. Không có bằng chứng cải thiện đáng kể khi tăng epoch với 1 seed. Kernel B dùng 10.47 T4-h compute so với dự toán 3.8 T4-h. Flip-TTA KHÁM PHÁ, CV-only, HOLD vì p95 ONNX CPU trên AC từ file đến Cobb là 1.151,99 ms, vượt 1.000 ms.
+- Tab 3 HOLD. Sai số validation tăng sớm khi đổi góc máy c17 ↔ c18 trên 10 người, phù hợp với lệch miền. Chưa tách được tác động riêng của camera và người tập. Branch 5C OPEN, phiên AC người thật vẫn UNVERIFIED. CI ghép cặp theo người dùng 2.000 lượt bootstrap đã công bố. Mannequin và smoke test không được tính là bằng chứng trên người thật.
+
+Các số CV và khác biệt giữa các đợt được lưu trong results/audit_bundle/.
+
+
+### Tab 2 · Tách kiểm tra ảnh gốc khỏi mặt nạ PII
+
+Ở lượt trước, 6 ảnh CV (index 6, 14, 15, 19, 21, 42) bị `BORDER_CLIPPED` trước ONNX do vùng che PII làm tăng tỷ lệ pixel bão hòa ở viền. API một lượt cũng gặp lỗi. WebApp kiểm chất lượng ảnh gốc trước khi che, giữ nguyên ngưỡng. Khi bật che PII, chỉ ảnh đã xử lý đi vào suy luận và bản xem trước.
+
+Sau sửa, API một lượt qua TestClient và flip-TTA đều trả Cobb trên 40/40 ảnh CV. Đây là kiểm tra kỹ thuật trên ảnh phát triển, không đo độ chính xác. Flip-TTA KHÁM PHÁ vẫn HOLD. Phiên AC tuần tự từ file đến Cobb có mean 1.067,25 ms, median 982,84 ms và p95 1.474,36 ms trên 40 lượt sau 5 lượt làm nóng. Mẫu nhỏ, không so trực tiếp tốc độ với 34 lượt trước, không bao gồm HTTP. Branch 5C OPEN.
+
+Nguồn cục bộ trong `results/branch5c/` gồm `quality_baseline.log`, `quality_after40.log` và `onnx_flip_ac_after.json` (rows, summary).
+
+### Tab 2 · Cách ly kết quả giữa các lượt tải phim
+
+Tab 2 phân biệt phim đang xem với kết quả đã lưu. Lần tải bị từ chối chất lượng không thay đổi cảnh báo chuyển khám hoặc trạng thái CHEST_INCOMPLETE trước đó.
+
+### Tab 2 · Phạm vi phim và chuyển hồ sơ
+
+Cobb toàn trục chỉ đi từ Tab 2 sang hồ sơ, Advisor, PDF và Tab 3 khi phim FULL_SPINE_OK có số đo hợp lệ. Cờ chuyển tiếp sai kiểu bị từ chối. Giữ tương thích với hồ sơ cũ không có trường này.
+
+### Phase 5 · Quyền truy cập hồ sơ và PDF
+
+Người dùng không cần tài khoản để sàng lọc. Phiên khách có token riêng. Mã hồ sơ không phải bằng chứng sở hữu. Đọc hồ sơ, xuất PDF, lưu kết quả và gắn hồ sơ khách khi đăng ký đều yêu cầu phiên phù hợp.
+
+### Phase 5 · Điều hướng Astra và vùng chạm
+
+Điều hướng trang chủ và ba công cụ hỗ trợ bàn phím. Di chuyển tiêu điểm trong menu không kích hoạt camera. Giữ nguyên các điều kiện xác nhận an toàn.
+
+### Phase 5 · Gia cố Quyền riêng tư P0, UI Astra P1 và Chuẩn bị Branch 5C (2026-12-22)
+
+- Phiên làm việc lưu bản băm SHA-256 của token kèm thời hạn TTL (mặc định 168 giờ), có thu hồi phía server (`POST /api/auth/logout`) và quyền xóa trọn hồ sơ (`DELETE /api/profile`).
+- Kết nối WebSocket Tab 1 và Tab 3 yêu cầu token hợp lệ (trả `AUTH_REQUIRED` khi hết hạn/thu hồi); Tab 3 lấy `cobb_max_deg`, `cobb_uncertainty_deg` và `film_scope_status` trực tiếp từ `ProfileStore` trên server.
+- Đã hoàn thiện công cụ chuẩn bị phiên đo AC `n=3` (`scripts/preflight_branch5c.py`, `scripts/ingest_branch5c_exports.py`); **Branch 5C vẫn OPEN** cho tới khi hoàn thành phiên đo người thật có đồng thuận. Không thay đổi ba mô hình ONNX đóng băng.

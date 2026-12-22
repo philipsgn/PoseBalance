@@ -296,7 +296,12 @@ def benchmark_pass1_ws(
     expected = "tab3_frame" if tab3 else "tab1_frame"
 
     with TestClient(create_app(registry)) as client, client.websocket_connect(ws_path) as ws:
-        ws.send_json(config_msg)
+        cfg = dict(config_msg)
+        if "session_token" not in cfg:
+            guest = client.post("/api/auth/guest")
+            guest.raise_for_status()
+            cfg["session_token"] = guest.json()["session_token"]
+        ws.send_json(cfg)
         ack = ws.receive_json()
         if ack.get("type") != "config_ack":
             raise RuntimeError("WebSocket configuration failed")
@@ -367,10 +372,14 @@ def benchmark_tab2_http(
     samples_ms: list[float] = []
     errors = warmup_errors = completed = inferred = redacted = 0
     scopes: Counter[str] = Counter()
+    no_cobb: list[dict[str, Any]] = []
     counts: Counter[str] = Counter()
     file_input = all(isinstance(item[1], Path) for item in xray_items)
 
     with TestClient(create_app(registry)) as client:
+        guest = client.post("/api/auth/guest")
+        guest.raise_for_status()
+        client.headers["X-Session-Token"] = guest.json()["session_token"]
         for i in range(warmup + runs):
             fname, source, mime = xray_items[i % len(xray_items)]
             t0 = perf_counter()
@@ -393,6 +402,13 @@ def benchmark_tab2_http(
                 inferred += int(has_points)
                 redacted += int(result.get("pii_redaction_applied") is True)
                 cobb = (result.get("cobb_angles_deg") or {}).get("cobb_max")
+                if cobb is None or not np.isfinite(cobb):
+                    no_cobb.append({
+                        "run": i - warmup, "filename": fname, "http_status": resp.status_code,
+                        "reason": result.get("warning_code") or result.get("film_scope_status") or "NO_COBB",
+                        "quality_reasons": (result.get("quality_gate") or {}).get("rejection_reasons", []),
+                        "warnings": result.get("warnings", []),
+                    })
                 completed += int(has_points and result.get("landmarks_68_present") is True
                                  and cobb is not None and np.isfinite(cobb))
                 samples_ms.append(elapsed_ms)
@@ -410,6 +426,7 @@ def benchmark_tab2_http(
             "warmup_errors": warmup_errors,
             "runs_by_image": dict(counts),
             "film_scopes": dict(scopes),
+            "no_cobb": no_cobb,
             "landmark_runs": inferred,
             "cobb_runs": completed,
             "pii_applied_runs": redacted,
