@@ -9,10 +9,10 @@ const asset = name => new URL("./assets/atlas_m9/"+name+"?v=20261222_m96",import
 const coreClips = {
   7: ["01-dead-bug"], 8: ["02-bird-dog"],
   9: ["03a-side-plank", "03b-side-plank"],
-  11: ["04-bridge"], 12: ["05-plank"]
+  11: ["04-bridge"], 12: ["05-plank", "plank-level"]
 };
 function coreAsset(file) {
-  return new URL("./assets/training/core60v2/" + file, import.meta.url).href;
+  return new URL("./assets/training/core60v4/" + file, import.meta.url).href;
 }
 
 export function mountPlate(host, training = false) {
@@ -123,6 +123,7 @@ export function mountPlate(host, training = false) {
     if(!training)note.textContent=angle===3?
       "Quan sát hai bên lưng khi cúi. Hình này không đo độ gồ hay góc Cobb.":
       "So hai bên cơ thể từ nhiều góc. Webcam không đo được góc Cobb.";
+    if (training && move===12) $(".pace").textContent = angle ? "Kê chân trên bục · thân ngang" : "Trên sàn · thân thẳng, nghiêng nhẹ";
     status.textContent="";
     controls();
   }
@@ -180,13 +181,13 @@ export function mountPlate(host, training = false) {
   };
   function start(id){
     if(training){
-      labels=coreClips[id] ? (id===9 ? ["Bên A","Bên B"] : ["Góc mẫu"]) : ["Góc mẫu","Góc đối diện","Góc chéo"];
+      labels=coreClips[id] ? (id===9 ? ["Bên A","Bên B"] : id===12 ? ["Trên sàn","Kê chân"] : ["Góc mẫu"]) : ["Góc mẫu","Góc đối diện","Góc chéo"];
       const bar=$(".angles");
       bar.hidden=labels.length===1;
       bar.innerHTML=buttons(labels);
-      bar.setAttribute("aria-label",id===9?"Chọn bên tập":"Góc nhìn");
+      bar.setAttribute("aria-label",id===9?"Chọn bên tập":id===12?"Chọn điểm tựa chân":"Góc nhìn");
       stage.setAttribute("aria-label",labels.length===1 ? catalog[id][0] : "Dùng phím trái phải để đổi bên hoặc góc nhìn");
-      host.dataset.renderer=coreClips[id]?"core60v2":"m96-vp9-webp";
+      host.dataset.renderer=coreClips[id]?"core60v4":"m96-vp9-webp";
     }
     unload();move=id;angle=0;branch="";at=0;rate=1;
     adjust.hidden=true;playing=training&&!reduce.matches;resting=!training&&!reduce.matches;

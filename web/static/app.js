@@ -1340,7 +1340,7 @@ async function initPortalContent(resetPage = false) {
     const res = await fetch(portalUrl, IS_STATIC_PAGES ? undefined : { cache: "no-store" });
     if (res.ok) {
       state.portalData = await res.json();
-      renderAcademy(state.portalData.academy, await import("./museum.js?v=core60v2"));
+      renderAcademy(state.portalData.academy, await import("./museum.js?v=core60v4"));
       const isLive = state.portalData.explore_source_type === "hybrid_live_rss";
       if (exploreBadge) {
         exploreBadge.textContent = state.portalData.explore_source_label || "Cẩm nang Cột sống PoseBalance (Sẵn sàng)";
@@ -3893,7 +3893,7 @@ function initTraining(moves, {mountPlate, catalog, describe}) {
     for (const button of choices.children) button.setAttribute("aria-pressed", String(+button.value === id));
     showFigure(id);
     image.src = atlas.querySelector(".atlas-poster").src;
-    if (atlas.dataset.renderer === "core60v2") current.media_url = image.src.replace(/\.webp$/, ".mp4");
+    if (atlas.dataset.renderer === "core60v4") current.media_url = image.src.replace(/\.webp$/, ".mp4");
     image.alt = current.alt_vi;
     video.setAttribute("aria-label", current.alt_vi);
     $("#trainingName").textContent = current.title;
