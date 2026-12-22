@@ -12,21 +12,41 @@ from typing import Any
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from src.advisor import generate_vietnamese_pdf
 from src.tab1_gait import analyze_rear_bend_contour, analyze_static_standing_photo
 from src.tab1_gait.clip_upload import score_uploaded_clip
-from src.tab2_xray import analyze_xray, redact_border_pii
+from src.tab2_xray.runtime import analyze_upload
 from src.tab3_coach import EXERCISE_META, check_user_query_safety
 from .content_hub import fetch_scoliosis_news, get_portal_content, retrieve_grounded_knowledge
-from .model_registry import ModelRegistry, REPO_ROOT
+from .model_registry import ModelRegistry
 from .routes_ws import router as ws_router
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 REAR_BEND_MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+MAX_TAB1_PHOTO_BYTES = 10 * 1024 * 1024
+MAX_TAB2_XRAY_BYTES = 15 * 1024 * 1024
+MAX_TAB1_CLIP_BYTES = 25 * 1024 * 1024
+NO_STORE_HEADER = "private, no-store"
+
+
+async def _read_upload_limited(upload: UploadFile, max_bytes: int, label: str) -> bytes:
+    buf = bytearray()
+    chunk_size = 1024 * 1024
+    while True:
+        chunk = await upload.read(chunk_size)
+        if not chunk:
+            break
+        if len(buf) + len(chunk) > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"{label} vượt quá giới hạn {max_bytes // (1024 * 1024)} MiB.",
+            )
+        buf.extend(chunk)
+    return bytes(buf)
 
 
 def _analyze_rear_bend_upload(raw: bytearray, level_roll_deg: float | None) -> dict[str, Any]:
@@ -68,18 +88,12 @@ def _resolve_profile(
     session_token: str | None = None,
     profile_id: str | None = None,
 ) -> str:
-    if session_token:
-        sess = registry.store.resolve_session(session_token)
-        if sess is not None:
-            return sess["profile_id"]
-    if profile_id:
-        try:
-            registry.store.get_profile_bundle(profile_id)
-            return profile_id
-        except KeyError:
-            pass
-    guest = registry.store.create_guest_session()
-    return guest["profile_id"]
+    session = registry.store.resolve_session(session_token) if session_token else None
+    if session is None:
+        raise HTTPException(status_code=401, detail="Valid session required")
+    if profile_id and profile_id != session["profile_id"]:
+        raise HTTPException(status_code=403, detail="Profile does not match session")
+    return session["profile_id"]
 
 
 class _CapturingXRayProxy:
@@ -147,39 +161,74 @@ def create_app(registry: ModelRegistry | None = None) -> FastAPI:
         return await asyncio.to_thread(fetch_scoliosis_news, offline)
 
     @app.post("/api/auth/guest")
-    async def auth_guest() -> dict[str, Any]:
+    async def auth_guest(response: Response) -> dict[str, Any]:
+        response.headers["Cache-Control"] = NO_STORE_HEADER
         return reg.store.create_guest_session()
 
     @app.post("/api/auth/register")
-    async def auth_register(body: RegisterRequest) -> dict[str, Any]:
+    async def auth_register(
+        body: RegisterRequest,
+        response: Response,
+        x_session_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = NO_STORE_HEADER
+        if body.guest_profile_id:
+            _resolve_profile(reg, x_session_token, body.guest_profile_id)
         try:
-            return reg.store.register_user(body.email, body.password, guest_profile_id=body.guest_profile_id)
+            return reg.store.register_user(
+                body.email, body.password, guest_profile_id=body.guest_profile_id,
+                guest_token=x_session_token,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/auth/login")
-    async def auth_login(body: LoginRequest) -> dict[str, Any]:
+    async def auth_login(body: LoginRequest, response: Response) -> dict[str, Any]:
+        response.headers["Cache-Control"] = NO_STORE_HEADER
         try:
             return reg.store.login_user(body.email, body.password)
         except ValueError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
 
+    @app.post("/api/auth/logout")
+    async def auth_logout(
+        response: Response,
+        x_session_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = NO_STORE_HEADER
+        if not reg.store.logout_session(x_session_token):
+            raise HTTPException(status_code=401, detail="Valid session required")
+        return {"logged_out": True}
+
     @app.get("/api/profile")
     async def get_profile(
+        response: Response,
         profile_id: str | None = Query(default=None),
         x_session_token: str | None = Header(default=None),
     ) -> dict[str, Any]:
         pid = _resolve_profile(reg, x_session_token, profile_id)
         try:
+            response.headers["Cache-Control"] = NO_STORE_HEADER
             return reg.store.get_profile_bundle(pid)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.delete("/api/profile")
+    async def delete_profile(
+        response: Response,
+        x_session_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        response.headers["Cache-Control"] = NO_STORE_HEADER
+        deleted = reg.store.delete_profile(x_session_token)
+        if deleted is None:
+            raise HTTPException(status_code=401, detail="Valid session required")
+        return deleted
 
     @app.get("/api/profile/report.pdf")
     async def download_profile_pdf(
         profile_id: str | None = Query(default=None),
         x_session_token: str | None = Header(default=None),
-    ) -> FileResponse:
+    ) -> Response:
         pid = _resolve_profile(reg, x_session_token, profile_id)
         try:
             bundle = reg.store.get_profile_bundle(pid)
@@ -191,18 +240,18 @@ def create_app(registry: ModelRegistry | None = None) -> FastAPI:
         source_payload = profile.get("tab2_xray") or profile.get("tab1_screening") or {}
         advisor_payload = await reg.advisor.submit(source_tab, source_payload)
 
-        out_dir = REPO_ROOT / "exports" / "reports"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        pdf_path = generate_vietnamese_pdf(
-            profile,
-            advisor_payload=advisor_payload,
-            workout_sets=bundle.get("workout_sets"),
-            output_path=out_dir / f"spine_profile_{pid}.pdf",
-        )
-        return FileResponse(
-            path=str(pdf_path),
+        with tempfile.TemporaryDirectory(prefix="posebalance-") as out_dir:
+            pdf = generate_vietnamese_pdf(
+                profile,
+                advisor_payload=advisor_payload,
+                workout_sets=bundle.get("workout_sets"),
+                output_path=Path(out_dir) / "report.pdf",
+            ).read_bytes()
+        return Response(
+            content=pdf,
             media_type="application/pdf",
-            filename=f"PoseBalance_{pid}.pdf",
+            headers={"Cache-Control": "private, no-store",
+                     "Content-Disposition": 'attachment; filename="PoseBalance.pdf"'},
         )
 
     @app.post("/api/tab1/photo")
@@ -212,9 +261,10 @@ def create_app(registry: ModelRegistry | None = None) -> FastAPI:
         profile_id: str | None = Form(None),
         x_session_token: str | None = Header(default=None),
     ) -> dict[str, Any]:
+        pid = _resolve_profile(reg, x_session_token, profile_id)
         if view_mode not in {"static_photo_front", "static_photo_rear"}:
             raise HTTPException(status_code=400, detail="view_mode must be static_photo_front or static_photo_rear")
-        raw = await file.read()
+        raw = await _read_upload_limited(file, MAX_TAB1_PHOTO_BYTES, "Ảnh tư thế")
         bgr = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
         if bgr is None or not bgr.size:
             raise HTTPException(status_code=400, detail="Could not decode uploaded photo")
@@ -224,7 +274,6 @@ def create_app(registry: ModelRegistry | None = None) -> FastAPI:
             view_mode=view_mode,
             pose_extractor=reg.static_pose_extractor,
         )
-        pid = _resolve_profile(reg, x_session_token, profile_id)
         if result.get("accepted") and result.get("posture_output"):
             po = result["posture_output"]
             flat = {
@@ -238,7 +287,12 @@ def create_app(registry: ModelRegistry | None = None) -> FastAPI:
         return {"profile_id": pid, **result}
 
     @app.post("/api/tab1/rear-bend")
-    async def tab1_rear_bend(request: Request, level_roll_deg: float | None = Query(None, ge=-90, le=90)) -> dict[str, Any]:
+    async def tab1_rear_bend(
+        request: Request,
+        level_roll_deg: float | None = Query(None, ge=-90, le=90),
+        x_session_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        _resolve_profile(reg, x_session_token)
         media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
         if not media_type.startswith("image/") and media_type != "application/octet-stream":
             raise HTTPException(status_code=415, detail="Gửi nội dung ảnh trực tiếp.")
@@ -257,8 +311,9 @@ def create_app(registry: ModelRegistry | None = None) -> FastAPI:
         profile_id: str | None = Form(None),
         x_session_token: str | None = Header(default=None),
     ) -> dict[str, Any]:
+        pid = _resolve_profile(reg, x_session_token, profile_id)
         suffix = Path(file.filename or "clip.mp4").suffix or ".mp4"
-        raw = await file.read()
+        raw = await _read_upload_limited(file, MAX_TAB1_CLIP_BYTES, "Video dáng đi")
         if not raw:
             raise HTTPException(status_code=400, detail="Empty video upload")
         tmp_path: Path | None = None
@@ -280,7 +335,6 @@ def create_app(registry: ModelRegistry | None = None) -> FastAPI:
             if tmp_path is not None and tmp_path.exists():
                 tmp_path.unlink(missing_ok=True)
 
-        pid = _resolve_profile(reg, x_session_token, profile_id)
         if gait_out.get("selective_prediction", {}).get("accepted"):
             reg.store.save_screening_run(pid, "tab1_gait", {**gait_out, "gait_status": "CLASSIFIED"})
         return {"profile_id": pid, "gait_screening": gait_out, "clip_meta": clip_meta}
@@ -294,7 +348,8 @@ def create_app(registry: ModelRegistry | None = None) -> FastAPI:
         profile_id: str | None = Form(None),
         x_session_token: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        raw = await file.read()
+        pid = _resolve_profile(reg, x_session_token, profile_id)
+        raw = await _read_upload_limited(file, MAX_TAB2_XRAY_BYTES, "Ảnh X-quang")
         gray = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
         if gray is None or not gray.size:
             raise HTTPException(status_code=400, detail="Could not decode X-ray image")
@@ -305,21 +360,14 @@ def create_app(registry: ModelRegistry | None = None) -> FastAPI:
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"Invalid manual_boxes JSON: {exc}") from exc
 
-        work = gray
-        pii_meta: dict[str, Any] = {"pii_redaction_applied": False, "redacted_regions_count": 0, "redacted_boxes": []}
-        if apply_pii_redaction:
-            work, pii_meta = redact_border_pii(gray, manual_boxes=boxes or None)
-
         proxy = _CapturingXRayProxy(reg.get_xray_model())
-        result = analyze_xray(
-            work,
+        result, work = analyze_upload(
+            gray,
             apply_clahe=apply_clahe,
-            apply_pii_redaction=False,
+            apply_pii_redaction=apply_pii_redaction,
+            manual_boxes=boxes or None,
             model=proxy,
         )
-        result["pii_redaction_applied"] = bool(pii_meta["pii_redaction_applied"])
-        result["redacted_regions_count"] = int(pii_meta["redacted_regions_count"])
-        result["redacted_boxes"] = pii_meta.get("redacted_boxes", [])
 
         ok, png_buf = cv2.imencode(".png", work)
         preview_url = (
@@ -339,7 +387,6 @@ def create_app(registry: ModelRegistry | None = None) -> FastAPI:
             result["landmarks_norm"] = []
         result["redacted_preview_data_url"] = preview_url
 
-        pid = _resolve_profile(reg, x_session_token, profile_id)
         metrics_only = {
             k: v
             for k, v in result.items()
@@ -363,11 +410,19 @@ def create_app(registry: ModelRegistry | None = None) -> FastAPI:
         return {"profile_id": pid, "saved": saved, "set_summary": summary, "advisor": advisor_out}
 
     @app.post("/api/advisor/summarize")
-    async def advisor_summarize(body: AdvisorSummarizeRequest) -> dict[str, Any]:
+    async def advisor_summarize(
+        body: AdvisorSummarizeRequest,
+        x_session_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        _resolve_profile(reg, x_session_token)
         return await reg.advisor.submit(body.source_tab, body.payload)
 
     @app.post("/api/advisor/qa")
-    async def advisor_qa(body: AdvisorQARequest) -> dict[str, Any]:
+    async def advisor_qa(
+        body: AdvisorQARequest,
+        x_session_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        _resolve_profile(reg, x_session_token)
         safety = check_user_query_safety(body.question)
         rag = retrieve_grounded_knowledge(body.question, top_k=2)
         advisor_out = await reg.advisor.submit(

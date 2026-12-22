@@ -89,14 +89,21 @@ async def ws_tab1_posture(websocket: WebSocket) -> None:
     last_image_size = (640, 480)
     latest_gait: dict[str, Any] | None = None
 
-    session_profile = None
+    session_token: str | None = None
+    authenticated_profile_id: str | None = None
     debug_timing = False
     gait_started = False
     motion_status = "WAITING_FOR_START"
     saved = None
 
+    def _active_session() -> dict[str, Any] | None:
+        if not session_token:
+            return None
+        return registry.store.resolve_session(session_token)
+
     def save_scan(result):
-        if not session_profile:
+        session = _active_session()
+        if not session:
             return None
         front, rear, side, bend = fsm.snapshot()["posture_outputs"]
         payload = {
@@ -114,7 +121,7 @@ async def ws_tab1_posture(websocket: WebSocket) -> None:
             "screening_signal_vi": result.get("screening_signal_vi"),
             "selective_prediction": result.get("selective_prediction"),
         }
-        return registry.store.save_screening_run(session_profile, "tab1_static", payload)
+        return registry.store.save_screening_run(session["profile_id"], "tab1_static", payload)
 
     try:
         while True:
@@ -137,13 +144,48 @@ async def ws_tab1_posture(websocket: WebSocket) -> None:
                     if isinstance(runner, MediaPipeTasksRunner):
                         runner.profile_stages = debug_timing
                         runner.reuse_rgb_buffer = debug_timing and data.get("reuse_rgb_buffer") is True
-                    if isinstance(data.get("session_token"), str):
-                        session = registry.store.resolve_session(data["session_token"])
-                        session_profile = session["profile_id"] if session else None
+                    candidate_token = data["session_token"] if "session_token" in data else session_token
+                    if not isinstance(candidate_token, str) or not candidate_token:
+                        session_token = None
+                        authenticated_profile_id = None
+                        await websocket.send_json({
+                            "type": "error",
+                            "code": "AUTH_REQUIRED",
+                            "detail": "Phiên làm việc đã hết hạn hoặc không hợp lệ.",
+                        })
+                        continue
+                    resolved = registry.store.resolve_session(candidate_token)
+                    if resolved is None:
+                        session_token = None
+                        authenticated_profile_id = None
+                        await websocket.send_json({
+                            "type": "error",
+                            "code": "AUTH_REQUIRED",
+                            "detail": "Phiên làm việc đã hết hạn hoặc không hợp lệ.",
+                        })
+                        continue
+                    session_token = candidate_token
+                    authenticated_profile_id = resolved["profile_id"]
                 elif mtype == "start_gait" and active_step == 5 and not gait_started and latest_gait is None:
+                    if authenticated_profile_id is None or _active_session() is None:
+                        authenticated_profile_id = None
+                        await websocket.send_json({
+                            "type": "error",
+                            "code": "AUTH_REQUIRED",
+                            "detail": "Phiên làm việc đã hết hạn hoặc không hợp lệ.",
+                        })
+                        continue
                     gait_started = True
                     motion_status = "COLLECTING"
                 elif mtype == "skip_gait" and active_step == 5 and latest_gait is None:
+                    if authenticated_profile_id is None or _active_session() is None:
+                        authenticated_profile_id = None
+                        await websocket.send_json({
+                            "type": "error",
+                            "code": "AUTH_REQUIRED",
+                            "detail": "Phiên làm việc đã hết hạn hoặc không hợp lệ.",
+                        })
+                        continue
                     latest_gait = {"gait_status": "SKIPPED_SPACE", "predicted_class": None}
                     saved = save_scan(latest_gait)
                 await websocket.send_json(
@@ -163,6 +205,14 @@ async def ws_tab1_posture(websocket: WebSocket) -> None:
 
             raw_bytes = msg.get("bytes")
             if not raw_bytes:
+                continue
+            if authenticated_profile_id is None or _active_session() is None:
+                authenticated_profile_id = None
+                await websocket.send_json({
+                    "type": "error",
+                    "code": "AUTH_REQUIRED",
+                    "detail": "Yêu cầu phiên làm việc hợp lệ trước khi gửi khung hình.",
+                })
                 continue
             t0 = perf_counter_ns()
             bgr = _decode_jpeg_bytes(raw_bytes)
@@ -196,6 +246,14 @@ async def ws_tab1_posture(websocket: WebSocket) -> None:
                     motion_status = "COLLECTING"
                 if len(gait_buffer) == gait_buffer.maxlen and (motion_status == "COLLECTING" or frame_idx % 6 == 0):
                     if has_walking_motion(gait_buffer, last_image_size):
+                        if _active_session() is None:
+                            authenticated_profile_id = None
+                            await websocket.send_json({
+                                "type": "error",
+                                "code": "AUTH_REQUIRED",
+                                "detail": "Phiên làm việc đã hết hạn hoặc bị thu hồi.",
+                            })
+                            continue
                         gait = registry.get_gait_model()
                         latest_gait = gait.predict_clip(list(gait_buffer), image_size=last_image_size)
                         latest_gait["gait_status"] = "CLASSIFIED" if latest_gait.get("predicted_class") else "ABSTAINED"
@@ -255,6 +313,30 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
     use_calibrator = True
     advisory_acknowledged = False
     debug_timing = False
+    session_token_current: str | None = None
+    authenticated_profile_id: str | None = None
+
+    def _active_t3_session() -> dict[str, Any] | None:
+        if not session_token_current:
+            return None
+        return registry.store.resolve_session(session_token_current)
+
+    def _load_server_tab2_context(profile_id: str) -> tuple[float | None, float | None, str]:
+        try:
+            bundle = registry.store.get_profile_bundle(profile_id)
+        except KeyError:
+            return None, None, "FULL_SPINE_OK"
+        tab2 = bundle.get("profile", {}).get("tab2_xray")
+        if not isinstance(tab2, dict):
+            return None, None, "FULL_SPINE_OK"
+        scope = str(tab2.get("film_scope_status") or "FULL_SPINE_OK")
+        raw_cobb = tab2.get("cobb_max_deg")
+        raw_unc = tab2.get("cobb_uncertainty_deg")
+        return (
+            float(raw_cobb) if raw_cobb is not None else None,
+            float(raw_unc) if raw_unc is not None else None,
+            scope,
+        )
 
     ft1_sessions = registry.get_ft1_sessions()
     calibrator: WebAngleCalibratorOnnx | None = (
@@ -334,17 +416,36 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                 mtype = data.get("type")
                 if mtype == "config":
                     prev_cobb = cobb_deg
+                    prev_scope = film_scope_status
+                    candidate_token = data.get("session_token") if "session_token" in data else session_token_current
+                    if not isinstance(candidate_token, str) or not candidate_token:
+                        session_token_current = None
+                        authenticated_profile_id = None
+                        await websocket.send_json({
+                            "type": "error",
+                            "code": "AUTH_REQUIRED",
+                            "detail": "Phiên làm việc đã hết hạn hoặc không hợp lệ.",
+                        })
+                        continue
+                    resolved = registry.store.resolve_session(candidate_token)
+                    if resolved is None:
+                        session_token_current = None
+                        authenticated_profile_id = None
+                        await websocket.send_json({
+                            "type": "error",
+                            "code": "AUTH_REQUIRED",
+                            "detail": "Phiên làm việc đã hết hạn hoặc không hợp lệ.",
+                        })
+                        continue
+                    session_token_current = candidate_token
+                    authenticated_profile_id = resolved["profile_id"]
                     if data.get("exercise_id") is not None:
                         exercise_id = int(data["exercise_id"])
                     if data.get("target_reps") is not None:
                         target_reps = int(data["target_reps"])
-                    if "cobb_deg" in data:
-                        cobb_deg = float(data["cobb_deg"]) if data["cobb_deg"] is not None else None
-                    if "cobb_uncertainty_deg" in data:
-                        raw_unc = data["cobb_uncertainty_deg"]
-                        cobb_uncertainty_deg = float(raw_unc) if raw_unc is not None else None
-                    if data.get("film_scope_status"):
-                        film_scope_status = str(data["film_scope_status"])
+                    # Server-authoritative: always resolve Cobb / film scope from ProfileStore,
+                    # ignoring client-supplied cobb_deg / cobb_uncertainty_deg / film_scope_status.
+                    cobb_deg, cobb_uncertainty_deg, film_scope_status = _load_server_tab2_context(authenticated_profile_id)
                     if "use_calibrator" in data:
                         use_calibrator = bool(data["use_calibrator"])
                     debug_timing = data.get("debug_timing") is True
@@ -352,7 +453,7 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                         runner.profile_stages = debug_timing
                     if "advisory_acknowledged" in data:
                         advisory_acknowledged = data["advisory_acknowledged"] is True
-                    elif cobb_deg != prev_cobb:
+                    elif cobb_deg != prev_cobb or film_scope_status != prev_scope:
                         advisory_acknowledged = False
                     _reset_session()
                     meta = EXERCISE_META[exercise_id]
@@ -369,10 +470,26 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
                         }
                     )
                 elif mtype == "acknowledge_advisory":
+                    if authenticated_profile_id is None or _active_t3_session() is None:
+                        authenticated_profile_id = None
+                        await websocket.send_json({
+                            "type": "error",
+                            "code": "AUTH_REQUIRED",
+                            "detail": "Phiên làm việc đã hết hạn hoặc không hợp lệ.",
+                        })
+                        continue
                     advisory_acknowledged = data.get("acknowledged") is True
                     _apply_coach_safety(coach)
                     await websocket.send_json({"type": "advisory_ack", "safety": coach.safety})
                 elif mtype == "finish_set":
+                    if authenticated_profile_id is None or _active_t3_session() is None:
+                        authenticated_profile_id = None
+                        await websocket.send_json({
+                            "type": "error",
+                            "code": "AUTH_REQUIRED",
+                            "detail": "Phiên làm việc đã hết hạn hoặc không hợp lệ.",
+                        })
+                        continue
                     summary = tracker.generate_set_summary(
                         exercise=EXERCISE_META[exercise_id]["name"],
                         total_reps=coach.total_reps,
@@ -389,6 +506,14 @@ async def ws_tab3_coach(websocket: WebSocket) -> None:
 
             raw_bytes = msg.get("bytes")
             if not raw_bytes:
+                continue
+            if authenticated_profile_id is None or _active_t3_session() is None:
+                authenticated_profile_id = None
+                await websocket.send_json({
+                    "type": "error",
+                    "code": "AUTH_REQUIRED",
+                    "detail": "Yêu cầu phiên làm việc hợp lệ trước khi gửi khung hình.",
+                })
                 continue
             t0 = perf_counter_ns()
             bgr = _decode_jpeg_bytes(raw_bytes)

@@ -178,6 +178,7 @@ def test_auth_profile_and_pdf_report_lifecycle(tmp_path: Path) -> None:
 
             reg_resp = client.post(
                 "/api/auth/register",
+                headers={"X-Session-Token": guest["session_token"]},
                 json={
                     "email": "user@posebalance.vn",
                     "password": "SafePassword123",
@@ -188,6 +189,7 @@ def test_auth_profile_and_pdf_report_lifecycle(tmp_path: Path) -> None:
             registered = reg_resp.json()
             assert registered["is_guest"] is False
             assert registered["profile_id"] == guest_pid
+            assert reg.store.resolve_session(guest["session_token"]) is None
 
             login_resp = client.post(
                 "/api/auth/login",
@@ -197,6 +199,7 @@ def test_auth_profile_and_pdf_report_lifecycle(tmp_path: Path) -> None:
             logged = login_resp.json()
             assert logged["profile_id"] == guest_pid
             token = logged["session_token"]
+            assert reg.store.resolve_session(registered["session_token"]) is None
 
             prof_resp = client.get("/api/profile", headers={"X-Session-Token": token})
             assert prof_resp.status_code == 200
@@ -212,10 +215,38 @@ def test_auth_profile_and_pdf_report_lifecycle(tmp_path: Path) -> None:
             assert pdf_resp.status_code == 200
             assert pdf_resp.headers["content-type"].startswith("application/pdf")
             assert pdf_resp.content.startswith(b"%PDF-")
+            assert "no-store" in pdf_resp.headers["cache-control"]
             generated_pdf = REPO_ROOT / "exports" / "reports" / f"spine_profile_{guest_pid}.pdf"
+            assert not generated_pdf.exists()
     finally:
         if generated_pdf is not None and generated_pdf.exists():
             generated_pdf.unlink(missing_ok=True)
+
+
+def test_profile_ownership_required_for_reads_writes_and_guest_transfer(tmp_path: Path) -> None:
+    reg = _build_test_registry(tmp_path)
+    with TestClient(create_app(reg)) as client:
+        a, b = [client.post("/api/auth/guest").json() for _ in range(2)]
+        pid = a["profile_id"]
+        before = reg.store.get_profile_bundle(pid)
+        registration = {"email": "owner@example.org", "password": "Test-only-123", "guest_profile_id": pid}
+        for token, status in [(None, 401), ("invalid", 401), (b["session_token"], 403)]:
+            headers = {"X-Session-Token": token} if token else {}
+            for url in ("/api/profile", "/api/profile/report.pdf"):
+                assert client.get(url, params={"profile_id": pid}, headers=headers).status_code == status
+            for url in ("/api/tab1/photo", "/api/tab1/clip", "/api/tab2/xray"):
+                assert client.post(url, data={"profile_id": pid}, headers=headers,
+                                   files={"file": ("fixture.png", b"fixture")}).status_code == status
+            assert client.post("/api/tab3/set-summary", headers=headers,
+                               json={"profile_id": pid, "set_summary": {}}).status_code == status
+            assert client.post("/api/auth/register", json=registration, headers=headers).status_code == status
+        assert reg.store.get_profile_bundle(pid) == before
+        owner = client.post("/api/auth/register", json=registration,
+                            headers={"X-Session-Token": a["session_token"]}).json()
+        headers = {"X-Session-Token": owner["session_token"]}
+        assert client.post("/api/auth/register", headers=headers,
+                           json={**registration, "email": "second@example.org"}).status_code == 400
+        assert client.get("/api/profile", headers=headers).json()["profile"]["profile_id"] == pid
 
 
 def test_tab1_photo_tab2_xray_and_pii_storage_isolation(tmp_path: Path) -> None:
@@ -224,6 +255,7 @@ def test_tab1_photo_tab2_xray_and_pii_storage_isolation(tmp_path: Path) -> None:
     with TestClient(app) as client:
         guest = client.post("/api/auth/guest").json()
         pid = guest["profile_id"]
+        client.headers["X-Session-Token"] = guest["session_token"]
 
         photo_resp = client.post(
             "/api/tab1/photo",
@@ -266,12 +298,28 @@ def test_tab1_photo_tab2_xray_and_pii_storage_isolation(tmp_path: Path) -> None:
         assert "landmarks_norm" not in stored_payload
         assert stored_payload["pii_redaction_applied"] is True
 
+        # A failed retry is auditable but must not clear the previous result.
+        blank = cv2.imencode(".png", np.zeros((512, 256), np.uint8))[1].tobytes()
+        for scope in ("FULL_SPINE_OK", "CHEST_INCOMPLETE"):
+            if scope == "CHEST_INCOMPLETE":
+                reg.store.save_screening_run(pid, "tab2_xray", {"film_scope_status": scope})
+            before = reg.store.get_profile_bundle(pid)["profile"]["tab2_xray"]
+            assert before["film_scope_status"] == scope
+            retry = client.post("/api/tab2/xray", data={"profile_id": pid},
+                                files={"file": ("blank.png", blank, "image/png")})
+            assert retry.json()["film_scope_status"] == "QUALITY_REJECTED"
+            after = reg.store.get_profile_bundle(pid)
+            assert after["profile"]["tab2_xray"] == before
+            assert any(r["payload"].get("warning_code") == "QUALITY_GATE_REJECTED"
+                       for r in after["screening_runs"])
+
 
 def test_tab3_set_summary_and_safety_qa(tmp_path: Path) -> None:
     app = create_app(_build_test_registry(tmp_path))
     with TestClient(app) as client:
         guest = client.post("/api/auth/guest").json()
         pid = guest["profile_id"]
+        client.headers["X-Session-Token"] = guest["session_token"]
 
         set_resp = client.post(
             "/api/tab3/set-summary",
@@ -314,17 +362,25 @@ def test_tab3_set_summary_and_safety_qa(tmp_path: Path) -> None:
 
 
 def test_websocket_tab3_coach_and_tab1_posture(tmp_path: Path) -> None:
-    app = create_app(_build_test_registry(tmp_path))
+    reg = _build_test_registry(tmp_path)
+    app = create_app(reg)
     jpeg_bytes = _make_webcam_jpeg_bytes()
 
     with TestClient(app) as client:
+        guest = client.post("/api/auth/guest").json()
+        tok, pid = guest["session_token"], guest["profile_id"]
         with client.websocket_connect("/ws/tab3/coach") as ws:
+            reg.store.save_screening_run(
+                pid,
+                "tab2_xray",
+                {"film_scope_status": "FULL_SPINE_OK", "cobb_max_deg": 42.0},
+            )
             ws.send_json(
                 {
                     "type": "config",
+                    "session_token": tok,
                     "exercise_id": 2,
                     "target_reps": 8,
-                    "cobb_deg": 42.0,
                     "use_calibrator": True,
                 }
             )
@@ -335,12 +391,14 @@ def test_websocket_tab3_coach_and_tab1_posture(tmp_path: Path) -> None:
             assert ack_advisory["safety"]["exercise_locked"] is False
             assert ack_advisory["baseline_badge"] == "Baseline v1 · Cross-View đang tối ưu"
 
+            # Fresh guest without X-ray receives open non-advisory state
+            open_guest = client.post("/api/auth/guest").json()
             ws.send_json(
                 {
                     "type": "config",
+                    "session_token": open_guest["session_token"],
                     "exercise_id": 2,
                     "target_reps": 8,
-                    "cobb_deg": None,
                     "use_calibrator": False,
                 }
             )
@@ -364,7 +422,7 @@ def test_websocket_tab3_coach_and_tab1_posture(tmp_path: Path) -> None:
             assert summary_msg["baseline_badge"] == "Baseline v1 · Cross-View đang tối ưu"
 
         with client.websocket_connect("/ws/tab1/posture") as ws1:
-            ws1.send_json({"type": "config", "step": 2})
+            ws1.send_json({"type": "config", "session_token": tok, "step": 2})
             ack1 = ws1.receive_json()
             assert ack1["type"] == "config_ack"
             assert ack1["step"] == 1
@@ -380,6 +438,123 @@ def test_websocket_tab3_coach_and_tab1_posture(tmp_path: Path) -> None:
             assert frame1["fsm"]["state"] == "STEP1_FRONTAL_HOLD"
             assert frame1["quality_gate"] == frame1["fsm"]["gate"]
             assert frame1["gait_buffer_frames"] == 0
+
+
+def test_p0_privacy_hashing_ttl_logout_delete_ws_auth_and_upload_caps(tmp_path: Path) -> None:
+    import sqlite3
+    from datetime import datetime, timedelta, timezone
+
+    reg = _build_test_registry(tmp_path)
+    app = create_app(reg)
+    with TestClient(app) as client:
+        # 1. Guest/register/login store SHA-256 hash only + Cache-Control: private, no-store
+        g_resp = client.post("/api/auth/guest")
+        assert g_resp.status_code == 200
+        assert "no-store" in g_resp.headers.get("cache-control", "")
+        guest = g_resp.json()
+        raw_tok = guest["session_token"]
+        with sqlite3.connect(reg.store.db_path) as conn:
+            stored = conn.execute("SELECT session_token, session_expires_at FROM users WHERE user_id = ?", (guest["user_id"],)).fetchone()
+        assert stored is not None
+        assert stored[0].startswith("sha256:")
+        assert raw_tok not in stored[0]
+        assert stored[1] is not None
+
+        # 2. Register, logout revokes token, password login still works
+        reg_resp = client.post(
+            "/api/auth/register",
+            headers={"X-Session-Token": raw_tok},
+            json={"email": "p0@example.org", "password": "SafePassword123", "guest_profile_id": guest["profile_id"]},
+        )
+        assert reg_resp.status_code == 200
+        assert "no-store" in reg_resp.headers.get("cache-control", "")
+        user_tok = reg_resp.json()["session_token"]
+        user_pid = reg_resp.json()["profile_id"]
+        assert client.post("/api/auth/logout").status_code == 401
+        out_resp = client.post("/api/auth/logout", headers={"X-Session-Token": user_tok})
+        assert out_resp.status_code == 200 and out_resp.json()["logged_out"] is True
+        assert "no-store" in out_resp.headers.get("cache-control", "")
+        assert client.get("/api/profile", headers={"X-Session-Token": user_tok}).status_code == 401
+
+        login_resp = client.post("/api/auth/login", json={"email": "p0@example.org", "password": "SafePassword123"})
+        assert login_resp.status_code == 200
+        assert "no-store" in login_resp.headers.get("cache-control", "")
+        tok_a = login_resp.json()["session_token"]
+
+        # 3. TTL expiry rejects session
+        b = client.post("/api/auth/guest").json()
+        tok_b, pid_b = b["session_token"], b["profile_id"]
+        past = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+        with sqlite3.connect(reg.store.db_path) as conn:
+            conn.execute("UPDATE users SET session_expires_at = ? WHERE user_id = ?", (past, b["user_id"]))
+        assert client.get("/api/profile", headers={"X-Session-Token": tok_b}).status_code == 401
+
+        # 4. Locked endpoints reject missing/invalid token with 401
+        assert client.post("/api/tab1/rear-bend", headers={"Content-Type": "image/jpeg"}, content=b"x").status_code == 401
+        assert client.post("/api/advisor/summarize", json={"source_tab": "tab1_gait", "payload": {}}).status_code == 401
+        assert client.post("/api/advisor/qa", json={"question": "test"}).status_code == 401
+
+        # 5. Cross-account DELETE isolation: deleting A leaves C untouched
+        c = client.post("/api/auth/guest").json()
+        tok_c, pid_c = c["session_token"], c["profile_id"]
+        reg.store.save_screening_run(user_pid, "tab2_xray", {"film_scope_status": "CHEST_INCOMPLETE", "cobb_max_deg": None})
+        reg.store.save_workout_set(user_pid, {"exercise": "Arm V-W", "total_reps": 5})
+
+        # 6. Server-authoritative /ws/tab3/coach refuses client tamper of CHEST_INCOMPLETE & requires auth
+        with client.websocket_connect("/ws/tab3/coach") as ws:
+            ws.send_json({"type": "config", "exercise_id": 2})
+            err = ws.receive_json()
+            assert err["type"] == "error" and err["code"] == "AUTH_REQUIRED"
+            ws.send_json({"type": "config", "session_token": "bad-token", "exercise_id": 2})
+            err2 = ws.receive_json()
+            assert err2["type"] == "error" and err2["code"] == "AUTH_REQUIRED"
+            # Client attempts to spoof FULL_SPINE_OK + cobb_deg=None over CHEST_INCOMPLETE in DB
+            ws.send_json({
+                "type": "config",
+                "session_token": tok_a,
+                "exercise_id": 2,
+                "film_scope_status": "FULL_SPINE_OK",
+                "cobb_deg": None,
+                "advisory_acknowledged": True,
+            })
+            ack = ws.receive_json()
+            assert ack["type"] == "config_ack"
+            assert ack["safety"]["forward_blocked"] is True
+
+        # 7. Server-authoritative /ws/tab1/posture rejects missing/invalid/revoked token
+        with client.websocket_connect("/ws/tab1/posture") as ws1:
+            ws1.send_json({"type": "config"})
+            e1 = ws1.receive_json()
+            assert e1["type"] == "error" and e1["code"] == "AUTH_REQUIRED"
+            ws1.send_json({"type": "config", "session_token": user_tok})
+            e2 = ws1.receive_json()
+            assert e2["type"] == "error" and e2["code"] == "AUTH_REQUIRED"
+
+        # 8. DELETE /api/profile erases A completely and leaves C untouched
+        assert client.delete("/api/profile").status_code == 401
+        del_resp = client.delete("/api/profile", headers={"X-Session-Token": tok_a})
+        assert del_resp.status_code == 200 and del_resp.json()["deleted"] is True
+        assert "no-store" in del_resp.headers.get("cache-control", "")
+        assert client.get("/api/profile", headers={"X-Session-Token": tok_a}).status_code == 401
+        with sqlite3.connect(reg.store.db_path) as conn:
+            for tbl, col, val in (
+                ("users", "user_id", reg_resp.json()["user_id"]),
+                ("spine_profiles", "profile_id", user_pid),
+                ("screening_runs", "profile_id", user_pid),
+                ("workout_sets", "profile_id", user_pid),
+            ):
+                cnt = conn.execute(f"SELECT COUNT(*) FROM {tbl} WHERE {col} = ?", (val,)).fetchone()[0]
+                assert cnt == 0
+        assert client.get("/api/profile", headers={"X-Session-Token": tok_c}).json()["profile"]["profile_id"] == pid_c
+
+        # 9. Upload size limits return 413
+        c_headers = {"X-Session-Token": tok_c}
+        assert client.post("/api/tab1/photo", headers=c_headers, data={"view_mode": "static_photo_rear"},
+                           files={"file": ("big.jpg", b"a" * (10 * 1024 * 1024 + 1), "image/jpeg")}).status_code == 413
+        assert client.post("/api/tab2/xray", headers=c_headers,
+                           files={"file": ("big.png", b"a" * (15 * 1024 * 1024 + 1), "image/png")}).status_code == 413
+        assert client.post("/api/tab1/clip", headers=c_headers,
+                           files={"file": ("big.mp4", b"a" * (25 * 1024 * 1024 + 1), "video/mp4")}).status_code == 413
 
 
 def test_academy_offline_content() -> None:
@@ -465,6 +640,9 @@ def test_studio_plates_and_exercise_dispatch(tmp_path: Path) -> None:
     source = REPO_ROOT / "web/static"
     site = tmp_path / "pages"
     build_site(site)
+    assert {p.name for p in (site / "assets/atlas").iterdir()} == {"credits.txt"}
+    for study in ("assets/atlas_m8", "assets/monograph", "atlas-worker.js", "figure.js"):
+        assert not (site / study).exists()
     moves = get_portal_content(force_offline=True)["academy"]["exercises"]
     exercises = ["ex1_arm_abduction", "ex2_arm_vw", "ex3_elevated_pushup",
                  "ex4_leg_abduction", "ex5_leg_lunge", "ex6_squat"]

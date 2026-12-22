@@ -138,5 +138,12 @@ def test_rear_bend_api_endpoint_and_ui_copy(tmp_path, monkeypatch) -> None:
 def test_rear_bend_rejects_unsupported_or_oversized_body(tmp_path, media_type, body, status):
     app = create_app(ModelRegistry(db_path=tmp_path / "pb_invalid_rear.db"))
     with TestClient(app) as client:
-        res = client.post("/api/tab1/rear-bend", headers={"Content-Type": media_type}, content=body)
+        unauth = client.post("/api/tab1/rear-bend", headers={"Content-Type": media_type}, content=body)
+        assert unauth.status_code == 401
+        guest = client.post("/api/auth/guest").json()
+        res = client.post(
+            "/api/tab1/rear-bend",
+            headers={"Content-Type": media_type, "X-Session-Token": guest["session_token"]},
+            content=body,
+        )
     assert res.status_code == status

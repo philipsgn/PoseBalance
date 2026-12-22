@@ -145,7 +145,10 @@ def test_ws_tab3_pauses_rep_counting_until_advisory_acknowledged(tmp_path):
     reg = _build_test_registry(tmp_path)
     jpeg_bytes = _make_webcam_jpeg_bytes()
     with TestClient(create_app(reg)) as client, client.websocket_connect("/ws/tab3/coach") as ws:
-        ws.send_json({"type": "config", "exercise_id": 2, "target_reps": 8, "cobb_deg": 32.0, "use_calibrator": False})
+        guest = client.post("/api/auth/guest").json()
+        tok, pid = guest["session_token"], guest["profile_id"]
+        reg.store.save_screening_run(pid, "tab2_xray", {"film_scope_status": "FULL_SPINE_OK", "cobb_max_deg": 32.0})
+        ws.send_json({"type": "config", "session_token": tok, "exercise_id": 2, "target_reps": 8, "use_calibrator": False})
         ack = ws.receive_json()
         assert ack["safety"]["acknowledgement_required"] is True
         assert ack["safety"]["exercise_locked"] is False
@@ -207,13 +210,16 @@ def test_ws_tab3_strict_boolean_advisory_ack_rejects_strings_and_missing_fields(
     reg = _build_test_registry(tmp_path)
     jpeg_bytes = _make_webcam_jpeg_bytes()
     with TestClient(create_app(reg)) as client, client.websocket_connect("/ws/tab3/coach") as ws:
+        guest = client.post("/api/auth/guest").json()
+        tok, pid = guest["session_token"], guest["profile_id"]
+        reg.store.save_screening_run(pid, "tab2_xray", {"film_scope_status": "FULL_SPINE_OK", "cobb_max_deg": 42.0})
         # String "false" must NOT be coerced with bool("false") == True.
         ws.send_json(
             {
                 "type": "config",
+                "session_token": tok,
                 "exercise_id": 2,
                 "target_reps": 8,
-                "cobb_deg": 42.0,
                 "use_calibrator": False,
                 "advisory_acknowledged": "false",
             }

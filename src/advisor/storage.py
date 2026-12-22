@@ -8,9 +8,11 @@ import os
 import secrets
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+DEFAULT_SESSION_TTL_HOURS = 168  # 7 days
 
 _RAW_MEDIA_KEYS = frozenset(
     {
@@ -29,6 +31,35 @@ _RAW_MEDIA_KEYS = frozenset(
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _utc_expires(ttl_hours: int) -> str:
+    return (datetime.now(timezone.utc) + timedelta(hours=ttl_hours)).isoformat()
+
+
+def _hash_session_token(raw_token: str) -> str:
+    return "sha256:" + hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def _is_expired(expires_at: str | None) -> bool:
+    if not expires_at:
+        return False
+    try:
+        exp_dt = datetime.fromisoformat(str(expires_at))
+    except ValueError:
+        return True
+    if exp_dt.tzinfo is None:
+        exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+    return exp_dt <= datetime.now(timezone.utc)
+
+
+def _resolve_ttl_hours(session_ttl_hours: int | None) -> int:
+    if session_ttl_hours is not None:
+        ttl = int(session_ttl_hours)
+    else:
+        raw_env = os.environ.get("POSEBALANCE_SESSION_TTL_HOURS")
+        ttl = int(raw_env) if raw_env is not None and raw_env.strip() else DEFAULT_SESSION_TTL_HOURS
+    return max(1, ttl)
 
 
 def _sanitize_metrics_payload(value: Any) -> Any:
@@ -69,8 +100,14 @@ def _verify_password(password: str, stored_hash: str) -> bool:
 class ProfileStore:
     """Stores users, SpineProfiles, screening runs, and workout sets as JSON metrics."""
 
-    def __init__(self, db_path: Path | str = "exports/posebalance.db") -> None:
+    def __init__(
+        self,
+        db_path: Path | str = "exports/posebalance.db",
+        *,
+        session_ttl_hours: int | None = None,
+    ) -> None:
         self.db_path = Path(db_path)
+        self.session_ttl_hours = _resolve_ttl_hours(session_ttl_hours)
         if str(self.db_path) != ":memory:":
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_schema()
@@ -91,6 +128,7 @@ class ProfileStore:
                     password_hash TEXT,
                     is_guest INTEGER NOT NULL DEFAULT 1,
                     session_token TEXT UNIQUE NOT NULL,
+                    session_expires_at TEXT,
                     created_at TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS spine_profiles (
@@ -119,16 +157,34 @@ class ProfileStore:
                 );
                 """
             )
+            cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+            if "session_expires_at" not in cols:
+                conn.execute("ALTER TABLE users ADD COLUMN session_expires_at TEXT")
+            default_exp = _utc_expires(self.session_ttl_hours)
+            legacy_rows = conn.execute(
+                "SELECT user_id, session_token, session_expires_at FROM users "
+                "WHERE session_token NOT LIKE 'sha256:%' AND session_token NOT LIKE 'revoked:%'"
+            ).fetchall()
+            for r in legacy_rows:
+                raw = str(r["session_token"])
+                exp = r["session_expires_at"] or default_exp
+                conn.execute(
+                    "UPDATE users SET session_token = ?, session_expires_at = ? WHERE user_id = ?",
+                    (_hash_session_token(raw), exp, str(r["user_id"])),
+                )
 
     def create_guest_session(self) -> dict[str, Any]:
         user_id = f"guest_{uuid.uuid4().hex[:12]}"
         profile_id = f"prof_{uuid.uuid4().hex[:12]}"
-        session_token = secrets.token_urlsafe(24)
+        session_token = secrets.token_urlsafe(32)
+        token_hash = _hash_session_token(session_token)
         now = _utc_now()
+        expires_at = _utc_expires(self.session_ttl_hours)
         with self._connect() as conn:
             conn.execute(
-                "INSERT INTO users (user_id, email, password_hash, is_guest, session_token, created_at) VALUES (?, NULL, NULL, 1, ?, ?)",
-                (user_id, session_token, now),
+                "INSERT INTO users (user_id, email, password_hash, is_guest, session_token, session_expires_at, created_at) "
+                "VALUES (?, NULL, NULL, 1, ?, ?, ?)",
+                (user_id, token_hash, expires_at, now),
             )
             conn.execute(
                 "INSERT INTO spine_profiles (profile_id, user_id, tab1_json, tab2_json, updated_at) VALUES (?, ?, NULL, NULL, ?)",
@@ -140,9 +196,11 @@ class ProfileStore:
             "session_token": session_token,
             "is_guest": True,
             "email": None,
+            "session_expires_at": expires_at,
         }
 
-    def register_user(self, email: str, password: str, guest_profile_id: str | None = None) -> dict[str, Any]:
+    def register_user(self, email: str, password: str, guest_profile_id: str | None = None,
+                      *, guest_token: str | None = None) -> dict[str, Any]:
         norm_email = str(email or "").strip().lower()
         if "@" not in norm_email or "." not in norm_email.split("@")[-1]:
             raise ValueError("Invalid email address")
@@ -150,30 +208,45 @@ class ProfileStore:
             raise ValueError("Password must be at least 6 characters")
 
         user_id = f"user_{uuid.uuid4().hex[:12]}"
-        session_token = secrets.token_urlsafe(24)
+        session_token = secrets.token_urlsafe(32)
+        token_hash = _hash_session_token(session_token)
         pw_hash = _hash_password(password)
         now = _utc_now()
+        expires_at = _utc_expires(self.session_ttl_hours)
 
         with self._connect() as conn:
             existing = conn.execute("SELECT user_id FROM users WHERE email = ?", (norm_email,)).fetchone()
             if existing is not None:
                 raise ValueError("Email already registered")
             conn.execute(
-                "INSERT INTO users (user_id, email, password_hash, is_guest, session_token, created_at) VALUES (?, ?, ?, 0, ?, ?)",
-                (user_id, norm_email, pw_hash, session_token, now),
+                "INSERT INTO users (user_id, email, password_hash, is_guest, session_token, session_expires_at, created_at) "
+                "VALUES (?, ?, ?, 0, ?, ?, ?)",
+                (user_id, norm_email, pw_hash, token_hash, expires_at, now),
             )
             profile_id: str | None = None
             if guest_profile_id:
-                row = conn.execute(
-                    "SELECT profile_id FROM spine_profiles WHERE profile_id = ?",
-                    (guest_profile_id,),
+                if not isinstance(guest_token, str) or not guest_token:
+                    raise ValueError("Active guest session required")
+                guest_hash = _hash_session_token(guest_token)
+                guest_row = conn.execute(
+                    "SELECT user_id, session_expires_at FROM users WHERE is_guest = 1 AND session_token = ?",
+                    (guest_hash,),
                 ).fetchone()
-                if row is not None:
-                    profile_id = str(row["profile_id"])
-                    conn.execute(
-                        "UPDATE spine_profiles SET user_id = ?, updated_at = ? WHERE profile_id = ?",
-                        (user_id, now, profile_id),
-                    )
+                if guest_row is None or _is_expired(guest_row["session_expires_at"]):
+                    raise ValueError("Active guest session required")
+                # Authorize and transfer atomically. A guest can be claimed only once.
+                updated = conn.execute(
+                    """UPDATE spine_profiles SET user_id = ?, updated_at = ?
+                       WHERE profile_id = ? AND user_id = ?""",
+                    (user_id, now, guest_profile_id, str(guest_row["user_id"])),
+                )
+                if updated.rowcount != 1:
+                    raise ValueError("Active guest session required")
+                conn.execute(
+                    "UPDATE users SET session_token = ?, session_expires_at = ? WHERE user_id = ?",
+                    (f"revoked:{secrets.token_hex(32)}", now, str(guest_row["user_id"])),
+                )
+                profile_id = guest_profile_id
             if profile_id is None:
                 profile_id = f"prof_{uuid.uuid4().hex[:12]}"
                 conn.execute(
@@ -186,6 +259,7 @@ class ProfileStore:
             "profile_id": profile_id,
             "session_token": session_token,
             "is_guest": False,
+            "session_expires_at": expires_at,
         }
 
     def login_user(self, email: str, password: str) -> dict[str, Any]:
@@ -197,10 +271,12 @@ class ProfileStore:
             ).fetchone()
             if user is None or not user["password_hash"] or not _verify_password(password, user["password_hash"]):
                 raise ValueError("Invalid email or password")
-            session_token = secrets.token_urlsafe(24)
+            session_token = secrets.token_urlsafe(32)
+            token_hash = _hash_session_token(session_token)
+            expires_at = _utc_expires(self.session_ttl_hours)
             conn.execute(
-                "UPDATE users SET session_token = ? WHERE user_id = ?",
-                (session_token, user["user_id"]),
+                "UPDATE users SET session_token = ?, session_expires_at = ? WHERE user_id = ?",
+                (token_hash, expires_at, user["user_id"]),
             )
             profile = conn.execute(
                 "SELECT profile_id FROM spine_profiles WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1",
@@ -218,24 +294,31 @@ class ProfileStore:
             "profile_id": profile_id,
             "session_token": session_token,
             "is_guest": bool(user["is_guest"]),
+            "session_expires_at": expires_at,
         }
 
-    def resolve_session(self, session_token: str) -> dict[str, Any] | None:
-        if not session_token:
+    def resolve_session(self, session_token: str | None) -> dict[str, Any] | None:
+        if not isinstance(session_token, str) or not session_token:
             return None
+        token_hash = _hash_session_token(session_token)
         with self._connect() as conn:
             row = conn.execute(
                 """
-                SELECT u.user_id, u.email, u.is_guest, p.profile_id
+                SELECT u.user_id, u.email, u.is_guest, u.session_token, u.session_expires_at, p.profile_id
                 FROM users u
                 LEFT JOIN spine_profiles p ON p.user_id = u.user_id
                 WHERE u.session_token = ?
                 ORDER BY p.updated_at DESC
                 LIMIT 1
                 """,
-                (session_token,),
+                (token_hash,),
             ).fetchone()
         if row is None or row["profile_id"] is None:
+            return None
+        stored_token = str(row["session_token"])
+        if stored_token.startswith("revoked:") or not hmac.compare_digest(stored_token, token_hash):
+            return None
+        if _is_expired(row["session_expires_at"]):
             return None
         return {
             "user_id": str(row["user_id"]),
@@ -243,6 +326,32 @@ class ProfileStore:
             "is_guest": bool(row["is_guest"]),
             "profile_id": str(row["profile_id"]),
         }
+
+    def logout_session(self, session_token: str | None) -> bool:
+        session = self.resolve_session(session_token)
+        if session is None:
+            return False
+        revoked = f"revoked:{secrets.token_hex(32)}"
+        now = _utc_now()
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE users SET session_token = ?, session_expires_at = ? WHERE user_id = ?",
+                (revoked, now, session["user_id"]),
+            )
+        return True
+
+    def delete_profile(self, session_token: str | None) -> dict[str, Any] | None:
+        session = self.resolve_session(session_token)
+        if session is None:
+            return None
+        profile_id = session["profile_id"]
+        user_id = session["user_id"]
+        with self._connect() as conn:
+            conn.execute("DELETE FROM screening_runs WHERE profile_id = ?", (profile_id,))
+            conn.execute("DELETE FROM workout_sets WHERE profile_id = ?", (profile_id,))
+            conn.execute("DELETE FROM spine_profiles WHERE profile_id = ?", (profile_id,))
+            conn.execute("DELETE FROM users WHERE user_id = ?", (user_id,))
+        return {"deleted": True, "profile_id": profile_id, "user_id": user_id}
 
     def save_screening_run(self, profile_id: str, tab: str, payload: dict[str, Any]) -> dict[str, Any]:
         clean = _sanitize_metrics_payload(payload)
@@ -272,7 +381,9 @@ class ProfileStore:
                     "UPDATE spine_profiles SET tab1_json = ?, updated_at = ? WHERE profile_id = ?",
                     (json.dumps(merged, ensure_ascii=False), now, profile_id),
                 )
-            elif tab_norm == "tab2_xray":
+            # Keep rejected attempts in history without replacing the active
+            # referral or incomplete-film context used by the coach.
+            elif tab_norm == "tab2_xray" and clean.get("film_scope_status") != "QUALITY_REJECTED":
                 conn.execute(
                     "UPDATE spine_profiles SET tab2_json = ?, updated_at = ? WHERE profile_id = ?",
                     (serialized, now, profile_id),

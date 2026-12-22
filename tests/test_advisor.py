@@ -44,7 +44,8 @@ def test_profile_store_guest_register_login_and_persistence(tmp_path: Path):
         {"exercise": "Arm V-W", "total_reps": 8, "peak_left_deg": 164.0, "peak_right_deg": 168.0, "asymmetry_pct": 2.38, "avg_sec_per_rep": 3.0, "fatigue_pct": 17.0},
     )
 
-    registered = store.register_user("Student@Example.com", "secret123", guest_profile_id=guest["profile_id"])
+    registered = store.register_user("Student@Example.com", "secret123", guest_profile_id=guest["profile_id"],
+                                     guest_token=guest["session_token"])
     assert registered["profile_id"] == guest["profile_id"]
     assert registered["is_guest"] is False
 
@@ -131,6 +132,40 @@ def test_async_advisor_worker_offline_fallback_and_safety(monkeypatch: pytest.Mo
     t1 = render_template_advice("tab1_static", {"shd_norm": 0.052, "phd_norm": 0.021, "trunk_tilt_deg": 4.2})
     assert "SHD_norm=0.052" in t1["advisor_summary_vi"]
     assert "cm" not in t1["advisor_summary_vi"].lower() and "mm" not in t1["advisor_summary_vi"].lower()
+
+
+@pytest.mark.parametrize("fields,expected", [
+    ({}, None),
+    ({"film_scope_status": "PARTIAL_REGIONAL_ONLY"}, None),
+    ({"film_scope_status": "CHEST_INCOMPLETE"}, None),
+    ({"film_scope_status": "QUALITY_REJECTED"}, None),
+    ({"film_scope_status": "FULL_SPINE_OK"}, 42.0),
+    ({"film_scope_status": "FULL_SPINE_OK", "forward_to_tab3": True}, 42.0),
+    *[({"film_scope_status": "FULL_SPINE_OK", "forward_to_tab3": flag}, None)
+      for flag in (False, "false", "true", 1, None)],
+])
+def test_xray_scope_consistent_in_profile_advisor_pdf(fields, expected, tmp_path, monkeypatch):
+    from fpdf import FPDF
+
+    raw = dict(fields, cobb_max_deg=42.0, convexity_direction="fixture-direction")
+    profile = build_spine_profile_payload("fixture", tab2_xray=raw)
+    assert profile["tab2_xray"]["cobb_max_deg"] == expected
+    for data in (raw, profile["tab2_xray"]):
+        assert render_template_advice("tab2_xray", data)["cobb_max_deg"] == expected
+
+    # Check the text actually sent to fpdf2, even for unnormalized input.
+    lines = []
+    original = FPDF.multi_cell
+
+    def capture(self, w, h, text, **kwargs):
+        lines.append(text)
+        return original(self, w, h, text, **kwargs)
+
+    monkeypatch.setattr(FPDF, "multi_cell", capture)
+    generate_vietnamese_pdf({**profile, "tab2_xray": raw}, output_path=tmp_path / "scope.pdf")
+    line = next(line for line in lines if "Cobb " in line and " | " in line)
+    assert ("42.0" in line) == (expected is not None)
+    assert ("fixture-direction" in line) == (expected is not None)
 
 
 def test_generate_vietnamese_pdf_output(tmp_path: Path):

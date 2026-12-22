@@ -8,7 +8,7 @@ import os
 import urllib.request
 from typing import Any
 
-from src.advisor.reconciliation import extract_cobb_uncertainty
+from src.advisor.reconciliation import extract_cobb_uncertainty, extract_tab2_summary
 from src.tab3_coach.safety_guardrails import HOLDOUT_COBB_P90_AE_DEG
 from src.tab3_coach.safety_guardrails import check_user_query_safety, evaluate_cobb_safety
 
@@ -32,6 +32,8 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
     """Generate deterministic Vietnamese advice strictly grounded in verified JSON metrics."""
     data = payload if isinstance(payload, dict) else {}
     tab = str(source_tab or "tab1_gait").strip().lower()
+    if tab == "tab2_xray":
+        data = extract_tab2_summary(data) or {}
     cobb_dict = data.get("cobb_angles_deg") if isinstance(data.get("cobb_angles_deg"), dict) else {}
     raw_cobb = _num(data.get("cobb_max_deg") if "cobb_max_deg" in data else cobb_dict.get("cobb_max"))
     scope = str(data.get("film_scope_status") or ("FULL_SPINE_OK" if raw_cobb is not None else "UNKNOWN"))
@@ -85,7 +87,7 @@ def render_template_advice(source_tab: str, payload: dict[str, Any] | None = Non
         elif scope == "PARTIAL_REGIONAL_ONLY":
             rtilt = _num(data.get("regional_tilt_deg"))
             tilt_str = f" (độ nghiêng tham khảo cục bộ {rtilt:.1f} độ)" if rtilt is not None else ""
-            parts.append(f"Phim chụp tách vùng{tilt_str} chỉ mang tính tham khảo cục bộ và không mở khóa bài tập ở Tab 3.")
+            parts.append(f"Phim chụp tách vùng{tilt_str} chỉ mang tính tham khảo cục bộ. Không chuyển góc nghiêng vùng thành góc Cobb ở Tab 3.")
         elif cobb is not None:
             conv_str = f" ({convexity})" if convexity else ""
             err_note = (

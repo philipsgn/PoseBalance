@@ -353,6 +353,11 @@ def test_phase7_ws_ex2_full_payload_and_reject(primary, tmp_path, monkeypatch):
         recommended_camera_deg latency_ms""".split())
 
     with TestClient(create_app(reg)) as client, client.websocket_connect("/ws/tab3/coach") as ws:
+        guest = client.post("/api/auth/guest").json()
+        tok, pid = guest["session_token"], guest["profile_id"]
+        ws.send_json(dict(type="config", session_token=tok, exercise_id=2))
+        assert ws.receive_json()["type"] == "config_ack"
+
         def send(elbow, reject=False):
             shoulder = {85: 90, 125: 115, 155: 150}[elbow]
             angles[:] = [elbow, elbow, shoulder, shoulder, 175, 175, 175, 175, 30 if elbow == 125 else 5]
@@ -396,14 +401,24 @@ def test_phase7_ws_ex2_full_payload_and_reject(primary, tmp_path, monkeypatch):
         assert snapshot() == before
         rep = send(85)
         assert (rep["total_reps"], rep["correct_reps"], rep["wrong_reps"]) == (1, 1, 0)
-        ws.send_json(dict(type="config", exercise_id=2, cobb_deg=40, cobb_uncertainty_deg=5.8, film_scope_status="FULL_SPINE_OK"))
+        reg.store.save_screening_run(
+            pid,
+            "tab2_xray",
+            {"film_scope_status": "FULL_SPINE_OK", "cobb_max_deg": 40, "cobb_uncertainty_deg": 5.8},
+        )
+        ws.send_json(dict(type="config", session_token=tok, exercise_id=2))
         ack_advisory = ws.receive_json()["safety"]
         assert ack_advisory["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY"
         assert ack_advisory["exercise_locked"] is False
         assert ack_advisory["acknowledgement_required"] is True
         assert ack_advisory["cobb_uncertainty_deg"] == 5.8
 
-        ws.send_json(dict(type="config", exercise_id=2, cobb_deg=None, film_scope_status="CHEST_INCOMPLETE"))
+        reg.store.save_screening_run(
+            pid,
+            "tab2_xray",
+            {"film_scope_status": "CHEST_INCOMPLETE", "cobb_max_deg": None},
+        )
+        ws.send_json(dict(type="config", session_token=tok, exercise_id=2))
         assert ws.receive_json()["safety"]["forward_blocked"] is True
         for elbow in (85, 155, 85):
             locked = send(elbow)
@@ -664,11 +679,12 @@ def test_two_fallback_websockets_have_independent_history(tmp_path, monkeypatch)
 
     monkeypatch.setattr(registry, "create_calibrator_for_connection", track_stream)
     with TestClient(create_app(registry)) as client, client.websocket_connect("/ws/tab3/coach") as first:
-        first.send_json({"type": "config", "exercise_id": 6})
+        tok = client.post("/api/auth/guest").json()["session_token"]
+        first.send_json({"type": "config", "session_token": tok, "exercise_id": 6})
         assert first.receive_json()["exercise_id"] == 6
         windows[0].predict_step(np.full(9, 45.0), exercise_id=6)
         with client.websocket_connect("/ws/tab3/coach") as second:
-            second.send_json({"type": "config", "exercise_id": 2})
+            second.send_json({"type": "config", "session_token": tok, "exercise_id": 2})
             assert second.receive_json()["exercise_id"] == 2
             assert windows[0] is not windows[1]
             assert windows[0]._session is windows[1]._session is engine

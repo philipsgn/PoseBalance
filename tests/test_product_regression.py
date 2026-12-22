@@ -195,8 +195,16 @@ def test_regression_flow4_cobb_boundaries_and_yoga_safety_qa(tmp_path: Path) -> 
     jpeg_bytes = _make_webcam_jpeg_bytes()
 
     with TestClient(app) as client:
+        guest = client.post("/api/auth/guest").json()
+        tok = guest["session_token"]
+        pid = guest["profile_id"]
         with client.websocket_connect("/ws/tab3/coach") as ws:
-            ws.send_json({"type": "config", "exercise_id": 2, "target_reps": 8, "cobb_deg": 32.0, "cobb_uncertainty_deg": 5.4, "use_calibrator": True})
+            reg.store.save_screening_run(
+                pid,
+                "tab2_xray",
+                {"film_scope_status": "FULL_SPINE_OK", "cobb_max_deg": 32.0, "cobb_uncertainty_deg": 5.4},
+            )
+            ws.send_json({"type": "config", "session_token": tok, "exercise_id": 2, "target_reps": 8, "use_calibrator": True})
             warn_ack = ws.receive_json()
             assert warn_ack["safety"]["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY"
             assert warn_ack["safety"]["advisory_tone"] == "neutral"
@@ -205,13 +213,23 @@ def test_regression_flow4_cobb_boundaries_and_yoga_safety_qa(tmp_path: Path) -> 
             assert warn_ack["safety"]["exercise_locked"] is False
             assert warn_ack["safety"]["warning_banner"] is None
 
-            ws.send_json({"type": "config", "exercise_id": 2, "target_reps": 8, "cobb_deg": 40.0, "use_calibrator": True})
+            reg.store.save_screening_run(
+                pid,
+                "tab2_xray",
+                {"film_scope_status": "FULL_SPINE_OK", "cobb_max_deg": 40.0},
+            )
+            ws.send_json({"type": "config", "session_token": tok, "exercise_id": 2, "target_reps": 8, "use_calibrator": True})
             high_ack = ws.receive_json()
             assert high_ack["safety"]["safety_tier"] == "SPECIALIST_REFERRAL_ADVISORY"
             assert high_ack["safety"]["acknowledgement_required"] is True
             assert high_ack["safety"]["exercise_locked"] is False
 
-            ws.send_json({"type": "config", "exercise_id": 2, "target_reps": 8, "cobb_deg": None, "film_scope_status": "CHEST_INCOMPLETE", "use_calibrator": True})
+            reg.store.save_screening_run(
+                pid,
+                "tab2_xray",
+                {"film_scope_status": "CHEST_INCOMPLETE", "cobb_max_deg": None},
+            )
+            ws.send_json({"type": "config", "session_token": tok, "exercise_id": 2, "target_reps": 8, "use_calibrator": True})
             chest_ack = ws.receive_json()
             assert chest_ack["safety"]["forward_blocked"] is True
 
@@ -224,6 +242,7 @@ def test_regression_flow4_cobb_boundaries_and_yoga_safety_qa(tmp_path: Path) -> 
 
         qa_resp = client.post(
             "/api/advisor/qa",
+            headers={"X-Session-Token": tok},
             json={"question": "Bị vẹo 32 độ có nên tập Yoga vặn xoắn cột sống không?", "cobb_max_deg": 32.0},
         )
         assert qa_resp.status_code == 200
@@ -243,7 +262,9 @@ def test_regression_flow5_xray_full_vs_chest_incomplete_and_pii_isolation(tmp_pa
         video_pose_factory=_FakePoseExtractor,
     )
     with TestClient(create_app(reg_full)) as client:
-        pid = client.post("/api/auth/guest").json()["profile_id"]
+        guest = client.post("/api/auth/guest").json()
+        client.headers["X-Session-Token"] = guest["session_token"]
+        pid = guest["profile_id"]
         res = client.post(
             "/api/tab2/xray",
             data={"apply_clahe": "true", "apply_pii_redaction": "true", "manual_boxes": "[]", "profile_id": pid},
@@ -269,7 +290,9 @@ def test_regression_flow5_xray_full_vs_chest_incomplete_and_pii_isolation(tmp_pa
         video_pose_factory=_FakePoseExtractor,
     )
     with TestClient(create_app(reg_chest)) as client:
-        pid2 = client.post("/api/auth/guest").json()["profile_id"]
+        guest = client.post("/api/auth/guest").json()
+        client.headers["X-Session-Token"] = guest["session_token"]
+        pid2 = guest["profile_id"]
         res2 = client.post(
             "/api/tab2/xray",
             data={"apply_clahe": "true", "apply_pii_redaction": "true", "manual_boxes": "[]", "profile_id": pid2},

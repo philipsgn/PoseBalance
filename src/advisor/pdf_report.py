@@ -1,6 +1,7 @@
 """Deterministic Vietnamese PDF report generator using fpdf2."""
 from __future__ import annotations
 
+from src.advisor.reconciliation import extract_tab2_summary
 from src.tab3_coach.safety_guardrails import HOLDOUT_COBB_P90_AE_DEG
 from datetime import datetime, timezone
 from pathlib import Path
@@ -111,13 +112,13 @@ def generate_vietnamese_pdf(
         body("- Chưa có dữ liệu Tab 1 trong hồ sơ này.")
 
     heading("2. Tab 2 — Phân tích X-quang Cột sống (HRNet-W18 FP32 + Cobb/CSVL)")
-    t2 = profile_payload.get("tab2_xray")
+    t2 = extract_tab2_summary(profile_payload.get("tab2_xray"))
     if isinstance(t2, dict) and t2:
         cobb = t2.get("cobb_max_deg")
         cobb_txt = (
             f"{cobb} độ (p90 |AE| holdout: {HOLDOUT_COBB_P90_AE_DEG:.2f} độ; có thể lệch một bậc, lệch >= 2 bậc 2/97 ca)"
             if cobb is not None
-            else "Không công bố (chưa đạt FULL_SPINE_OK)"
+            else "Chưa có số đo toàn trục hợp lệ"
         )
         body(
             f"- Trạng thái phạm vi phim: {t2.get('film_scope_status')} | "

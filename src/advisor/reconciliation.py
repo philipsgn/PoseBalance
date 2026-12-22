@@ -71,15 +71,17 @@ def extract_cobb_uncertainty(payload: dict[str, Any] | None) -> float | None:
     return round(abs(val), 2) if val is not None else None
 
 
-def _extract_tab2_summary(tab2: dict[str, Any] | None) -> dict[str, Any] | None:
+def extract_tab2_summary(tab2: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Normalize raw results and stored summaries using the same scope gate."""
     if not isinstance(tab2, dict) or not tab2:
         return None
     scope = str(tab2.get("film_scope_status") or "UNKNOWN")
-    forward_allowed = scope == "FULL_SPINE_OK" and tab2.get("forward_to_tab3", True) is not False
+    # Legacy full-spine records omit this flag. Reject malformed explicit flags.
+    forward_allowed = scope == "FULL_SPINE_OK" and tab2.get("forward_to_tab3", True) is True
     cobb_dict = tab2.get("cobb_angles_deg") if isinstance(tab2.get("cobb_angles_deg"), dict) else {}
     raw_cobb = _finite_float(tab2.get("cobb_max_deg") if "cobb_max_deg" in tab2 else cobb_dict.get("cobb_max"))
     gated_cobb = round(raw_cobb, 2) if (forward_allowed and raw_cobb is not None) else None
-    convexity = tab2.get("convexity_direction") if forward_allowed else None
+    convexity = tab2.get("convexity_direction") if gated_cobb is not None else None
     unc = extract_cobb_uncertainty(tab2)
     safety = evaluate_cobb_safety(cobb_deg=gated_cobb, film_scope_status=scope, cobb_uncertainty_deg=unc)
     return {
@@ -118,7 +120,7 @@ def _tab2_tier(cobb: float) -> int:
 def reconcile_tab1_tab2(tab1_screening: dict[str, Any] | None, tab2_xray: dict[str, Any] | None) -> dict[str, Any]:
     """Compare Tab 1 external screening vs Tab 2 full-spine Cobb estimate at software level."""
     t1 = _extract_tab1_summary(tab1_screening)
-    t2 = _extract_tab2_summary(tab2_xray)
+    t2 = extract_tab2_summary(tab2_xray)
     if t1 is None or t2 is None:
         return {
             "comparable": False,
@@ -156,7 +158,7 @@ def build_spine_profile_payload(
 ) -> dict[str, Any]:
     """Assemble exact SpineProfilePayload matching TECH_ARCHITECTURE.md contract."""
     t1 = _extract_tab1_summary(tab1_screening)
-    t2 = _extract_tab2_summary(tab2_xray)
+    t2 = extract_tab2_summary(tab2_xray)
     reconciled = reconcile_tab1_tab2(t1, tab2_xray)
     return {
         "schema": "SpineProfilePayload",
