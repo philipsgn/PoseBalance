@@ -291,7 +291,7 @@ CURATED_ARTICLES: list[dict[str, Any]] = [
         "source_label": "REHAB24-6 · Phục hồi chức năng",
         "source_url": "https://doi.org/10.5281/zenodo.13305826",
         "source_url_label": "Kiểm chứng danh mục bài tập đối xứng REHAB24-6 (DOI [6]) ↗",
-        "image_url": "/assets/photo_rehab_arm_vw.webp",
+        "image_url": "/assets/photo_rehab_arm_vw.webp?v=hud13",
         "key_takeaways": [
             "Tập luyện nền tảng tại nhà nên ưu tiên chuyển động đối xứng chậm rãi, giữ trục thân ổn định và hít thở đều.",
             "Tuyệt đối tránh tự ý ép uốn cong một bên hoặc tập Yoga vặn xoắn sâu chưa qua đánh giá chỉnh hình.",

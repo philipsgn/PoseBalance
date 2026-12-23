@@ -4623,6 +4623,16 @@ body.in-workspace .btn-danger-outline { border-color: #f87171 !important; color:
   --fg-stagger: 42ms;
 }
 
+/* Keep disclaimer bar permanently unclipped above Hero's negative-margin bleed */
+body:not(.in-workspace) .disclaimer-bar {
+  position: relative;
+  z-index: 35;
+}
+body:not(.in-workspace) #portalView .daylight {
+  margin-top: -69px;
+  padding-top: 89px;
+}
+
 /* 100% transparent at Hero; adaptive whisper-clean frosted glass once scrolled past Hero */
 body:not(.in-workspace) .topbar {
   background: transparent !important;
