@@ -3819,20 +3819,42 @@ body:not(.in-workspace) {
   display: none !important;
 }
 #portalView .lead-copy .chapter {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 10px;
   width: fit-content;
-  margin-bottom: 18px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(14, 116, 144, 0.07);
-  border: 1px solid rgba(14, 116, 144, 0.24);
-  color: #08576B;
+  margin-bottom: 20px;
+  padding: 0 0 10px;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  color: #0b5d6f;
   font-family: "Be Vietnam Pro", system-ui, sans-serif;
   font-size: 11.5px;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+#portalView .lead-copy .hero-axis-mark {
+  flex: 0 0 auto;
+  color: #007a72;
+  opacity: 0.88;
+}
+#portalView .lead-copy .hero-axis-eyebrow::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(0, 103, 95, 0.5) 0%, rgba(0, 103, 95, 0.14) 72%, transparent 100%);
+}
+@media (max-width: 768px) {
+  #portalView .lead-copy .hero-axis-eyebrow::after {
+    background: linear-gradient(90deg, transparent 0%, rgba(0, 103, 95, 0.42) 50%, transparent 100%);
+  }
 }
 /* Portal type only. Keep Vietnamese diacritics clear of adjacent lines. */
 #portalView {
@@ -4593,3 +4615,512 @@ body.in-workspace:has(#tab3.is-active) {--signal:#FCD34D}
 .btn-danger-outline { border-color: #dc2626 !important; color: #b91c1c !important; }
 body.in-workspace .btn-danger-outline { border-color: #f87171 !important; color: #fecaca !important; }
 .btn-danger-outline:hover:not(:disabled) { background: rgba(220, 38, 38, 0.14) !important; }
+
+/* ==================== TRANSPARENT FLOATING HAIRLINE NAV (Aesop / Linear editorial, zero slop) ==================== */
+:root {
+  --fg-curve-settle: cubic-bezier(0.22, 1.3, 0.4, 1);
+  --fg-curve-spring: cubic-bezier(0.22, 1.65, 0.33, 1);
+  --fg-stagger: 42ms;
+}
+
+/* 100% transparent across ALL Portal sections (top and scrolled) */
+body:not(.in-workspace) .topbar,
+body:not(.in-workspace) .topbar.past-hero {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  width: min(1400px, 94%);
+  margin: 0 auto;
+  top: 0;
+  padding-bottom: 0;
+  color: #0f3640;
+  transition: color 0.28s ease, transform 0.38s var(--fg-curve-settle);
+}
+body:not(.in-workspace) .topbar.on-dark {
+  color: #ecf7f4;
+}
+body:not(.in-workspace):has(#portalView:not(.is-hidden)) .topbar-inner {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 4px;
+  background: transparent !important;
+}
+
+/* Slim, refined brand wordmark (adapts ink cleanly on dark sections) */
+body:not(.in-workspace) .topbar .brand-title {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 500;
+  font-size: 20px;
+  letter-spacing: -0.015em;
+  color: inherit !important;
+  transition: color 0.28s ease;
+}
+body:not(.in-workspace) .topbar .brand-sub {
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-weight: 400;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: currentColor !important;
+  opacity: 0.62;
+}
+
+/* Push nav + ghost CTA cleanly to the right rail */
+body:not(.in-workspace):has(#portalView:not(.is-hidden)) .nav-group {
+  order: 2;
+  width: auto;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+body:not(.in-workspace):has(#portalView:not(.is-hidden)) .header-actions {
+  order: 3;
+  flex: 0 0 auto;
+}
+
+/* Desktop hairline links — zero pills, zero boxes, slim weight 400, 1px spring underline */
+#portalNav.portal-links {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+#portalNav.portal-links a.nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: currentColor !important;
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-size: 13.5px;
+  font-weight: 400;
+  letter-spacing: 0.015em;
+  text-decoration: none !important;
+  opacity: 0.78;
+  transition: opacity 0.22s ease, color 0.28s ease;
+  white-space: nowrap;
+}
+#portalNav.portal-links a.nav-link:hover,
+#portalNav.portal-links a.nav-link:focus-visible,
+#portalNav.portal-links a.nav-link[aria-current="location"] {
+  opacity: 1;
+  color: currentColor !important;
+  text-decoration: none !important;
+}
+#portalNav.portal-links a.nav-link:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 4px;
+}
+
+.nav-hairline-indicator {
+  position: absolute;
+  left: 0;
+  bottom: 9px;
+  height: 1px;
+  width: 0;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: left center;
+  transition:
+    transform 0.38s var(--fg-curve-settle),
+    width 0.38s var(--fg-curve-settle),
+    opacity 0.22s ease,
+    background-color 0.28s ease;
+}
+
+/* Borderless typographic CTA — zero outer pill border, hairline underline on hover */
+body:not(.in-workspace) #btnEnterWorkspaceTop {
+  position: relative;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 2px;
+  border-radius: 0;
+  border: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  box-shadow: none !important;
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-size: 13.5px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  gap: 6px;
+  opacity: 0.92;
+  transition: opacity 0.22s ease, color 0.28s ease, transform 0.24s var(--fg-curve-settle);
+}
+body:not(.in-workspace) #btnEnterWorkspaceTop .art-icon {
+  display: none;
+}
+body:not(.in-workspace) #btnEnterWorkspaceTop::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.34s var(--fg-curve-settle);
+}
+body:not(.in-workspace) #btnEnterWorkspaceTop::after {
+  content: "\2197";
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0.78;
+  transition: transform 0.26s var(--fg-curve-settle);
+}
+body:not(.in-workspace) #btnEnterWorkspaceTop:hover,
+body:not(.in-workspace) #btnEnterWorkspaceTop:focus-visible {
+  background: transparent !important;
+  border: 0 !important;
+  color: inherit !important;
+  opacity: 1;
+  transform: none;
+}
+body:not(.in-workspace) #btnEnterWorkspaceTop:hover::before,
+body:not(.in-workspace) #btnEnterWorkspaceTop:focus-visible::before {
+  transform: scaleX(1);
+}
+body:not(.in-workspace) #btnEnterWorkspaceTop:hover::after {
+  transform: translate(2px, -2px);
+}
+body:not(.in-workspace) #btnEnterWorkspaceTop:active {
+  transform: scale(0.96);
+}
+body:not(.in-workspace) #btnEnterWorkspaceTop:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 4px;
+}
+
+/* Mobile borderless Menu trigger (zero outer pill border, hidden on desktop) */
+.portal-mobile-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-size: 13.5px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  opacity: 0.92;
+  transition: opacity 0.2s ease, transform 0.22s var(--fg-curve-settle);
+}
+.portal-mobile-toggle:hover { opacity: 1; }
+.portal-mobile-toggle:active { transform: scale(0.95); }
+.portal-mobile-bars {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4.5px;
+  width: 15px;
+  height: 12px;
+}
+.portal-mobile-bars span {
+  display: block;
+  width: 15px;
+  height: 1.25px;
+  background: currentColor;
+  border-radius: 2px;
+  transition: transform 0.3s var(--fg-curve-settle);
+}
+.portal-mobile-toggle:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* Clean full-screen mobile overlay — slim serif links only, zero numbers */
+.portal-mobile-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px 24px 28px;
+  background: rgba(250, 252, 250, 0.94);
+  backdrop-filter: blur(22px) saturate(135%);
+  color: #0f3640;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.28s ease, visibility 0s linear 0.28s;
+}
+.portal-mobile-menu[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.28s ease, visibility 0s linear 0s;
+}
+.portal-mobile-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(15, 54, 64, 0.12);
+}
+.portal-mobile-brand {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+.portal-mobile-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.portal-mobile-links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-block: auto;
+}
+.portal-mobile-links a {
+  display: flex;
+  align-items: center;
+  min-height: 54px;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(28px, 8vw, 36px);
+  font-weight: 400;
+  letter-spacing: -0.018em;
+  color: #0f3640;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(15, 54, 64, 0.08);
+  opacity: 0;
+  transform: translateY(14px);
+  transition: transform 0.44s var(--fg-curve-spring), opacity 0.28s ease;
+  transition-delay: calc(var(--idx, 0) * var(--fg-stagger));
+}
+.portal-mobile-menu[data-open="true"] .portal-mobile-links a {
+  opacity: 1;
+  transform: translateY(0);
+}
+.portal-mobile-links a:last-child { border-bottom-color: transparent; }
+.portal-mobile-foot {
+  padding-top: 16px;
+  border-top: 1px solid rgba(15, 54, 64, 0.12);
+}
+.portal-mobile-cta {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #0f3640;
+  border-radius: 999px;
+  background: transparent;
+  color: #0f3640;
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  #portalNav.portal-links { gap: 18px; }
+}
+@media (max-width: 768px) {
+  body:not(.in-workspace):has(#portalView:not(.is-hidden)) .topbar {
+    width: calc(100% - 16px);
+  }
+  body:not(.in-workspace):has(#portalView:not(.is-hidden)) .topbar-inner {
+    padding: 8px 4px;
+    gap: 8px;
+  }
+  body:not(.in-workspace) .topbar .brand-sub { display: none; }
+  body:not(.in-workspace) .topbar .brand-title { font-size: 17px; }
+  body:not(.in-workspace) .topbar .brand-logo-img { width: 32px; height: 32px; }
+  body:not(.in-workspace):has(#portalView:not(.is-hidden)) #portalNav.portal-links {
+    display: none;
+  }
+  body:not(.in-workspace):has(#portalView:not(.is-hidden)) .portal-mobile-toggle {
+    display: inline-flex;
+  }
+  body:not(.in-workspace):has(#portalView:not(.is-hidden)) .header-actions {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(.in-workspace) .topbar,
+  .nav-hairline-indicator,
+  .portal-mobile-toggle,
+  .portal-mobile-menu,
+  .portal-mobile-links a,
+  body:not(.in-workspace) #btnEnterWorkspaceTop,
+  body:not(.in-workspace) #btnEnterWorkspaceTop::before,
+  body:not(.in-workspace) #btnEnterWorkspaceTop::after {
+    transition: none !important;
+  }
+}
+
+
+/* Seamless #ede5dc studio-matched editorial layout for #discovery (zero frame, zero white glare) */
+#portalView #discovery {
+  background: #ede5dc;
+}
+#portalView .calm-guide {
+  align-items: center;
+  gap: clamp(32px, 5vw, 76px);
+}
+#portalView .guide-intro p {
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: #3f595e;
+  max-width: 42ch;
+}
+#portalView .guide-intro img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  object-position: center 22%;
+  margin-top: 26px;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  filter: none;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  mask-composite: intersect;
+  transition: transform 0.55s var(--fg-curve-settle);
+}
+#portalView .guide-intro img:hover {
+  transform: scale(1.012);
+}
+#portalView .guide-paths {
+  align-self: center;
+}
+#portalView .guide-paths a {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 24px;
+  align-items: start;
+  padding: 26px 4px;
+  color: #10343c;
+  text-decoration: none;
+  border-top: 1px solid rgba(15, 54, 64, 0.11);
+  transition: color 0.24s ease;
+}
+#portalView .guide-paths a:last-child {
+  border-bottom: 1px solid rgba(15, 54, 64, 0.11);
+}
+#portalView .guide-paths a::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: #00675f;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.42s var(--fg-curve-settle);
+}
+#portalView .guide-paths strong {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(23px, 1.9vw, 29px);
+  letter-spacing: -0.015em;
+  line-height: 1.24;
+  color: #0e333b;
+  transition: transform 0.32s var(--fg-curve-settle), color 0.22s ease;
+}
+#portalView .guide-paths span {
+  grid-column: 1;
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 1.62;
+  color: #4f686d;
+  max-width: 50ch;
+}
+#portalView .guide-paths a::after {
+  content: "\2197";
+  grid-area: 1 / 2;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #00675f;
+  opacity: 0.62;
+  transition: transform 0.32s var(--fg-curve-settle), opacity 0.22s ease;
+}
+#portalView .guide-paths a:hover strong,
+#portalView .guide-paths a:focus-visible strong {
+  color: #005c55;
+  transform: translateX(4px);
+}
+#portalView .guide-paths a:hover::after,
+#portalView .guide-paths a:focus-visible::after {
+  opacity: 1;
+  transform: translate(3px, -3px);
+}
+#portalView .guide-paths a:hover::before,
+#portalView .guide-paths a:focus-visible::before {
+  transform: scaleX(1);
+}
+#portalView .guide-paths a:focus-visible {
+  outline: 1px solid #00675f;
+  outline-offset: 4px;
+}
+@media (max-width: 768px) {
+  #portalView .guide-intro img {
+    margin-top: 20px;
+    border-radius: 12px;
+  }
+  #portalView .guide-paths a {
+    padding: 20px 2px;
+    gap: 6px 14px;
+  }
+  #portalView .guide-paths strong {
+    font-size: 20px;
+  }
+  #portalView .guide-paths span {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #portalView .guide-intro img,
+  #portalView .guide-paths a::before,
+  #portalView .guide-paths a::after,
+  #portalView .guide-paths strong {
+    transition: none !important;
+  }
+  #portalView .guide-intro img:hover,
+  #portalView .guide-paths a:hover strong,
+  #portalView .guide-paths a:hover::after {
+    transform: none;
+  }
+}

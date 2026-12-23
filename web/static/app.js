@@ -4223,28 +4223,121 @@ function initPortalHud() {
   bar.addEventListener("focusin", show);
   reduce.addEventListener("change", show);
   document.addEventListener("pointermove", event => { if (event.clientY < 36 && bar.classList.contains("hud-away")) show(); }, {passive:true});
-  const links = Array.from(document.querySelectorAll("#portalNav a"));
+  const links = Array.from(document.querySelectorAll("#portalNav a[href^='#']"));
+  const indicator = $("#navHairlineIndicator");
+  const moveIndicator = (target) => {
+    if (!indicator) return;
+    if (!target || !target.offsetWidth) {
+      indicator.style.opacity = "0";
+      return;
+    }
+    indicator.style.width = `${target.offsetWidth}px`;
+    indicator.style.transform = `translateX(${target.offsetLeft}px)`;
+    indicator.style.opacity = "1";
+  };
+  const syncActiveIndicator = () => {
+    const current = links.find(item => item.getAttribute("aria-current") === "location");
+    moveIndicator(current || null);
+  };
   const active = new IntersectionObserver(entries => {
     for (const entry of entries) {
       const link = links.find(item => item.hash === "#" + entry.target.id);
-      if (entry.isIntersecting) link?.setAttribute("aria-current","location");
+      if (entry.isIntersecting) link?.setAttribute("aria-current", "location");
       else link?.removeAttribute("aria-current");
     }
+    syncActiveIndicator();
   }, {rootMargin:"-25% 0px -60% 0px"});
   // Only in-page sections participate in scroll tracking. Dialog routes use hashes too.
   for (const link of links) {
     const section = document.getElementById(link.hash.slice(1));
     if (section && portal.contains(section) && !section.closest("dialog")) active.observe(section);
+    link.addEventListener("pointerenter", () => moveIndicator(link));
+    link.addEventListener("focus", () => moveIndicator(link));
   }
+  $("#portalNav")?.addEventListener("pointerleave", syncActiveIndicator);
+  $("#portalNav")?.addEventListener("focusout", () => requestAnimationFrame(syncActiveIndicator));
+  window.addEventListener("resize", syncActiveIndicator, { passive: true });
+  document.fonts?.ready?.then(syncActiveIndicator);
+
+  // Adaptive ink color while keeping the topHUD 100% transparent over every section.
+  const darkSections = Array.from(document.querySelectorAll("#secExplore, #academy"));
+  let darkRaf = null;
+  const updateContrast = () => {
+    darkRaf = null;
+    if (portal.classList.contains("is-hidden")) {
+      bar.classList.remove("on-dark");
+      return;
+    }
+    const midY = Math.max(24, bar.getBoundingClientRect().height * 0.5 + bar.getBoundingClientRect().top);
+    const overDark = darkSections.some((sec) => {
+      const r = sec.getBoundingClientRect();
+      return r.top <= midY && r.bottom >= midY;
+    });
+    bar.classList.toggle("on-dark", overDark);
+  };
+  const scheduleContrast = () => {
+    if (darkRaf === null) darkRaf = requestAnimationFrame(updateContrast);
+  };
+  window.addEventListener("scroll", scheduleContrast, { passive: true });
+  window.addEventListener("resize", scheduleContrast, { passive: true });
+  updateContrast();
 }
 initPortalHud();
+
+function initPortalMobileMenu() {
+  const trigger = $("#btnPortalMenuMobile");
+  const menu = $("#portalMobileMenu");
+  const closeBtn = $("#btnClosePortalMobileMenu");
+  const startBtn = $("#btnMobileStartScreening");
+  if (!trigger || !menu) return;
+
+  const isOpen = () => menu.dataset.open === "true";
+  const openMenu = () => {
+    menu.inert = false;
+    menu.setAttribute("aria-hidden", "false");
+    trigger.setAttribute("aria-expanded", "true");
+    requestAnimationFrame(() => {
+      menu.dataset.open = "true";
+      closeBtn?.focus({ preventScroll: true });
+    });
+  };
+  const closeMenu = ({ restoreFocus = true } = {}) => {
+    if (!isOpen()) return;
+    menu.dataset.open = "false";
+    menu.setAttribute("aria-hidden", "true");
+    menu.inert = true;
+    trigger.setAttribute("aria-expanded", "false");
+    if (restoreFocus && !document.querySelector("dialog[open]") && !isWorkspaceVisible()) {
+      trigger.focus({ preventScroll: true });
+    }
+  };
+
+  trigger.addEventListener("click", () => (isOpen() ? closeMenu() : openMenu()));
+  closeBtn?.addEventListener("click", () => closeMenu());
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isOpen()) {
+      e.preventDefault();
+      closeMenu({ restoreFocus: true });
+    }
+  });
+  startBtn?.addEventListener("click", () => {
+    closeMenu({ restoreFocus: false });
+    openPreScreen();
+  });
+  menu.querySelectorAll("a[href^='#']").forEach((link) => {
+    link.addEventListener("click", () => closeMenu({ restoreFocus: false }));
+  });
+}
+initPortalMobileMenu();
 
 // A fragment navigation can move focus before showModal records its opener.
 for (const [hash, dialog] of [["#training", $("#training")], ["#research", $("#researchDialog")]]) {
   let opener;
   $$('a[href="' + hash + '"]').forEach(link => {
     link.addEventListener("click", event => {
-      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) opener = link;
+      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        opener = link.closest("#portalMobileMenu") ? $("#btnPortalMenuMobile") : link;
+      }
     });
   });
   dialog.addEventListener("close", () => {

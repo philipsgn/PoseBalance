@@ -66,3 +66,6 @@ exports/
 
 # Generated GitHub Pages static site output
 _site/
+
+# Local UI reference clone (Fragma UI)
+/tools/

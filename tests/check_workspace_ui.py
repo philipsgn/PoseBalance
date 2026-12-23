@@ -71,10 +71,32 @@ def check(page, url, pages):
     page.wait_for_load_state("networkidle")
     assert page.evaluate("Boolean(window.POSEBALANCE_STATIC_PAGES)") == pages
     print(page.viewport_size, flush=True)
-    expect(page.locator("#portalNav")).to_be_visible()
     stats = [measure(page, "portal")]
+    # Verify topHUD stays 100% transparent in Portal mode.
+    hud_bg = page.evaluate("getComputedStyle(document.querySelector('.topbar')).backgroundColor")
+    assert hud_bg in ("rgba(0, 0, 0, 0)", "transparent"), f"Expected transparent topHUD, got {hud_bg}"
+    is_mobile = page.viewport_size["width"] <= 768
+    if is_mobile:
+        mob_btn = page.locator("#btnPortalMenuMobile")
+        expect(mob_btn).to_be_visible()
+        mob_btn.click()
+        mob_menu = page.locator("#portalMobileMenu")
+        expect(mob_menu).to_have_attribute("data-open", "true")
+        expect(page.locator("#btnClosePortalMobileMenu")).to_be_focused()
+        stats.append(measure(page, "mobileMenu"))
+        page.keyboard.press("Escape")
+        expect(mob_menu).to_have_attribute("data-open", "false")
+        expect(mob_btn).to_be_focused()
+    else:
+        expect(page.locator("#portalNav")).to_be_visible()
     for section, dialog in (("training", "#training"), ("research", "#researchDialog")):
-        link = page.locator(f'#portalNav a[href="#{section}"]')
+        if is_mobile:
+            page.locator("#btnPortalMenuMobile").click()
+            link = page.locator(f'#portalMobileMenu a[href="#{section}"]')
+            expected_focus = page.locator("#btnPortalMenuMobile")
+        else:
+            link = page.locator(f'#portalNav a[href="#{section}"]')
+            expected_focus = link
         link.click()
         expect(page.locator(dialog)).to_be_visible()
         stats.append(measure(page, section))
@@ -92,7 +114,7 @@ def check(page, url, pages):
                 stats.append(measure(page, "training-breath"))
         page.keyboard.press("Escape")
         expect(page.locator(dialog)).to_be_hidden()
-        expect(link).to_be_focused()
+        expect(expected_focus).to_be_focused()
     article = page.locator(".icon-arrow-btn").first
     article.focus()
     page.keyboard.press("Enter")

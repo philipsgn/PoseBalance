@@ -6,7 +6,7 @@
   <title>PoseBalance — Cổng Kiến thức & Sàng lọc Cột sống</title>
   <link rel="icon" type="image/png" href="/assets/posebalance-logo.png">
   <link rel="stylesheet" href="/vendor/fonts/museum.css?v=20261222_m96">
-  <link rel="stylesheet" href="/static/styles.css?v=astra-rel1">
+  <link rel="stylesheet" href="/static/styles.css?v=astra-hud10">
   <script src="/vendor/chart.umd.min.js" defer></script>
 </head>
 <body>
@@ -42,7 +42,20 @@
           <a class="nav-link" href="#community">Cẩm nang</a>
           <a class="nav-link" href="#secFaq">Hỏi đáp</a>
           <a class="nav-link" href="#research">Nghiên cứu</a>
+          <span id="navHairlineIndicator" class="nav-hairline-indicator" aria-hidden="true"></span>
         </nav>
+
+        <button
+          id="btnPortalMenuMobile"
+          class="portal-mobile-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="portalMobileMenu"
+          aria-label="Mở menu điều hướng"
+        >
+          <span class="portal-mobile-bars" aria-hidden="true"><span></span><span></span></span>
+          <span class="portal-mobile-label">Menu</span>
+        </button>
 
         <nav id="workspaceNav" class="ws-menu-wrap is-hidden" aria-label="Điều hướng công cụ PoseBalance">
           <button id="btnWsMenuToggle" class="ws-menu-pill" type="button" aria-expanded="false" aria-controls="wsMenuDropdown" aria-label="Mở menu chuyển công cụ">
@@ -131,7 +144,13 @@
       </svg>
       <div class="folio lead-grid">
         <div class="lead-copy">
-          <div class="chapter">Sức khỏe cột sống</div>
+          <div class="chapter hero-axis-eyebrow">
+            <svg class="hero-axis-mark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/>
+              <path d="M4.5 12h3.5l1.8 -3l2.4 6l1.8 -3h3.5"/>
+            </svg>
+            <span>Sức khỏe cột sống</span>
+          </div>
           <h2 id="dayTitle">Hiểu cột sống.<br><em>Sống cân bằng.</em></h2>
           <p>Quan sát tư thế, tìm hiểu phim X-quang và tập vận động theo hướng dẫn trực quan.</p>
         </div>
@@ -155,7 +174,7 @@
         <div class="guide-intro">
           <h2 id="discoveryTitle">Mình nên bắt đầu từ đâu?</h2>
           <p>Bạn có thể tìm hiểu trước, chưa cần bật camera hay tải phim lên.</p>
-          <img loading="lazy" decoding="async" src="/assets/discovery_start_editorial.webp?v=m4" alt="Không gian bàn học sáng tự nhiên với đường gióng thẳng cân bằng">
+          <img loading="lazy" decoding="async" src="/assets/discovery_start_editorial.webp?v=hud7" alt="Góc nhìn từ phía sau minh họa cột sống và ba điểm quan sát cổ, ngực, thắt lưng">
         </div>
         <div class="guide-paths">
           <a href="#anatomy"><strong>Tôi thấy hai vai không đều</strong>
@@ -1178,6 +1197,37 @@
     </div>
   </dialog>
 
-  <script type="module" src="/static/app.js?v=astra-rel1"></script>
+  <!-- Clean Full-Screen Mobile Menu (no numbers, no filler) -->
+  <div
+    id="portalMobileMenu"
+    class="portal-mobile-menu"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Điều hướng PoseBalance"
+    data-open="false"
+    aria-hidden="true"
+    inert
+  >
+    <div class="portal-mobile-menu-head">
+      <span class="portal-mobile-brand">PoseBalance</span>
+      <button id="btnClosePortalMobileMenu" class="portal-mobile-close" type="button" aria-label="Đóng menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/>
+        </svg>
+      </button>
+    </div>
+    <nav class="portal-mobile-links" aria-label="Liên kết cổng kiến thức">
+      <a href="#anatomy" style="--idx:0">Giải phẫu</a>
+      <a href="#training" style="--idx:1">Tập luyện</a>
+      <a href="#community" style="--idx:2">Cẩm nang</a>
+      <a href="#secFaq" style="--idx:3">Hỏi đáp</a>
+      <a href="#research" style="--idx:4">Nghiên cứu</a>
+    </nav>
+    <div class="portal-mobile-foot">
+      <button id="btnMobileStartScreening" class="portal-mobile-cta" type="button">Sàng lọc →</button>
+    </div>
+  </div>
+
+  <script type="module" src="/static/app.js?v=astra-hud10"></script>
 </body>
 </html>
