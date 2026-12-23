@@ -4998,23 +4998,17 @@ body:not(.in-workspace) #btnEnterWorkspaceTop:focus-visible {
 #portalView .guide-intro img {
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-  object-position: center 22%;
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
   margin-top: 26px;
   border-radius: 0;
   border: 0;
   box-shadow: none;
   background: transparent;
   filter: none;
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 8%, #000 92%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 8%, #000 92%, transparent 100%);
-  mask-composite: intersect;
+  -webkit-mask-image: none;
+  mask-image: none;
   transition: transform 0.55s var(--fg-curve-settle);
 }
 #portalView .guide-intro img:hover {
