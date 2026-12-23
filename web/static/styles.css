@@ -5146,3 +5146,149 @@ body:not(.in-workspace) #btnEnterWorkspaceTop:focus-visible {
     transform: none;
   }
 }
+
+/* ============================================================================
+   FRAGMA-INSPIRED SPINAL EDITORIAL SURFACES (hud14)
+   Cohesive tonal progression + subtle vertebral wave SVG motifs + paper grain.
+   Pure CSS data-URIs (0 extra DOM, 0 CPU animations, 0 overflow).
+   ============================================================================ */
+
+/* 1. Hero (.daylight): organic S-curve spine contour wave drifting across the mint wash */
+#portalView .daylight {
+  background-color: #fbfaf5;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 760' fill='none'%3E%3Cpath d='M-40 610 C 260 520, 460 700, 760 580 S 1220 420, 1480 500' stroke='%23007263' stroke-opacity='0.07' stroke-width='1.2'/%3E%3Cpath d='M-40 648 C 280 558, 490 732, 790 612 S 1240 456, 1480 536' stroke='%23007263' stroke-opacity='0.05' stroke-width='1'/%3E%3Cpath d='M-40 686 C 300 596, 520 762, 820 644 S 1260 492, 1480 572' stroke='%230f3640' stroke-opacity='0.035' stroke-width='1'/%3E%3Cpath d='M1040 -40 C 1110 130, 960 280, 1060 450 S 1180 650, 1090 800' stroke='%23007263' stroke-opacity='0.065' stroke-width='1.3'/%3E%3Cpath d='M1066 -40 C 1136 130, 986 280, 1086 450 S 1206 650, 1116 800' stroke='%23007263' stroke-opacity='0.04' stroke-width='0.9' stroke-dasharray='4 10'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 56% 74% at 86% 36%, rgba(162, 234, 212, 0.72), rgba(214, 247, 238, 0.56) 46%, transparent 90%),
+    radial-gradient(ellipse 46% 42% at 14% 78%, rgba(237, 229, 220, 0.44), transparent 76%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%, 100% 100%, 100% 100%;
+}
+
+/* 2. #discovery: keep EXACT #ede5dc base so cutout figure stays 100% seamless, add whisper-fine linen spine wave */
+#portalView #discovery {
+  position: relative;
+  isolation: isolate;
+  background-color: #ede5dc;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 680' fill='none'%3E%3Cpath d='M-60 96 C 240 24, 520 156, 860 72 S 1260 12, 1500 84' stroke='%230f3640' stroke-opacity='0.055' stroke-width='1.1'/%3E%3Cpath d='M-60 124 C 240 52, 520 184, 860 100 S 1260 40, 1500 112' stroke='%230f3640' stroke-opacity='0.032' stroke-width='0.9'/%3E%3Cpath d='M-60 584 C 280 652, 580 518, 920 604 S 1280 658, 1500 572' stroke='%230f3640' stroke-opacity='0.055' stroke-width='1.1'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(77deg, rgba(22, 16, 6, 0.018) 0 1px, transparent 1px 5px);
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, auto;
+  border-top: 1px solid rgba(15, 54, 64, 0.06);
+  border-bottom: 1px solid rgba(15, 54, 64, 0.08);
+}
+
+/* 3. #academy / #secExplore (dark anatomical atlas): radial clinical aura + fine vertebral wave arcs */
+#portalView #academy {
+  position: relative;
+  isolation: isolate;
+  background-color: #09131c;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 820' fill='none'%3E%3Ccircle cx='390' cy='410' r='260' stroke='%235ce1c6' stroke-opacity='0.055' stroke-width='1'/%3E%3Ccircle cx='390' cy='410' r='355' stroke='%235ce1c6' stroke-opacity='0.035' stroke-width='1' stroke-dasharray='3 11'/%3E%3Cpath d='M-40 160 C 280 60, 560 240, 920 120 S 1300 40, 1480 140' stroke='%235ce1c6' stroke-opacity='0.06' stroke-width='1.1'/%3E%3Cpath d='M-40 690 C 310 590, 590 770, 950 650 S 1310 560, 1480 660' stroke='%235ce1c6' stroke-opacity='0.05' stroke-width='1'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 46% 58% at 28% 48%, rgba(28, 122, 118, 0.24), transparent 72%),
+    radial-gradient(ellipse 42% 46% at 88% 18%, rgba(34, 88, 108, 0.16), transparent 75%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+/* 4. #community (Cẩm nang cột sống): warm gallery ivory + flowing S-spine accent & soft sage wash */
+#portalView #community.band-explore {
+  position: relative;
+  isolation: isolate;
+  background-color: #faf8f4;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 760' fill='none'%3E%3Cpath d='M-40 84 C 310 18, 620 154, 980 70 S 1320 26, 1480 96' stroke='%2300675f' stroke-opacity='0.06' stroke-width='1.1'/%3E%3Cpath d='M-40 116 C 310 50, 620 186, 980 102 S 1320 58, 1480 128' stroke='%2300675f' stroke-opacity='0.036' stroke-width='0.9'/%3E%3Cpath d='M76 -20 C 122 140, 22 300, 84 470 S 136 650, 74 790' stroke='%2300675f' stroke-opacity='0.048' stroke-width='1.2'/%3E%3Cpath d='M-40 676 C 320 738, 660 612, 1040 692 S 1340 726, 1480 658' stroke='%230f3640' stroke-opacity='0.045' stroke-width='1'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 46% 52% at 92% 14%, rgba(182, 232, 214, 0.24), transparent 72%),
+    radial-gradient(ellipse 38% 44% at 6% 88%, rgba(237, 229, 220, 0.36), transparent 74%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  border-bottom: 1px solid rgba(15, 54, 64, 0.06);
+}
+
+/* 5. #secNews (Tin nghiên cứu): cool mineral mist matching ceramic vertebra photo + topographic contour waves */
+#portalView #secNews.band-news {
+  position: relative;
+  isolation: isolate;
+  background-color: #eaf2f3;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 640' fill='none'%3E%3Cpath d='M-40 180 C 260 110, 520 245, 860 165 S 1240 80, 1480 155' stroke='%230f3640' stroke-opacity='0.058' stroke-width='1.05'/%3E%3Cpath d='M-40 220 C 260 150, 520 285, 860 205 S 1240 120, 1480 195' stroke='%2300675f' stroke-opacity='0.045' stroke-width='0.95'/%3E%3Cpath d='M-40 260 C 260 190, 520 325, 860 245 S 1240 160, 1480 235' stroke='%230f3640' stroke-opacity='0.032' stroke-width='0.9'/%3E%3Cpath d='M-40 500 C 310 568, 640 434, 980 518 S 1300 572, 1480 492' stroke='%2300675f' stroke-opacity='0.05' stroke-width='1'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 48% 58% at 82% 24%, rgba(255, 255, 255, 0.56), transparent 72%),
+    radial-gradient(ellipse 40% 50% at 10% 82%, rgba(164, 214, 210, 0.24), transparent 74%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  border-top: 1px solid rgba(15, 54, 64, 0.06);
+  border-bottom: 1px solid rgba(15, 54, 64, 0.06);
+}
+#portalView #secNews .news-accent-img {
+  mix-blend-mode: multiply;
+}
+
+/* 6. #secFaq (Hỏi đáp): warm sandstone parchment echoing #discovery + Fragma paper-grain stripes & spine arc */
+#portalView #secFaq.band-faq {
+  position: relative;
+  isolation: isolate;
+  background-color: #f3ede4;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 720' fill='none'%3E%3Cpath d='M1340 -20 C 1290 150, 1400 320, 1320 490 S 1260 660, 1335 760' stroke='%230f3640' stroke-opacity='0.055' stroke-width='1.2'/%3E%3Cpath d='M1364 -20 C 1314 150, 1424 320, 1344 490 S 1284 660, 1359 760' stroke='%2300675f' stroke-opacity='0.04' stroke-width='0.9' stroke-dasharray='3 9'/%3E%3Cpath d='M-40 612 C 300 546, 620 676, 980 598 S 1300 548, 1480 618' stroke='%230f3640' stroke-opacity='0.045' stroke-width='1'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(77deg, rgba(22, 16, 6, 0.022) 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse 46% 52% at 16% 18%, rgba(255, 252, 245, 0.62), transparent 74%);
+  background-repeat: no-repeat, repeat, no-repeat;
+  background-size: 100% 100%, auto, 100% 100%;
+}
+
+/* 7. #secDemo (closing CTA): luminous mint-parchment horizon with graceful layered spine waves */
+#portalView #secDemo.band-demo {
+  position: relative;
+  isolation: isolate;
+  background-color: #f4faf7;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 520' fill='none'%3E%3Cpath d='M-40 368 C 280 284, 580 438, 920 338 S 1280 250, 1480 326' stroke='%2300675f' stroke-opacity='0.085' stroke-width='1.3'/%3E%3Cpath d='M-40 404 C 280 320, 580 474, 920 374 S 1280 286, 1480 362' stroke='%2300675f' stroke-opacity='0.055' stroke-width='1'/%3E%3Cpath d='M-40 440 C 280 356, 580 510, 920 410 S 1280 322, 1480 398' stroke='%230f3640' stroke-opacity='0.04' stroke-width='0.9'/%3E%3C/svg%3E"),
+    linear-gradient(175deg, #fbfaf6 0%, #eff8f4 52%, #e1f3ec 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  border-top: 1px solid rgba(15, 54, 64, 0.07);
+}
+
+/* Refine .spinal-node dividers into delicate centered vertebral axis beads */
+#portalView .spinal-node {
+  height: 28px;
+  margin: -14px auto;
+  position: relative;
+  z-index: 2;
+  background: transparent;
+}
+#portalView .spinal-node::before {
+  width: min(360px, 68vw);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 103, 95, 0.24), transparent);
+}
+#portalView .spinal-node::after {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #faf8f4;
+  border: 1.5px solid rgba(0, 103, 95, 0.42);
+  box-shadow: 0 0 0 4px rgba(0, 103, 95, 0.06);
+}
+
+/* Crisp elevated cards on warm editorial sections (whisper-light, zero heavy drop shadows) */
+#portalView #secNews .news-item,
+#portalView #secFaq .referral-block {
+  background: rgba(255, 254, 251, 0.88);
+  border: 1px solid rgba(15, 54, 64, 0.08);
+  box-shadow: 0 10px 28px -22px rgba(10, 42, 48, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+#portalView #community .article-col {
+  transition: transform 0.36s var(--fg-curve-settle);
+}
+#portalView #community .article-col:hover {
+  transform: translateY(-2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  #portalView #community .article-col {
+    transition: none !important;
+  }
+  #portalView #community .article-col:hover {
+    transform: none;
+  }
+}
