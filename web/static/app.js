@@ -872,30 +872,33 @@ function renderFaqs() {
     });
 
     item.append(trigger, panel);
+    if (idx >= 3) item.hidden = true;
     list.append(item);
   });
   const btnToggle = $("#btnFaqToggleAll");
-  const syncToggle = () => {
+  const syncToggle = (expanded) => {
     if (!btnToggle) return;
-    const anyOpen = Boolean(list.querySelector(".faq-item.is-open"));
-    btnToggle.setAttribute("aria-expanded", String(anyOpen));
-    btnToggle.setAttribute("aria-label", anyOpen ? "Thu gọn tất cả câu hỏi" : "Mở câu hỏi đầu tiên");
-    const label = btnToggle.querySelector("span");
-    if (label) label.textContent = anyOpen ? "Thu gọn" : "Mở xem";
+    btnToggle.setAttribute("aria-expanded", String(expanded));
+    btnToggle.setAttribute("aria-label", expanded ? "Thu gọn về 3 câu hỏi" : "Xem thêm câu hỏi");
+    btnToggle.title = expanded ? "Thu gọn về 3 câu hỏi" : "Xem thêm câu hỏi";
   };
+  let showingAll = false;
   if (btnToggle) {
     btnToggle.onclick = () => {
-      const anyOpen = Boolean(list.querySelector(".faq-item.is-open"));
-      list.querySelectorAll(".faq-item").forEach((other, i) => {
-        const open = !anyOpen && i === 0;
-        other.classList.toggle("is-open", open);
-        other.querySelector(".faq-trigger")?.setAttribute("aria-expanded", String(open));
+      showingAll = !showingAll;
+      list.querySelectorAll(".faq-item").forEach((it, i) => {
+        if (i >= 3) {
+          it.hidden = !showingAll;
+          if (!showingAll) {
+            it.classList.remove("is-open");
+            it.querySelector(".faq-trigger")?.setAttribute("aria-expanded", "false");
+          }
+        }
       });
-      syncToggle();
+      syncToggle(showingAll);
     };
   }
-  list.addEventListener("click", () => requestAnimationFrame(syncToggle));
-  syncToggle();
+  syncToggle(false);
 }
 
 async function loadScoliosisNews() {
