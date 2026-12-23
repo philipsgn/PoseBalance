@@ -17,7 +17,7 @@ CURATED_ARTICLES: list[dict[str, Any]] = [
         "source_label": "MedlinePlus (NIH Hoa Kỳ)",
         "source_url": "https://medlineplus.gov/scoliosis.html",
         "source_url_label": "Nguồn tham khảo chính thống: MedlinePlus (NIH Hoa Kỳ) ↗",
-        "image_url": "/assets/photo_student_posture_standing.webp",
+        "image_url": "/assets/photo_student_posture_standing.webp?v=hud12",
         "key_takeaways": [
             "Cột sống nâng đỡ hộp sọ, mở khung sườn cho phổi giãn nở và bảo vệ tủy sống suốt 8–12 giờ học mỗi ngày.",
             "Đa số cong vẹo cột sống tự phát ở tuổi dậy thì (AIS) diễn tiến âm thầm không đau, nên quan sát sớm rất quan trọng.",

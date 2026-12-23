@@ -4623,32 +4623,50 @@ body.in-workspace .btn-danger-outline { border-color: #f87171 !important; color:
   --fg-stagger: 42ms;
 }
 
-/* 100% transparent across ALL Portal sections (top and scrolled) */
-body:not(.in-workspace) .topbar,
-body:not(.in-workspace) .topbar.past-hero {
+/* 100% transparent at Hero; adaptive whisper-clean frosted glass once scrolled past Hero */
+body:not(.in-workspace) .topbar {
   background: transparent !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   box-shadow: none !important;
   border: 0 !important;
+  border-bottom: 1px solid transparent !important;
   border-radius: 0 !important;
-  width: min(1400px, 94%);
-  margin: 0 auto;
+  width: 100%;
+  margin: 0;
   top: 0;
   padding-bottom: 0;
   color: #0f3640;
-  transition: color 0.28s ease, transform 0.38s var(--fg-curve-settle);
+  transition:
+    background-color 0.28s ease,
+    border-color 0.28s ease,
+    color 0.28s ease,
+    transform 0.38s var(--fg-curve-settle);
+}
+body:not(.in-workspace) .topbar.past-hero {
+  background: rgba(250, 252, 250, 0.84) !important;
+  backdrop-filter: blur(14px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(135%) !important;
+  border-bottom: 1px solid rgba(15, 54, 64, 0.08) !important;
+  box-shadow: 0 8px 24px -22px rgba(8, 36, 42, 0.24) !important;
 }
 body:not(.in-workspace) .topbar.on-dark {
   color: #ecf7f4;
 }
+body:not(.in-workspace) .topbar.past-hero.on-dark {
+  background: rgba(9, 17, 27, 0.78) !important;
+  border-bottom: 1px solid rgba(236, 247, 244, 0.12) !important;
+  box-shadow: 0 10px 26px -22px rgba(0, 0, 0, 0.55) !important;
+}
 body:not(.in-workspace):has(#portalView:not(.is-hidden)) .topbar-inner {
+  width: min(1400px, 94%);
+  margin: 0 auto;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 14px 4px;
+  padding: 12px 4px;
   background: transparent !important;
 }
 
