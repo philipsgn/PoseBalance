@@ -846,7 +846,7 @@ function renderFaqs() {
   list.innerHTML = "";
   items.forEach((faq, idx) => {
     const item = el("div", "faq-item");
-    const isOpen = idx === 0;
+    const isOpen = false;
     if (isOpen) item.classList.add("is-open");
 
     const trigger = el("button", "faq-trigger");
@@ -874,6 +874,28 @@ function renderFaqs() {
     item.append(trigger, panel);
     list.append(item);
   });
+  const btnToggle = $("#btnFaqToggleAll");
+  const syncToggle = () => {
+    if (!btnToggle) return;
+    const anyOpen = Boolean(list.querySelector(".faq-item.is-open"));
+    btnToggle.setAttribute("aria-expanded", String(anyOpen));
+    btnToggle.setAttribute("aria-label", anyOpen ? "Thu gọn tất cả câu hỏi" : "Mở câu hỏi đầu tiên");
+    const label = btnToggle.querySelector("span");
+    if (label) label.textContent = anyOpen ? "Thu gọn" : "Mở xem";
+  };
+  if (btnToggle) {
+    btnToggle.onclick = () => {
+      const anyOpen = Boolean(list.querySelector(".faq-item.is-open"));
+      list.querySelectorAll(".faq-item").forEach((other, i) => {
+        const open = !anyOpen && i === 0;
+        other.classList.toggle("is-open", open);
+        other.querySelector(".faq-trigger")?.setAttribute("aria-expanded", String(open));
+      });
+      syncToggle();
+    };
+  }
+  list.addEventListener("click", () => requestAnimationFrame(syncToggle));
+  syncToggle();
 }
 
 async function loadScoliosisNews() {
@@ -4283,6 +4305,89 @@ function initPortalHud() {
   updateContrast();
 }
 initPortalHud();
+
+function initChapterRailAndSpotlight() {
+  const portal = $("#portalView");
+  const rail = $("#chapterRail");
+  const progress = $("#chapterRailProgress");
+  if (!portal || !rail) return;
+
+  const buttons = Array.from(rail.querySelectorAll("button[data-snap-target]"));
+  const sections = buttons.map(btn => document.getElementById(btn.dataset.snapTarget)).filter(Boolean);
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  const setActive = (idx) => {
+    buttons.forEach((btn, i) => btn.setAttribute("aria-current", i === idx ? "true" : "false"));
+    if (progress && sections.length > 1) {
+      progress.style.transform = `scaleY(${Math.max(0, Math.min(1, idx / (sections.length - 1)))})`;
+    }
+    const target = sections[idx];
+    rail.classList.toggle("on-dark", Boolean(target && (target.id === "academy" || target.id === "secExplore")));
+  };
+
+  buttons.forEach((btn, idx) => {
+    btn.addEventListener("click", () => {
+      const target = sections[idx];
+      if (!target) return;
+      if (idx === 0) {
+        window.scrollTo({ top: 0, behavior: reduce.matches ? "auto" : "smooth" });
+      } else {
+        target.scrollIntoView({ behavior: reduce.matches ? "auto" : "smooth", block: "start" });
+      }
+      setActive(idx);
+    });
+  });
+
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      let bestIdx = -1;
+      let bestRatio = 0;
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("chapter-in");
+          if (entry.intersectionRatio > bestRatio) {
+            bestRatio = entry.intersectionRatio;
+            bestIdx = sections.indexOf(entry.target);
+          }
+        }
+      }
+      if (bestIdx >= 0) setActive(bestIdx);
+    }, { threshold: [0.35, 0.55, 0.75] });
+    sections.forEach(sec => io.observe(sec));
+  }
+  setActive(0);
+
+  // Specular cursor spotlight (desktop pointer devices only, zero touch/motion overhead)
+  if (!reduce.matches && window.matchMedia("(pointer: fine)").matches) {
+    portal.addEventListener("pointermove", (e) => {
+      const card = e.target.closest?.("#secNews .news-item, #secDemo .quick-row");
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`);
+      card.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`);
+    }, { passive: true });
+  }
+}
+initChapterRailAndSpotlight();
+
+function initCommunityTabs() {
+  const tabArticles = $("#tabBtnArticles");
+  const tabNews = $("#tabBtnNews");
+  const panelArticles = $("#panelArticles");
+  const panelNews = $("#panelNews");
+  if (!tabArticles || !tabNews || !panelArticles || !panelNews) return;
+
+  const activate = (which) => {
+    const isNews = which === "news";
+    tabArticles.setAttribute("aria-selected", String(!isNews));
+    tabNews.setAttribute("aria-selected", String(isNews));
+    panelArticles.hidden = isNews;
+    panelNews.hidden = !isNews;
+  };
+  tabArticles.addEventListener("click", () => activate("articles"));
+  tabNews.addEventListener("click", () => activate("news"));
+}
+initCommunityTabs();
 
 function initPortalMobileMenu() {
   const trigger = $("#btnPortalMenuMobile");

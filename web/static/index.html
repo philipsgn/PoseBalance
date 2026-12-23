@@ -6,7 +6,7 @@
   <title>PoseBalance — Cổng Kiến thức & Sàng lọc Cột sống</title>
   <link rel="icon" type="image/png" href="/assets/posebalance-logo.png">
   <link rel="stylesheet" href="/vendor/fonts/museum.css?v=20261222_m96">
-  <link rel="stylesheet" href="/static/styles.css?v=astra-hud15c">
+  <link rel="stylesheet" href="/static/styles.css?v=astra-hud18c">
   <script src="/vendor/chart.umd.min.js" defer></script>
 </head>
 <body>
@@ -114,7 +114,7 @@
 
   <!-- ==================== SPACE 1: FULL-BLEED EDITORIAL PORTAL ==================== -->
   <main id="portalView" class="portal-main">
-    <section class="daylight" aria-labelledby="dayTitle">
+    <section id="portalTop" class="daylight" aria-labelledby="dayTitle">
       <svg class="tide" viewBox="0 0 1440 720" preserveAspectRatio="none" aria-hidden="true">
         <defs><path id="waveLine" d="M-30 550 C350 410 470 870 830 508 S1270 320 1500 40"/></defs>
         <use href="#waveLine" transform="translate(0 0) scale(1 1.0)"/>
@@ -152,7 +152,11 @@
             <span>Sức khỏe cột sống</span>
           </div>
           <h2 id="dayTitle">Hiểu cột sống.<br><em>Sống cân bằng.</em></h2>
-          <p>Quan sát tư thế, tìm hiểu phim X-quang và tập vận động theo hướng dẫn trực quan.</p>
+          <div class="hero-pillars" role="list" aria-label="Ba trụ cột PoseBalance">
+            <span role="listitem">Quan sát tư thế</span>
+            <span role="listitem">Tìm hiểu phim X-quang</span>
+            <span role="listitem">Tập vận động trực quan</span>
+          </div>
         </div>
         <figure id="heroSpineTrigger" class="axial-plate" role="button" tabindex="0" aria-label="Mở Bản đồ Giải phẫu Cột sống 3D và 68 mốc">
           <img src="/assets/visual_hero_backdrop.webp" width="1600" height="900" fetchpriority="high" alt="Minh họa cột sống nhìn nghiêng">
@@ -229,44 +233,54 @@
     </dialog>
     <section id="community" class="band band-explore">
       <div class="band-inner">
-        <div class="section-head">
-          <div>
-            <h2>Cẩm nang cột sống</h2>
-            <p>Tìm hiểu tư thế qua những tình huống thường ngày.</p>
-          </div>
-        </div>
-        <div id="articlesGrid" class="articles-grid"></div>
-        <nav id="articlesPagination" class="pagination-bar" aria-label="Phân trang cẩm nang"></nav>
-      </div>
-    </section>
-
-    <div class="spinal-node" aria-hidden="true"></div>
-    <section id="secNews" class="band band-news">
-      <div class="band-inner">
-        <div class="news-split-head">
+        <div class="community-split-head">
           <div class="section-head" style="margin-bottom:0;">
             <div>
-              <h2>Tin nghiên cứu</h2>
-              <p id="newsDisclaimer">Cập nhật nghiên cứu về cột sống và phục hồi chức năng.</p>
+              <h2>Cẩm nang cột sống</h2>
+              <p id="communitySubcopy">Tìm hiểu tư thế thường ngày và cập nhật chứng cứ y khoa.</p>
             </div>
           </div>
-          <img loading="lazy" src="/assets/news_biomechanics_editorial.webp?v=hud14b" alt="Mô hình đốt sống gốm tối giản trên nền sương khoáng" class="news-accent-img">
+          <div class="community-head-right">
+            <img loading="lazy" src="/assets/news_biomechanics_editorial.webp?v=hud17" alt="Mô hình đốt sống gốm tối giản" class="community-spine-mark" aria-hidden="true">
+            <div class="community-tabs" role="tablist" aria-label="Chuyên mục Cẩm nang">
+              <button id="tabBtnArticles" type="button" role="tab" aria-selected="true" aria-controls="panelArticles">Bài viết</button>
+              <button id="tabBtnNews" type="button" role="tab" aria-selected="false" aria-controls="panelNews">Tin nghiên cứu</button>
+            </div>
+          </div>
         </div>
-        <div id="newsGrid" class="news-grid"></div>
+
+        <div id="panelArticles" class="community-panel" role="tabpanel" aria-labelledby="tabBtnArticles">
+          <div id="articlesGrid" class="articles-grid"></div>
+          <nav id="articlesPagination" class="pagination-bar" aria-label="Phân trang cẩm nang"></nav>
+        </div>
+
+        <div id="panelNews" class="community-panel" role="tabpanel" aria-labelledby="tabBtnNews" hidden>
+          <p id="newsDisclaimer" class="sr-only">Cập nhật nghiên cứu về cột sống và phục hồi chức năng.</p>
+          <div id="newsGrid" class="news-grid"></div>
+        </div>
       </div>
     </section>
 
     <div class="spinal-node" aria-hidden="true"></div>
     <section id="secFaq" class="band band-faq">
       <div class="band-inner">
-        <div class="section-head">
+        <div class="section-head faq-head-row">
           <div>
             <h2>Hỏi đáp</h2>
             <p>Tìm hiểu giới hạn của từng công cụ và khi nào bạn nên đi khám.</p>
           </div>
         </div>
         <div class="info-split">
-          <div id="faqList" class="faq-list"></div>
+          <div class="faq-col">
+            <div id="faqList" class="faq-list"></div>
+            <div class="faq-toggle-wrap">
+              <button id="btnFaqToggleAll" class="faq-collapse-btn" type="button" aria-expanded="false" aria-label="Mở câu hỏi đầu tiên" title="Mở / Thu gọn câu hỏi">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6"/>
+                </svg>
+              </button>
+            </div>
+          </div>
 
           <aside class="referral-block">
             <img loading="lazy" src="/assets/photo_student_side_alignment.webp" alt="Minh họa tư thế đứng nhìn từ bên" class="referral-visual-img">
@@ -373,6 +387,16 @@
         </div>
       </div>
     </section>
+
+    <nav id="chapterRail" class="chapter-rail" aria-label="Điều hướng từng khung trang">
+      <div class="chapter-rail-track" aria-hidden="true"><span id="chapterRailProgress" class="chapter-rail-progress"></span></div>
+      <button type="button" data-snap-target="portalTop" aria-label="Mở đầu" data-label="Mở đầu" aria-current="true"><span class="chapter-dot"></span></button>
+      <button type="button" data-snap-target="discovery" aria-label="Bắt đầu từ đâu" data-label="Bắt đầu"><span class="chapter-dot"></span></button>
+      <button type="button" data-snap-target="academy" aria-label="Giải phẫu trực quan" data-label="Giải phẫu"><span class="chapter-dot"></span></button>
+      <button type="button" data-snap-target="community" aria-label="Cẩm nang và Tin nghiên cứu" data-label="Cẩm nang" aria-current="false"><span class="chapter-dot"></span></button>
+      <button type="button" data-snap-target="secFaq" aria-label="Hỏi đáp" data-label="Hỏi đáp"><span class="chapter-dot"></span></button>
+      <button type="button" data-snap-target="secDemo" aria-label="Bắt đầu sàng lọc" data-label="Sàng lọc"><span class="chapter-dot"></span></button>
+    </nav>
   </main>
 
   <dialog id="training" aria-labelledby="trainingTitle">
@@ -1227,6 +1251,6 @@
     </div>
   </div>
 
-  <script type="module" src="/static/app.js?v=astra-hud15"></script>
+  <script type="module" src="/static/app.js?v=astra-hud18c"></script>
 </body>
 </html>
