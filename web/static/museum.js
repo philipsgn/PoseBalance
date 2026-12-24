@@ -9,7 +9,8 @@ const asset = name => new URL("./assets/atlas_m9/"+name+"?v=20261222_m96",import
 const coreClips = {
   7: ["01-dead-bug"], 8: ["02-bird-dog"],
   9: ["03a-side-plank", "03b-side-plank"],
-  11: ["04-bridge"], 12: ["05-plank", "plank-level"]
+  11: ["04-bridge"], 12: ["05-plank", "plank-level"],
+  13: ["06-cat-cow"], 14: ["07-pelvic-tilt"], 15: ["08-childs-pose"]
 };
 function coreAsset(file) {
   return new URL("./assets/training/core60v4/" + file, import.meta.url).href;
@@ -269,7 +270,10 @@ export const catalog = {
   9:["Side Plank chống gối",[5,6],[1],"Cơ chéo bụng, vuông thắt lưng và mông nhỡ","Vai","Nằm nghiêng, gập gối, khuỷu dưới vai|Nâng hông nhẹ trên cẳng tay và gối|Hạ chậm, đổi bên","Thở ra khi nâng, thở đều khi giữ.","Sụp vai, xoay ngực về trước.","Hai bên thân lần lượt chống lại lực kéo nghiêng. Không ép vào tầm gây khó chịu."],
   10:["Trượt tay trên tường",[2],[1,5],"Cơ thang và cơ quanh bả vai","Vai và cơ lõi","Đứng tựa tường, hai khuỷu gập|Trượt hai tay lên vừa tầm|Hạ tay đồng thời","Thở ra khi nâng, hít vào khi hạ.","Rướn cằm hoặc ưỡn lưng.","So độ cao hai khuỷu mà không ép vai vào tường."],
   12:["Plank cẳng tay",[5],[1,6],"Cơ bụng","Vai và mông","Đặt khuỷu tay dưới vai, hai cẳng tay song song|Tựa trên mũi chân, giữ đầu và thân thẳng hàng|Hạ gối để kết thúc","Thở đều khi giữ tư thế.","Võng lưng hoặc nâng hông quá cao.","Giữ lực đều trên hai cẳng tay."],
-  11:["Cầu mông",[6,8],[5],"Mông và đùi sau","Cơ lõi","Nằm ngửa, co gối, đặt hai chân vững|Ấn đều bàn chân và nâng hông|Hạ chậu chậm","Thở ra khi nâng, hít vào khi hạ.","Ưỡn thắt lưng hoặc đẩy lệch bên.","So hai bên chậu để giữ chuyển động ở hông thay vì bẻ lưng."]
+  11:["Cầu mông",[6,8],[5],"Mông và đùi sau","Cơ lõi","Nằm ngửa, co gối, đặt hai chân vững|Ấn đều bàn chân và nâng hông|Hạ chậu chậm","Thở ra khi nâng, hít vào khi hạ.","Ưỡn thắt lưng hoặc đẩy lệch bên.","So hai bên chậu để giữ chuyển động ở hông thay vì bẻ lưng."],
+  13:["Mèo – Bò",[5,2],[6],"Cơ bụng sâu và cơ cạnh sống","Mông và đai vai","Chống hai tay dưới vai, hai gối dưới hông|Thở ra cuộn nhẹ lưng lên (Mèo), thu cằm|Hít vào trả trung lập và mở ngực nhẹ (Bò)","Thở ra khi gù nhẹ, hít vào khi mở ngực.","Ưỡn gắt thắt lưng hoặc rướn cổ.","Biên độ vừa phải theo trục dọc, giúp nhận biết độ linh hoạt từng đoạn cột sống mà không bẻ lưng dưới."],
+  14:["Nghiêng chậu nằm ngửa",[5],[6],"Cơ ngang bụng và bụng dưới","Cơ mông","Nằm ngửa co gối, bàn chân và lòng bàn tay chạm thảm|Thở ra nhẹ nhàng áp vùng thắt lưng sát thảm|Giữ ngắn rồi thả lỏng về trung lập","Thở ra khi ép nhẹ thắt lưng, hít vào khi thả.","Nín thở hoặc nhấc bổng hông lên như cầu mông.","Chuyển động nhỏ giúp kích hoạt cơ lõi sâu bảo vệ thắt lưng trước khi vào bài nâng tay chân."],
+  15:["Tư thế Em bé giãn lưng",[2,5],[6],"Cơ cạnh sống và cơ xô","Hơi thở cơ hoành","Quỳ hạ hông sát gót, mở gối vừa phải|Vươn dài hai tay về trước, hạ trán gần thảm|Thở chậm để lồng ngực sau nở đều","Hít vào sâu mở lồng ngực sau, thở ra thả lỏng vai.","Gồng cổ hoặc ép gối quá sâu khi thấy đau.","Động tác giải áp nhẹ nhàng giúp thư giãn nhóm cơ cạnh sống sau buổi tập cơ lõi."]
 };
 export function describe(id, group) {
   const [,,,main,stabilizer,steps,breath,error,why]=catalog[id];

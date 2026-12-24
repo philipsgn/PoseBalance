@@ -1390,7 +1390,7 @@ async function initPortalContent(resetPage = false) {
     const res = await fetch(portalUrl, IS_STATIC_PAGES ? undefined : { cache: "no-store" });
     if (res.ok) {
       state.portalData = await res.json();
-      renderAcademy(state.portalData.academy, await import("./museum.js?v=rehab60v1"));
+      renderAcademy(state.portalData.academy, await import("./museum.js?v=core60v5"));
       const isLive = state.portalData.explore_source_type === "hybrid_live_rss";
       if (exploreBadge) {
         exploreBadge.textContent = state.portalData.explore_source_label || "Cẩm nang Cột sống PoseBalance (Sẵn sàng)";
@@ -4506,7 +4506,7 @@ function initTraining(moves, {mountPlate, catalog, describe}) {
   const demo = $("#trainingDemo"), choices = $("#trainingChoices");
   const groups = {
     balance: [2, 1, 3, 4, 5, 6],
-    core: [7,8,9,11,12],
+    core: [14, 13, 7, 8, 9, 11, 12, 15],
     gym: [3,6,5,10,11],
     breath: [],
   };

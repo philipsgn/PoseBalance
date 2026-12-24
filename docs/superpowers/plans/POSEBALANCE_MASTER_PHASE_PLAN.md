@@ -1114,3 +1114,8 @@ Kiểm tra nhất quán phạm vi phim giữa Tab 2, Advisor, PDF và Tab 3 bằ
 
 - Xác thực Base Mesh nguyên bản qua Blender 5.3.0 CLI (`GEO-body_male_realistic`, `(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`), render 7 bài (`m=1..6, 10`) sang `web/static/assets/training/rehab60v1/` (`1280×720`, `60 fps` H.264 `.mp4` + `.webp`, tổng `1,889,513 B` MP4, đã tinh chỉnh tay chống hông đối xứng cho `m4`/`m5` và xác minh hướng sáng cơ mông nhỡ `m4` khớp chân đang dang) bằng script offline `exports/atlas_blender_archive/render_rehab60v1.py`.
 - Đã nối vào `#training` (`museum.js`), `TAB3_EXERCISES` (`app.js`), `scripts/build_gh_pages.py` và mở rộng kiểm thử `tests/test_web_api.py`. Giữ nguyên `core60v4`, `/assets/anatomy_loops/*.webm`, 6 khóa Phase 4, toàn bộ `.onnx` và trạng thái **Branch 5C OPEN**.
+
+### Phase 5 · Kiểm toán & Nâng cấp gói `Cơ lõi` Core v5 (2026-12-24)
+
+- Kiểm toán từng frame 7 clip `core60v4` cũ, giữ nguyên `01-dead-bug` và `02-bird-dog`, sửa 5 clip (`03a`/`03b-side-plank`, `04-bridge`, `05-plank`, `plank-level`), bổ sung 3 bài giáo dục mới (`13` Mèo – Bò, `14` Nghiêng chậu nằm ngửa, `15` Tư thế Em bé giãn lưng), tinh chỉnh động học lần 2 và chuẩn hóa tỷ lệ bàn tay/cổ tay (`refine_hands()` + `WEIGHTS_TIGHT_WRIST` hậu DQS, giữ nguyên **Base Mesh gốc 100%** `38989292ed2dd123`) bằng `exports/atlas_blender_archive/render_core60v5.py` (`10` MP4 cá lẻ tổng `4,977,528 B` / `4.75 MiB`).
+- Tích hợp vào `museum.js`, `app.js` (`groups.core = [14, 13, 7, 8, 9, 11, 12, 15]`), `index.html`, `build_gh_pages.py` và `tests/test_web_api.py`. Giữ nguyên 6 bài `REHAB24-6` server, `scripts/atlas_m93.py`, `/assets/anatomy_loops/*.webm`, 6 khóa Phase 4, toàn bộ `.onnx` và trạng thái **Branch 5C OPEN**.

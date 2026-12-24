@@ -997,3 +997,9 @@ Dùng Uvicorn tại 127.0.0.1:8879 với DB thử và Python Playwright chạy t
 1. Xác thực Base Mesh nguyên bản bằng Blender 5.3.0 CLI (không sửa `.blend`): đối chiếu `GEO-body_male_realistic` với `.ruff_cache/studio/raw.npz` (`(10582, 3)`, SHA-256 prefix `38989292ed2dd123`).
 2. Chạy `.venv\Scripts\python.exe exports/atlas_blender_archive/render_rehab60v1.py --proof-only` để kiểm tra `exports/rehab60v1/proof_rehab60v1_only.jpg`, sau đó chạy không cờ để xuất 7 cặp `1280×720 · 60 fps` `.mp4` + `.webp` vào `web/static/assets/training/rehab60v1/` và bảng proof `exports/rehab60v1/proof_rehab60v1.jpg`.
 3. Kiểm chứng: `node --check web/static/app.js`, `node --check web/static/museum.js`, `scripts/build_gh_pages.py`, `.venv\Scripts\python.exe -m pytest tests/test_web_api.py -q`, `scripts/verify_docs.py --stage all` và `tests/check_workspace_ui.py`.
+
+### Phase 5 · Tái tạo tài sản Core v5 Offline (2026-12-24)
+
+1. Xác thực Base Mesh nguyên bản (`GEO-body_male_realistic`, `(10582, 3)`, SHA-256 prefix `38989292ed2dd123`) bằng `assert np.array_equal` bên trong `exports/atlas_blender_archive/render_core60v5.py`.
+2. Chạy `.venv\Scripts\python.exe exports/atlas_blender_archive/render_core60v5.py --proof-only` để soi 6 mốc/clip trước khi render đầy đủ; sửa ngay nếu có hở chân/lưng/tay hoặc mất đối xứng gương.
+3. Chạy `.venv\Scripts\python.exe exports/atlas_blender_archive/render_core60v5.py` (hoặc `--clips ...` khi tinh chỉnh cục bộ) để xuất các cặp `.mp4` + `.webp` (`1280×720 · 60 fps`, kèm `refine_hands()` và `WEIGHTS_TIGHT_WRIST`) vào `web/static/assets/training/core60v4/`, sau đó chạy kiểm toán OpenCV 10 clip + zoom cận bàn tay `400%`, `node --check`, `scripts/build_gh_pages.py`, `scripts/verify_docs.py --stage all`, `pytest tests/test_web_api.py tests/test_atlas_motion.py -q`, kiểm tra Edge Playwright (`#training` Core) và `git diff --check`.

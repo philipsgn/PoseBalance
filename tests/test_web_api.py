@@ -707,7 +707,8 @@ def test_breath_360_video_loop_and_pages_bundle(tmp_path: Path) -> None:
     assert 0 < src_webm.stat().st_size < 450_000
     core = Path("assets/training/core60v4")
     clips = {"01-dead-bug", "02-bird-dog", "03a-side-plank", "03b-side-plank",
-             "04-bridge", "05-plank", "plank-level", "PoseBalance-Core-v4"}
+             "04-bridge", "05-plank", "plank-level", "06-cat-cow",
+             "07-pelvic-tilt", "08-childs-pose", "PoseBalance-Core-v4"}
     rehab = Path("assets/training/rehab60v1")
     rehab_clips = {
         "01-arm-abduction", "02-arm-vw", "03-elevated-pushup",

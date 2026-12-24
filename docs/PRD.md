@@ -211,3 +211,8 @@ Menu công cụ mở ở tab hiện tại. Dùng phím lên, xuống, Home hoặ
 
 - `Tập phục hồi` (6 bài `REHAB24-6`) và `Gym` (`Trượt tay trên tường`) chuyển sang phát video `1280×720 · 60 fps` đồng bộ chất lượng với 5 bài `Cơ lõi` (`core60v4`), giúp người dùng quan sát rõ điểm cơ chuyển động và giữ bục tựa (`Chống đẩy tựa cao`) trên cùng nền sáng `#e8eceb`.
 - Khung mẫu tham chiếu Tab 3 (`TAB3_EXERCISES`) đồng bộ 6 video `rehab60v1`; giữ nguyên 6 bài `REHAB24-6` phía server, mọi cảnh báo an toàn chuyển khám và ghi chú rằng video chỉ là hình minh họa giáo dục.
+
+### Phase 5 · Kiểm toán & Mở rộng tab `Cơ lõi` (2026-12-24)
+
+- Tab `Cơ lõi` trong `#training` nâng từ `5` lên `8` bài minh họa theo lộ trình nền tảng đến giải áp (`14` Nghiêng chậu nằm ngửa → `13` Mèo – Bò → `7` Dead Bug → `8` Bird-Dog → `9` Side Plank chống gối → `11` Cầu mông → `12` Plank cẳng tay → `15` Tư thế Em bé giãn lưng), đồng bộ chuẩn `1280×720 · 60 fps`.
+- Giữ nguyên cảnh báo an toàn phi chẩn đoán, biên độ Mèo – Bò an toàn tránh ưỡn gắt thắt lưng (bàn 90°/90°, làm rõ cơ cạnh sống ở tư thế Bò), Nghiêng chậu nằm ngửa giữ mông–chân trên thảm, bàn tay/ngón tay cân đối tự nhiên trên mọi clip Core v5, hướng dẫn bằng nhịp thở và không sử dụng đơn vị `2D` bị cấm. Không mở rộng danh sách 6 bài `REHAB24-6` phía server ở Tab 3.

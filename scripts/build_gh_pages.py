@@ -98,7 +98,8 @@ def build_site(out_dir: Path) -> None:
     # Keep the existing MP4 exclusion for unrelated offline exports.
     core = Path("assets/training/core60v4")
     for name in ("01-dead-bug", "02-bird-dog", "03a-side-plank", "03b-side-plank",
-                 "04-bridge", "05-plank", "plank-level", "PoseBalance-Core-v4"):
+                 "04-bridge", "05-plank", "plank-level", "06-cat-cow",
+                 "07-pelvic-tilt", "08-childs-pose", "PoseBalance-Core-v4"):
         shutil.copy2(STATIC_SRC / core / f"{name}.mp4", out_dir / core)
     rehab = Path("assets/training/rehab60v1")
     for name in (

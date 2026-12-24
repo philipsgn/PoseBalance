@@ -925,3 +925,17 @@ Edge headless với Uvicorn, giảm chuyển động và camera giả lập từ
   - `10-wall-slide.mp4`: `360` frame, `153,428 B` (`webp`: `11,100 B`)
   - Tổng 7 MP4 `rehab60v1`: `1,889,513 B`.
 - Không phát sinh số liệu ML/lâm sàng mới; các video này không được tính là bằng chứng người thật Branch 5C.
+
+### Phase 5 · Kiểm toán & Render Core v5 (2026-12-24)
+
+- Giữ nguyên **Base Mesh gốc** `GEO-body_male_realistic` (`(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`). Render offline hoàn tất `8` clip sau tinh chỉnh động học & chuẩn hóa bàn tay `refine_hands()` (`min_y = 0.0000` ở mọi frame, sai số xương cứng tối đa `4.44e-16`, `280.0 s` CPU, đối xứng bàn tay trái–phải khớp tới `0.0001`):
+  - `03a-side-plank.mp4`: `540` frame, `723,868 B` (`webp`: `22,262 B`, `raw_wrap_MAD=0.0013`)
+  - `03b-side-plank.mp4`: `540` frame, `727,992 B` (`webp`: `22,772 B`, `raw_wrap_MAD=0.0013`, đối xứng 1:1)
+  - `04-bridge.mp4`: `480` frame, `432,133 B` (`webp`: `18,832 B`, `raw_wrap_MAD=0.0014`)
+  - `05-plank.mp4`: `480` frame, `91,804 B` (`webp`: `14,964 B`, `raw_wrap_MAD=0.0000`, thêm thở isometric)
+  - `plank-level.mp4`: `480` frame, `83,440 B` (`webp`: `13,376 B`, `raw_wrap_MAD=0.0000`, bục vát cạnh + thở isometric)
+  - `06-cat-cow.mp4`: `480` frame, `613,169 B` (`webp`: `21,150 B`, `raw_wrap_MAD=0.1927`, bàn 90°/90° + `WEIGHTS_TIGHT_WRIST`)
+  - `07-pelvic-tilt.mp4`: `480` frame, `236,673 B` (`webp`: `17,884 B`, `raw_wrap_MAD=0.0001`, giữ đầu/mông/chân trên thảm, hạ thắt lưng)
+  - `08-childs-pose.mp4`: `480` frame, `394,245 B` (`webp`: `17,746 B`, `raw_wrap_MAD=0.0002`, đùi trên cẳng chân gọn)
+  - Giữ nguyên `01-dead-bug.mp4` (`828,919 B`) và `02-bird-dog.mp4` (`845,285 B`). Tổng `10` MP4 cá lẻ `core60v4`: `4,977,528 B` (`4.75 MiB`).
+- Không phát sinh số liệu ML/lâm sàng mới; các video này chỉ minh họa giáo dục, không thay thế bằng chứng người thật Branch 5C.
