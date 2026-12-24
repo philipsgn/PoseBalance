@@ -1124,3 +1124,8 @@ Kiểm tra nhất quán phạm vi phim giữa Tab 2, Advisor, PDF và Tab 3 bằ
 
 - Thay thế toàn bộ 5 bài dùng lại trước đó ở tab `Gym` bằng **7 bài giáo dục riêng** (`16` Hít đất tiêu chuẩn, `17` Squat ôm tạ đơn, `18` Chèo tạ đơn hai tay, `19` Đẩy vai tạ đơn cân bằng, `20` Romanian Deadlift tạ đơn, `21` Nâng tạ ngang vai, `22` Chùng chân cầm tạ đơn `Bên A`/`Bên B` đối xứng 1:1) kèm đạo cụ tạ đơn lục giác `5 kg` 3D chung z-buffer trên **Base Mesh gốc 100%** (`38989292ed2dd123`) bằng `exports/atlas_blender_archive/render_gym60v1.py` (`8` MP4 tổng `2,800,686 B` / `2.67 MiB`, đã khóa bàn chân phẳng sàn qua `standing_foot_rot()`/`pitched_foot_rot()`).
 - Tích hợp vào `museum.js`, `app.js` (`groups.gym = [16, 17, 18, 19, 20, 21, 22]`), `index.html`, `build_gh_pages.py` và `tests/test_web_api.py`. Giữ nguyên `core60v4`, `rehab60v1`, 6 bài `REHAB24-6` server, `scripts/atlas_m93.py`, `/assets/anatomy_loops/*.webm`, 6 khóa Phase 4, toàn bộ `.onnx` và trạng thái **Branch 5C OPEN**.
+
+### Phase 5 · Tối ưu tab `Thở` (`breath60v1`) & Phòng thở bỏ X-quang 2D (2026-12-24)
+
+- Gỡ bỏ toàn bộ lớp X-quang ngực/phổi/cơ hoành 2D trong `coach-mirror.js`, sửa lỗi xả cache WebP giữa chu kỳ, pre-render thảm ngồi offscreen trên nền `#e8eceb` và thay tab `Thở` bằng `2` video `1280×720 · 60 fps` (`01-breath-front.mp4`, `02-breath-side.mp4`, tổng `291,065 B / 0.28 MiB`) trên **Base Mesh gốc 100%** (`38989292ed2dd123`).
+- Tích hợp vào `index.html`, `app.js`, `styles.css`, `build_gh_pages.py` và `tests/test_web_api.py`. Giữ nguyên `10` ảnh `assets/atlas_m9/breath-*.webp`, `rehab60v1`, `core60v4`, `gym60v1`, 6 bài `REHAB24-6` server, 6 khóa Phase 4, `.onnx` và trạng thái **Branch 5C OPEN**.

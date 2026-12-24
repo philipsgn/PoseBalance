@@ -953,3 +953,11 @@ Edge headless với Uvicorn, giảm chuyển động và camera giả lập từ
   - `07b-dumbbell-lunge.mp4`: `540` frame, `345,926 B` (`webp`: `10,220 B`, `raw_wrap_MAD=0.0008`, đối xứng 1:1)
   - Tổng `8` MP4 `gym60v1`: `2,800,686 B` (`2.67 MiB`).
 - Không phát sinh số liệu ML/lâm sàng mới; các video này chỉ minh họa giáo dục, không thay thế bằng chứng người thật Branch 5C.
+
+### Phase 5 · Render gói `Thở` `breath60v1` & Gỡ X-quang 2D (2026-12-24)
+
+- Giữ nguyên **Base Mesh gốc** `GEO-body_male_realistic` (`(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`). Render offline hoàn tất `2` clip `1280×720 · 60 fps` (`12 s = 720` frame đúng nhịp `4–2–6`, `belly_dZ = +0.0256`, `lat_dX = +0.0205`, `shoulder_max_dY = 0.00000`, `min_y = 0.0000`, `90.2 s` CPU):
+  - `01-breath-front.mp4`: `720` frame, `161,686 B` (`webp`: `17,524 B`)
+  - `02-breath-side.mp4`: `720` frame, `129,379 B` (`webp`: `14,698 B`)
+  - Tổng `2` MP4 `breath60v1`: `291,065 B` (`0.28 MiB`, nhẹ hơn tổng `10` WebP tĩnh `breath-*.webp`).
+- Không phát sinh số liệu ML/lâm sàng mới; không thay thế kiểm chứng người thật Branch 5C.

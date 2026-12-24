@@ -221,3 +221,8 @@ Menu công cụ mở ở tab hiện tại. Dùng phím lên, xuống, Home hoặ
 
 - Tab `Gym` trong `#training` chuyển từ 5 bài dùng lại không tạ sang **7 bài chuyên biệt (`16..22`)** gồm `Hít đất tiêu chuẩn` và 6 bài với tạ đơn nhẹ `2–5 kg` (minh họa chuẩn `5 kg`) củng cố hệ cơ bọc ngoài bảo vệ cột sống 360°: `Squat ôm tạ đơn`, `Chèo tạ đơn hai tay`, `Đẩy vai tạ đơn cân bằng` (mặt phẳng bả vai), `Romanian Deadlift tạ đơn`, `Nâng tạ ngang vai` và `Chùng chân cầm tạ đơn` (`Bên A` / `Bên B`).
 - Nhấn mạnh lưng trung lập, đối xứng 1:1 hai tay độc lập, khuyến cáo người có góc Cobb ước lượng từ `20°` trở lên hỏi chuyên viên trước khi tăng tải và dừng ngay khi đau; tuyệt đối không dùng đơn vị `2D` bị cấm và không mở rộng 6 bài `REHAB24-6` phía server ở Tab 3.
+
+### Phase 5 · Tối ưu trải nghiệm tab `Thở` & Phòng thở (2026-12-24)
+
+- Tab `Thở` (`#breathGuide`) dùng nhân vật 3D ngồi xếp bằng trực quan (`Chính diện` / `Nhìn nghiêng`) đúng nhịp `4–2–6` không vẽ xương/phổi 2D gây rối mắt hay giật hình; ánh sáng ấm dịu chỉ phủ nhẹ vùng bụng–sườn dưới khi hít vào, vai giữ thư giãn.
+- Cửa sổ `Phòng thở` (`#breathingRoom`) đồng bộ nền sáng `#e8eceb`, bỏ hẳn lớp X-quang ngực 2D, giữ nguyên theo dõi nghiêng vai qua webcam, giọng Việt dẫn nhịp và cảnh báo dừng ngay khi đau/chóng mặt.

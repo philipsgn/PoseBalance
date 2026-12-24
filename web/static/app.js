@@ -998,42 +998,67 @@ function plate(name, alt, eager = false) {
 }
 
 function initBreathGuide({title, phases, note, alt_vi}) {
+  const panel = $("#academyBreath");
+  const cross = $("#breathSection");
+  const video = $("#breathVideo") || panel.querySelector("video.plate-video");
+  const BREATH_CLIPS = {
+    front: {
+      mp4: "/assets/training/breath60v1/01-breath-front.mp4",
+      webp: "/assets/training/breath60v1/01-breath-front.webp",
+    },
+    side: {
+      mp4: "/assets/training/breath60v1/02-breath-side.mp4",
+      webp: "/assets/training/breath60v1/02-breath-side.webp",
+    },
+  };
+  let currentView = "front";
+  const applyBreathView = (viewKey, preserveTime = false) => {
+    const key = viewKey === "side" ? "side" : "front";
+    currentView = key;
+    cross.dataset.view = key;
+    if (!video || !video.classList.contains("breath-video")) return;
+    const clip = BREATH_CLIPS[key];
+    const targetTime = preserveTime ? ((elapsed + (started === null ? 0 : (performance.now() - started) * rate)) % cycle) / 1000 : 0;
+    const shouldPlay = started !== null && !reduced.matches && !document.hidden;
+    video.poster = clip.webp;
+    if (!video.getAttribute("src") || !video.getAttribute("src").endsWith(clip.mp4)) {
+      video.src = clip.mp4;
+      video.load();
+    }
+    video.playbackRate = rate;
+    const seekAndPlay = () => {
+      if (Math.abs(video.currentTime - targetTime) > 0.05 && Number.isFinite(targetTime)) {
+        try { video.currentTime = targetTime; } catch {}
+      }
+      if (shouldPlay) video.play().catch(() => {});
+    };
+    if (video.readyState >= 1) seekAndPlay();
+    else video.addEventListener("loadedmetadata", seekAndPlay, {once: true});
+  };
   $("#enterRoom").onclick = async () => {
     pauseBreathing();
     const [{ openRoom }, { createMirror }] = await Promise.all([
-      import("./breath-room.js?v=20261222_m96"), import("./coach-mirror.js?v=20261222_m96")
+      import("./breath-room.js?v=20261222_m96"), import("./coach-mirror.js?v=breath60v1")
     ]);
     if ($("#training").open && !$("#breathGuide").hidden) {
-      const initialPlate = ribGuide?.currentPlate();
-      ribGuide?.reset();
-      $("#breathingRoom").addEventListener("close", loadThorax, {once:true});
-      $("#roomRig").dataset.view=cross.dataset.view||"front";
-      openRoom({ phases, createMirror, initialPlate, getVoice: () => tab1VietnameseVoice, staticPages: IS_STATIC_PAGES });
+      $("#roomRig").dataset.view = currentView;
+      openRoom({ phases, createMirror, initialPlate: null, getVoice: () => tab1VietnameseVoice, staticPages: IS_STATIC_PAGES });
     }
   };
-  const panel = $("#academyBreath");
-  const cross = $("#breathSection");
-  let ribGuide;
-  const views=$("#breathGuide .breath-views");
-  views.onclick=e=>{
-    if(!e.target.dataset.view)return;
-    cross.dataset.view=e.target.dataset.view;
-    for(const btn of views.children)btn.setAttribute("aria-pressed",btn===e.target);
-    ribGuide?.preview(true);
+  const views = $("#breathGuide .breath-views");
+  views.onclick = e => {
+    const viewKey = e.target.dataset.view;
+    if (!viewKey) return;
+    for (const btn of views.children) btn.setAttribute("aria-pressed", btn === e.target);
+    applyBreathView(viewKey, true);
   };
-  const loadThorax = async () => {
-    if(!panel.hidden)return;
-    const {createMirror} = await import("./coach-mirror.js?v=20261222_m96");
-    if (!$("#training").open || $("#breathGuide").hidden || $("#breathingRoom").open || document.hidden) return;
-    ribGuide ??= createMirror(cross, $("#breathCaption"), reduced);
-    ribGuide.preview();
+  const ensureBreathMedia = () => {
+    if (video && video.classList.contains("breath-video")) applyBreathView(currentView, true);
   };
-  if(!cross.getContext("2d")){
-    panel.hidden=false;views.hidden=true;
-    cross.closest("figure").hidden=true;
-    panel.append(plate("breath_360", alt_vi));
+  if (video && video.classList.contains("breath-video")) {
+    video.src = BREATH_CLIPS.front.mp4;
+    video.poster = BREATH_CLIPS.front.webp;
   }
-  const video = panel.querySelector("video.plate-video");
   const toggle = $("#breathToggle");
   $("#breathTitle").textContent = title;
   $("#breathNote").textContent = note;
@@ -1109,8 +1134,6 @@ function initBreathGuide({title, phases, note, alt_vi}) {
     if (!reduced.matches) {
       const expansion = breathExpansionAt(t);
       cross.style.setProperty("--air", String(expansion));
-      if ($("#training").open && !$("#breathGuide").hidden && !$("#breathingRoom").open && !document.hidden)
-        ribGuide?.preview(true, started !== null);
     }
     syncVideoToTime(t / 1000);
     if (started !== null) {
@@ -1164,15 +1187,15 @@ function initBreathGuide({title, phases, note, alt_vi}) {
     draw();
   };
   new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) { pauseBreathing(); ribGuide?.reset(); }
+    if (!entry.isIntersecting) pauseBreathing();
     else {
-      loadThorax();
+      ensureBreathMedia();
       if (!reduced.matches && !document.hidden && started === null && !elapsed && !$("#breathingRoom").open) toggle.click();
     }
   }).observe($("#breathGuide .breath-study"));
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { pauseBreathing(); ribGuide?.reset(); }
-    else if ($("#training").open && !$("#breathGuide").hidden) loadThorax();
+    if (document.hidden) pauseBreathing();
+    else if ($("#training").open && !$("#breathGuide").hidden) ensureBreathMedia();
   });
   document.addEventListener("freeze", pauseBreathing);
   window.addEventListener("pagehide", pauseBreathing);

@@ -1009,3 +1009,9 @@ Dùng Uvicorn tại 127.0.0.1:8879 với DB thử và Python Playwright chạy t
 1. Xác thực Base Mesh nguyên bản (`GEO-body_male_realistic`, `(10582, 3)`, SHA-256 prefix `38989292ed2dd123`) bằng `assert np.array_equal` và kiểm tra thể tích có dấu dương của tạ đơn lục giác `5 kg` trong `exports/atlas_blender_archive/render_gym60v1.py`.
 2. Chạy `.venv\Scripts\python.exe exports/atlas_blender_archive/render_gym60v1.py --proof-only` để soi 6 mốc/clip (`gym60v1_proof.jpg`) và ảnh zoom cận thế cầm tạ (`gym60v1_grip_zoom.jpg`); chỉnh góc nắm/che khuất/phân vùng cơ sáng đỏ trước khi render đầy đủ.
 3. Chạy `.venv\Scripts\python.exe exports/atlas_blender_archive/render_gym60v1.py` để xuất `8` cặp `.mp4` + `.webp` (`1280×720 · 60 fps`) vào `web/static/assets/training/gym60v1/`, sau đó chạy kiểm toán OpenCV 8 clip, `node --check`, `scripts/build_gh_pages.py`, `scripts/verify_docs.py --stage all`, `pytest tests/test_web_api.py tests/test_atlas_motion.py -q`, kiểm tra Edge Playwright (`#training/gym/16..22`) và `git diff --check`.
+
+### Phase 5 · Tái tạo tài sản `Thở` `breath60v1` Offline (2026-12-24)
+
+1. Xác thực Base Mesh nguyên bản (`38989292ed2dd123`) bằng `assert np.array_equal` trong `exports/atlas_blender_archive/render_breath60v1.py`.
+2. Chạy `--proof-only` kiểm tra `belly_dZ`, `lat_dX`, `shoulder_max_dY = 0.00000` và soi `breath60v1_proof.jpg` đủ 6 pha (`4–2–6`).
+3. Render `2` cặp `.mp4` + `.webp` vào `web/static/assets/training/breath60v1/`, chạy `node --check`, `node tests/test_breath_timing.mjs`, `scripts/build_gh_pages.py`, `scripts/verify_docs.py --stage all`, `pytest tests/test_web_api.py tests/test_atlas_motion.py -q`, đo trực tiếp `dataset.renderMs` + chụp Edge (`#training/breath` và `#breathingRoom`) và `git diff --check`.

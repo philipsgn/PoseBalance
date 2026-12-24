@@ -636,3 +636,9 @@ Người dùng không cần tài khoản để sàng lọc. Phiên khách có to
 - Thay thế toàn bộ 5 bài dùng lại trước đó ở tab `Gym` bằng **7 bài giáo dục riêng (`8` clip trong `web/static/assets/training/gym60v1/`, IDs `16..22`)**: `16` Hít đất tiêu chuẩn, `17` Squat ôm tạ đơn (`1×5 kg`), `18` Chèo tạ đơn hai tay (`2×5 kg`), `19` Đẩy vai tạ đơn cân bằng (`2×5 kg`), `20` Romanian Deadlift tạ đơn (`2×5 kg`), `21` Nâng tạ ngang vai (`2×5 kg`), và `22` Chùng chân cầm tạ đơn (`2×5 kg`, `Bên A` / `Bên B` đối xứng gương 1:1).
 - Đạo cụ tạ đơn lục giác `5 kg` màu xám than lì và tay cầm thép mờ được dựng 3D thật trong cùng bộ z-buffer với cơ thể để bàn tay `5` ngón đầy đặn ôm/che khuất tự nhiên theo chiều sâu (`1280×720 · 60 fps`, tổng `2,800,686 B` / `2.67 MiB`, bàn chân đứng phẳng hoàn toàn bằng `standing_foot_rot()`/`pitched_foot_rot()`).
 - **Phạm vi khoa học:** Chỉ là minh họa giáo dục 3D xây dựng nhóm cơ bọc ngoài bảo vệ cột sống (`#training`); KHÔNG mở rộng 6 bài server `REHAB24-6` của Tab 3, KHÔNG sửa `.onnx`/khóa Phase 4 và KHÔNG thay thế kiểm chứng người thật Branch 5C.
+
+### Phase 5 · Tối ưu tab `Thở` (`breath60v1`) & Phòng thở bỏ X-quang 2D (2026-12-24)
+
+- Gỡ bỏ hoàn toàn lớp vẽ X-quang lồng ngực/phổi/cơ hoành 2D trong `web/static/coach-mirror.js` (trước đó gây tụt FPS và mất tự nhiên), sửa lỗi xả cache WebP giữa chu kỳ và pre-render thảm ngồi offscreen trên nền studio `#e8eceb`.
+- Bổ sung **2 video `1280×720 · 60 fps` (`12 s = 720` frame đúng nhịp 4–2–6)** trên **100% Base Mesh gốc** (`GEO-body_male_realistic`, `(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`) tại `web/static/assets/training/breath60v1/` (`01-breath-front.mp4` + `02-breath-side.mp4`, tổng `291,065 B / 0.28 MiB`), thể hiện rõ bụng và sườn dưới nở đều 360° với vai giữ yên (`shoulder_max_dY = 0.00000`).
+- **Phạm vi khoa học:** Chỉ là minh họa nhịp thở giáo dục trong `#training` và `#breathingRoom`; KHÔNG phải bằng chứng đo thở lâm sàng hay thay thế kiểm chứng người thật Branch 5C.

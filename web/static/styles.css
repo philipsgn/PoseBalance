@@ -3293,9 +3293,12 @@ body:has(#breathingRoom[open]) {overflow:hidden}
 #roomExit span {font-size:22px;line-height:1}
 .call-grid {display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .call-pane {position:relative;display:grid;place-items:center;isolation:isolate;overflow:hidden;min-width:0;height:clamp(275px,47dvh,525px);border-radius:15px}
-.coach-pane {background:radial-gradient(ellipse at 50% 50%,#11555a,#082d38 54%,#061b25)}
+.coach-pane {background:#e8eceb;border:1px solid rgba(15,54,64,.12)}
 .room-tag {position:absolute;top:15px;left:17px;font-weight:600;font-size:14px;color:white;text-shadow:0 1px 5px #000}
 .room-tag small {font-size:11px;color:#b2e4dc;font-weight:400}
+.coach-pane .room-tag {color:#0f3640;text-shadow:none;background:rgba(255,255,255,.78);padding:4px 10px;border-radius:999px;backdrop-filter:blur(6px)}
+.coach-pane .room-tag small {color:#2c5963;font-weight:500}
+.coach-pane #roomSpeaking i {background:#0e7490}
 .mirror-pane {background:linear-gradient(135deg,#152d3d,#102335)}
 #roomMirror {position:absolute;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);z-index:-1}
 #roomInvite {text-align:center;max-width:30ch;padding:10px 14px;color:#bdd8da}
@@ -4176,9 +4179,10 @@ body.in-workspace:has(#tab3.is-active) {--signal:#FCD34D}
  *,*::before,*::after {animation:none!important;transition:none!important}
 }
 
-#training .breath-study {display:grid;grid-template-columns:42% 58%;align-items:center;min-width:0}
-#training .breath-study figure {margin:0;min-width:0;color:#134c4e;font-size:13px}
-#training .breath-study canvas {display:block;width:100%;background:radial-gradient(closest-side,#123c4b 45%,#15505ab0 61%,transparent 100%)}
+#training .breath-study {display:grid;grid-template-columns:minmax(0,1fr);align-items:center;justify-items:center;gap:10px;min-width:0;padding:8px 0}
+#training .breath-study figure {margin:0;width:min(100%,760px);min-width:0;color:#134c4e;font-size:13px;text-align:center}
+#training .breath-study .breath-video {display:block;width:100%;height:auto;max-height:460px;object-fit:contain;background:#e8eceb;border-radius:16px}
+#training .breath-study canvas {display:block;width:100%;background:#e8eceb}
 #training .breath-study #academyBreath .plate {width:min(100%,34dvh);height:auto;max-height:46dvh}
 #training .breath-study #academyBreath .plane :is(img,video) {object-fit:contain}
 #training .breath-study #academyBreath .plane {transform:none}
@@ -4188,7 +4192,6 @@ body.in-workspace:has(#tab3.is-active) {--signal:#FCD34D}
 #workspaceView :is(#t1CamStage,#t3CamStage,video,canvas) {filter:none!important;backdrop-filter:none!important}
 #portalView #academyPosture {scroll-margin-top:90px}
 @media(max-width:560px){
- #training .breath-study {grid-template-columns:38% 62%}
  #training .breath-study figcaption {font-size:11px}
 }
 

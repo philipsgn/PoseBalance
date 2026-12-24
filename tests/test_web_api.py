@@ -719,10 +719,13 @@ def test_breath_360_video_loop_and_pages_bundle(tmp_path: Path) -> None:
         "01-pushup", "02-goblet-squat", "03-dumbbell-row", "04-overhead-press",
         "05-dumbbell-rdl", "06-lateral-raise", "07a-dumbbell-lunge", "07b-dumbbell-lunge",
     }
+    breath = Path("assets/training/breath60v1")
+    breath_clips = {"01-breath-front", "02-breath-side"}
     assert set(site.rglob("*.mp4")) == (
         {site / core / f"{name}.mp4" for name in clips}
         | {site / rehab / f"{name}.mp4" for name in rehab_clips}
         | {site / gym / f"{name}.mp4" for name in gym_clips}
+        | {site / breath / f"{name}.mp4" for name in breath_clips}
     )
     for name in clips:
         rel = core / f"{name}.mp4"
@@ -762,6 +765,19 @@ def test_breath_360_video_loop_and_pages_bundle(tmp_path: Path) -> None:
             assert cap.get(cv2.CAP_PROP_FRAME_COUNT) == expected_frames
         finally:
             cap.release()
+    for name in breath_clips:
+        rel = breath / f"{name}.mp4"
+        assert (site / rel).read_bytes() == (source / rel).read_bytes()
+        assert (site / rel.with_suffix(".webp")).is_file()
+        cap = cv2.VideoCapture(str(site / rel))
+        try:
+            assert cap.isOpened()
+            assert cap.get(cv2.CAP_PROP_FPS) == 60
+            assert cap.get(cv2.CAP_PROP_FRAME_COUNT) == 720
+            assert int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) == 1280
+            assert int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) == 720
+        finally:
+            cap.release()
 
     cap = cv2.VideoCapture(str(src_webm))
     try:
@@ -787,7 +803,8 @@ def test_breath_360_video_loop_and_pages_bundle(tmp_path: Path) -> None:
         assert "mannequin_3d/breath_360_3d.webm" not in js + mirror + room
         assert prefix + "atlas_m9/" in js
         assert "./assets/atlas_m9/breath-" in mirror
-        assert "ribGuide?.preview" in js and "avatar.preview" in room
+        assert "drawThorax" not in mirror and "bronchialPaths" not in mirror
+        assert "breathVideo" in js and "avatar.preview" in room
         for view in ("front", "side"):
             frames = []
             for level in ("", "-1", "-2", "-3", "-4"):

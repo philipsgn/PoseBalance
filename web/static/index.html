@@ -6,7 +6,7 @@
   <title>PoseBalance — Cổng Kiến thức & Sàng lọc Cột sống</title>
   <link rel="icon" type="image/png" href="/assets/posebalance-logo.png">
   <link rel="stylesheet" href="/vendor/fonts/museum.css?v=20261222_m96">
-  <link rel="stylesheet" href="/static/styles.css?v=astra-hud19">
+  <link rel="stylesheet" href="/static/styles.css?v=20261224_breath60v1">
   <script src="/vendor/chart.umd.min.js" defer></script>
 </head>
 <body>
@@ -438,8 +438,11 @@
               <button type="button" data-view="front" aria-pressed="true">Chính diện</button>
               <button type="button" data-view="side" aria-pressed="false">Nhìn nghiêng</button>
             </div>
-            <figure><canvas id="breathSection" hidden width="960" height="720" role="img" aria-label="Người ngồi thư giãn, lồng ngực mở và cơ hoành hạ khi hít vào"></canvas>
-              <figcaption><span id="breathCaption">Minh họa</span> · Lồng ngực và cơ hoành</figcaption></figure>
+            <figure>
+              <video id="breathVideo" class="breath-video" muted playsinline loop preload="metadata" poster="/assets/training/breath60v1/01-breath-front.webp" aria-label="Người ngồi thư giãn, bụng và sườn dưới nở đều khi hít vào"></video>
+              <canvas id="breathSection" hidden width="960" height="720" aria-hidden="true"></canvas>
+              <figcaption><span id="breathCaption">Minh họa 60 fps</span> · Nhịp thở cơ hoành 4–2–6</figcaption>
+            </figure>
           </div>
           <div class="phase"><button id="breathSpeed" aria-pressed="false">0.5×</button><input id="breathScrub" aria-label="Tua chu kỳ thở" type="range" max="11999" value="0"></div>
           <div class="training-info">
@@ -1251,6 +1254,6 @@
     </div>
   </div>
 
-  <script type="module" src="/static/app.js?v=astra-gym1"></script>
+  <script type="module" src="/static/app.js?v=astra-breath60v1"></script>
 </body>
 </html>
