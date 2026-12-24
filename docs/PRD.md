@@ -216,3 +216,8 @@ Menu công cụ mở ở tab hiện tại. Dùng phím lên, xuống, Home hoặ
 
 - Tab `Cơ lõi` trong `#training` nâng từ `5` lên `8` bài minh họa theo lộ trình nền tảng đến giải áp (`14` Nghiêng chậu nằm ngửa → `13` Mèo – Bò → `7` Dead Bug → `8` Bird-Dog → `9` Side Plank chống gối → `11` Cầu mông → `12` Plank cẳng tay → `15` Tư thế Em bé giãn lưng), đồng bộ chuẩn `1280×720 · 60 fps`.
 - Giữ nguyên cảnh báo an toàn phi chẩn đoán, biên độ Mèo – Bò an toàn tránh ưỡn gắt thắt lưng (tay thẳng mềm, làm rõ cơ cạnh sống ở tư thế Bò), Nghiêng chậu nằm ngửa và Cầu mông đặt phẳng toàn bộ cánh tay/khuỷu tay xuống thảm, Tư thế Em bé giãn lưng đặt mu bàn chân phẳng tự nhiên, khuỷu tay gồ nhẹ rõ nét và bàn tay `5` ngón đầy đặn, tròn tự nhiên, đặt phẳng bám thảm trên mọi clip Core v5, hướng dẫn bằng nhịp thở và không sử dụng đơn vị `2D` bị cấm. Không mở rộng danh sách 6 bài `REHAB24-6` phía server ở Tab 3.
+
+### Phase 5 · Mở rộng tab `Gym` chuyên biệt (`gym60v1`, 2026-12-24)
+
+- Tab `Gym` trong `#training` chuyển từ 5 bài dùng lại không tạ sang **7 bài chuyên biệt (`16..22`)** gồm `Hít đất tiêu chuẩn` và 6 bài với tạ đơn nhẹ `2–5 kg` (minh họa chuẩn `5 kg`) củng cố hệ cơ bọc ngoài bảo vệ cột sống 360°: `Squat ôm tạ đơn`, `Chèo tạ đơn hai tay`, `Đẩy vai tạ đơn cân bằng` (mặt phẳng bả vai), `Romanian Deadlift tạ đơn`, `Nâng tạ ngang vai` và `Chùng chân cầm tạ đơn` (`Bên A` / `Bên B`).
+- Nhấn mạnh lưng trung lập, đối xứng 1:1 hai tay độc lập, khuyến cáo người có góc Cobb ước lượng từ `20°` trở lên hỏi chuyên viên trước khi tăng tải và dừng ngay khi đau; tuyệt đối không dùng đơn vị `2D` bị cấm và không mở rộng 6 bài `REHAB24-6` phía server ở Tab 3.

@@ -939,3 +939,17 @@ Edge headless với Uvicorn, giảm chuyển động và camera giả lập từ
   - `08-childs-pose.mp4`: `480` frame, `303,467 B` (`webp`: `18,986 B`, `raw_wrap_MAD=0.0001`, `fingers y_min=0.0000`, `palm=0.0036`, `foot_rot()` hết xoắn chân)
   - Giữ nguyên `01-dead-bug.mp4` (`828,919 B`) và `02-bird-dog.mp4` (`845,285 B`). Tổng `10` MP4 cá lẻ `core60v4`: `4,882,160 B` (`4.66 MiB`).
 - Không phát sinh số liệu ML/lâm sàng mới; các video này chỉ minh họa giáo dục, không thay thế bằng chứng người thật Branch 5C.
+
+### Phase 5 · Render gói `Gym` chuyên biệt `gym60v1` (2026-12-24)
+
+- Giữ nguyên **Base Mesh gốc** `GEO-body_male_realistic` (`(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`), lưới tạ đơn lục giác `5 kg` (`268` đỉnh / `256` tam giác / thể tích có dấu `0.001154`). Render offline hoàn tất `8` clip ở chuẩn `1280×720 · 60 fps` (đã sửa lỗi hếch mũi chân `17.45°` sang `standing_foot_rot()` / `pitched_foot_rot()`, `heel_y=0.0000`, `toe_y=0.0029`, hai bàn chân lunge cùng chạm `min_y = 0.0000`, sai số xương cứng tối đa `4.72e-16`, `252.8 s` render lại 7 clip sau `01-pushup`):
+  - `01-pushup.mp4`: `480` frame, `717,586 B` (`webp`: `17,228 B`, `raw_wrap_MAD=0.0043`)
+  - `02-goblet-squat.mp4`: `480` frame, `340,866 B` (`webp`: `10,178 B`, `raw_wrap_MAD=0.0038`)
+  - `03-dumbbell-row.mp4`: `480` frame, `269,032 B` (`webp`: `11,422 B`, `raw_wrap_MAD=0.0016`)
+  - `04-overhead-press.mp4`: `480` frame, `216,422 B` (`webp`: `10,378 B`, `raw_wrap_MAD=0.0003`)
+  - `05-dumbbell-rdl.mp4`: `480` frame, `327,547 B` (`webp`: `9,722 B`, `raw_wrap_MAD=0.0007`)
+  - `06-lateral-raise.mp4`: `480` frame, `234,415 B` (`webp`: `10,902 B`, `raw_wrap_MAD=0.0028`)
+  - `07a-dumbbell-lunge.mp4`: `540` frame, `348,892 B` (`webp`: `10,274 B`, `raw_wrap_MAD=0.0009`)
+  - `07b-dumbbell-lunge.mp4`: `540` frame, `345,926 B` (`webp`: `10,220 B`, `raw_wrap_MAD=0.0008`, đối xứng 1:1)
+  - Tổng `8` MP4 `gym60v1`: `2,800,686 B` (`2.67 MiB`).
+- Không phát sinh số liệu ML/lâm sàng mới; các video này chỉ minh họa giáo dục, không thay thế bằng chứng người thật Branch 5C.

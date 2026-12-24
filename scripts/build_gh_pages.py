@@ -107,6 +107,12 @@ def build_site(out_dir: Path) -> None:
         "04-leg-abduction", "05-leg-lunge", "06-squat", "10-wall-slide",
     ):
         shutil.copy2(STATIC_SRC / rehab / f"{name}.mp4", out_dir / rehab)
+    gym = Path("assets/training/gym60v1")
+    for name in (
+        "01-pushup", "02-goblet-squat", "03-dumbbell-row", "04-overhead-press",
+        "05-dumbbell-rdl", "06-lateral-raise", "07a-dumbbell-lunge", "07b-dumbbell-lunge",
+    ):
+        shutil.copy2(STATIC_SRC / gym / f"{name}.mp4", out_dir / gym)
 
     hub = _load_content_hub()
     portal_payload = _rewrite_json_asset_urls(hub.get_portal_content(True))

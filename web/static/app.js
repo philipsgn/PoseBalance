@@ -1390,7 +1390,7 @@ async function initPortalContent(resetPage = false) {
     const res = await fetch(portalUrl, IS_STATIC_PAGES ? undefined : { cache: "no-store" });
     if (res.ok) {
       state.portalData = await res.json();
-      renderAcademy(state.portalData.academy, await import("./museum.js?v=core60v5"));
+      renderAcademy(state.portalData.academy, await import("./museum.js?v=gym60v1"));
       const isLive = state.portalData.explore_source_type === "hybrid_live_rss";
       if (exploreBadge) {
         exploreBadge.textContent = state.portalData.explore_source_label || "Cẩm nang Cột sống PoseBalance (Sẵn sàng)";
@@ -4507,7 +4507,7 @@ function initTraining(moves, {mountPlate, catalog, describe}) {
   const groups = {
     balance: [2, 1, 3, 4, 5, 6],
     core: [14, 13, 7, 8, 9, 11, 12, 15],
-    gym: [3,6,5,10,11],
+    gym: [16, 17, 18, 19, 20, 21, 22],
     breath: [],
   };
   const lessons = {
@@ -4520,8 +4520,8 @@ function initTraining(moves, {mountPlate, catalog, describe}) {
       body: "Cơ lõi khỏe giữ cho vùng thắt lưng ổn định như một đai đỡ tự nhiên khi tay chân di chuyển. Luôn giữ ngực mở, thở đều và không để võng lưng dưới.",
     },
     gym: {
-      title: "Mục đích & sức mạnh cân đối (Gym)",
-      body: "Rèn sức bền và sức mạnh toàn thân bằng trọng lượng cơ thể với quỹ đạo hai bên giống nhau. Dừng sớm nếu một bên vai hoặc hông bắt đầu lệch rõ.",
+      title: "Mục đích & áo giáp cơ bên ngoài (Gym · tạ đơn nhẹ 5 kg)",
+      body: "Dùng tạ đơn nhẹ độc lập hai tay (gợi ý 2–5 kg, minh họa 5 kg) kết hợp hít đất để củng cố cơ ngực, lưng trên, vai, mông và đùi sau bao bọc cột sống 360°. Luôn giữ lưng trung lập và biên độ hai bên bằng nhau; nếu góc Cobb ước lượng từ 20° trở lên, hỏi chuyên viên trước khi tăng tải.",
     },
   };
   const labels = {
@@ -4557,12 +4557,12 @@ function initTraining(moves, {mountPlate, catalog, describe}) {
     for (const button of choices.children) button.setAttribute("aria-pressed", String(+button.value === id));
     showFigure(id);
     image.src = atlas.querySelector(".atlas-poster").src;
-    if (atlas.dataset.renderer === "core60v4" || atlas.dataset.renderer === "rehab60v1") current.media_url = image.src.replace(/\.webp$/, ".mp4");
+    if (atlas.dataset.renderer === "core60v4" || atlas.dataset.renderer === "rehab60v1" || atlas.dataset.renderer === "gym60v1") current.media_url = image.src.replace(/\.webp$/, ".mp4");
     image.alt = current.alt_vi;
     video.setAttribute("aria-label", current.alt_vi);
     $("#trainingName").textContent = current.title;
     $("#trainingFocus").textContent = group === "core" ? "Cơ lõi · Giữ trục thân" :
-      group === "gym" ? "Gym · Không dùng tạ" : "Tập phục hồi · Đối xứng hai bên";
+      group === "gym" ? "Gym · Tạ đơn nhẹ 5 kg & sức mạnh cân đối" : "Tập phục hồi · Đối xứng hai bên";
     $("#trainingHint").textContent = current.focus || "";
     const lesson = lessons[group] || lessons.balance;
     const lt = $("#trainingLessonTitle"), lb = $("#trainingLessonBody");

@@ -29,6 +29,19 @@ function rehabAsset(file) {
   return new URL("./assets/training/rehab60v1/" + file, import.meta.url).href;
 }
 
+const gymClips = {
+  16: ["01-pushup"],
+  17: ["02-goblet-squat"],
+  18: ["03-dumbbell-row"],
+  19: ["04-overhead-press"],
+  20: ["05-dumbbell-rdl"],
+  21: ["06-lateral-raise"],
+  22: ["07a-dumbbell-lunge", "07b-dumbbell-lunge"],
+};
+function gymAsset(file) {
+  return new URL("./assets/training/gym60v1/" + file, import.meta.url).href;
+}
+
 export function mountPlate(host, training = false) {
   host.classList.add("atlas");
   host.dataset.renderer="m96-vp9-webp";
@@ -57,9 +70,10 @@ export function mountPlate(host, training = false) {
     if(!training) return null;
     if(coreClips[move]?.[angle]) return { kind: "core", file: coreClips[move][angle] };
     if(rehabClips[move]?.[angle]) return { kind: "rehab", file: rehabClips[move][angle] };
+    if(gymClips[move]?.[angle]) return { kind: "gym", file: gymClips[move][angle] };
     return null;
   };
-  const clipUrl=(c,ext)=>c.kind==="core"?coreAsset(c.file+ext):rehabAsset(c.file+ext);
+  const clipUrl=(c,ext)=>c.kind==="core"?coreAsset(c.file+ext):c.kind==="gym"?gymAsset(c.file+ext):rehabAsset(c.file+ext);
   const name=()=>training?"m"+move+"-"+angle:"front";
   const eligible=()=>visible && !document.hidden && !document.body.classList.contains("in-workspace")
     && !host.closest("[hidden]") && (training ? room.open && move && !document.querySelector("dialog[open]:not(#training)") : !document.querySelector("dialog[open]"));
@@ -203,13 +217,13 @@ export function mountPlate(host, training = false) {
   };
   function start(id){
     if(training){
-      labels=coreClips[id] ? (id===9 ? ["Bên A","Bên B"] : id===12 ? ["Trên sàn","Kê chân"] : ["Góc mẫu"]) : rehabClips[id] ? ["Góc mẫu"] : ["Góc mẫu","Góc đối diện","Góc chéo"];
+      labels=coreClips[id] ? (id===9 ? ["Bên A","Bên B"] : id===12 ? ["Trên sàn","Kê chân"] : ["Góc mẫu"]) : gymClips[id] ? (id===22 ? ["Bên A","Bên B"] : ["Góc mẫu"]) : rehabClips[id] ? ["Góc mẫu"] : ["Góc mẫu","Góc đối diện","Góc chéo"];
       const bar=$(".angles");
       bar.hidden=labels.length===1;
       bar.innerHTML=buttons(labels);
-      bar.setAttribute("aria-label",id===9?"Chọn bên tập":id===12?"Chọn điểm tựa chân":"Góc nhìn");
+      bar.setAttribute("aria-label",(id===9||id===22)?"Chọn bên tập":id===12?"Chọn điểm tựa chân":"Góc nhìn");
       stage.setAttribute("aria-label",labels.length===1 ? catalog[id][0] : "Dùng phím trái phải để đổi bên hoặc góc nhìn");
-      host.dataset.renderer=coreClips[id]?"core60v4":rehabClips[id]?"rehab60v1":"m96-vp9-webp";
+      host.dataset.renderer=coreClips[id]?"core60v4":gymClips[id]?"gym60v1":rehabClips[id]?"rehab60v1":"m96-vp9-webp";
     }
     unload();move=id;angle=0;branch="";at=0;rate=1;
     adjust.hidden=true;playing=training&&!reduce.matches;resting=!training&&!reduce.matches;
@@ -248,7 +262,7 @@ export function mountPlate(host, training = false) {
       choose(0,preview);
       branches.onclick=e=>{if(e.target.matches("button"))choose(+e.target.dataset.index,true)};
       link.textContent=id===null?"Khám phá 17 đốt sống ↗":"▶ Xem động tác · "+(id?catalog[id][0]:"Thở cơ hoành")+" ↗";
-      link.href=id===null?"#spine":"#training/"+(!id?"breath":id===10?"gym":id>6?"core":"balance")+(id?"/"+id:"");
+      link.href=id===null?"#spine":"#training/"+(!id?"breath":(id===10||id>=16)?"gym":id>6?"core":"balance")+(id?"/"+id:"");
     }
     panel.onclick=e=>{if(e.target.matches("button"))showRegion(+e.target.dataset.index,true)};
     showRegion(0,false);
@@ -273,7 +287,14 @@ export const catalog = {
   11:["Cầu mông",[6,8],[5],"Mông và đùi sau","Cơ lõi","Nằm ngửa, co gối, đặt hai chân vững|Ấn đều bàn chân và nâng hông|Hạ chậu chậm","Thở ra khi nâng, hít vào khi hạ.","Ưỡn thắt lưng hoặc đẩy lệch bên.","So hai bên chậu để giữ chuyển động ở hông thay vì bẻ lưng."],
   13:["Mèo – Bò",[5,2],[6],"Cơ bụng sâu và cơ cạnh sống","Mông và đai vai","Chống hai tay dưới vai, hai gối dưới hông|Thở ra cuộn nhẹ lưng lên (Mèo), thu cằm|Hít vào trả trung lập và mở ngực nhẹ (Bò)","Thở ra khi gù nhẹ, hít vào khi mở ngực.","Ưỡn gắt thắt lưng hoặc rướn cổ.","Biên độ vừa phải theo trục dọc, giúp nhận biết độ linh hoạt từng đoạn cột sống mà không bẻ lưng dưới."],
   14:["Nghiêng chậu nằm ngửa",[5],[6],"Cơ ngang bụng và bụng dưới","Cơ mông","Nằm ngửa co gối, bàn chân và lòng bàn tay chạm thảm|Thở ra nhẹ nhàng áp vùng thắt lưng sát thảm|Giữ ngắn rồi thả lỏng về trung lập","Thở ra khi ép nhẹ thắt lưng, hít vào khi thả.","Nín thở hoặc nhấc bổng hông lên như cầu mông.","Chuyển động nhỏ giúp kích hoạt cơ lõi sâu bảo vệ thắt lưng trước khi vào bài nâng tay chân."],
-  15:["Tư thế Em bé giãn lưng",[2,5],[6],"Cơ cạnh sống và cơ xô","Hơi thở cơ hoành","Quỳ hạ hông sát gót, mở gối vừa phải|Vươn dài hai tay về trước, hạ trán gần thảm|Thở chậm để lồng ngực sau nở đều","Hít vào sâu mở lồng ngực sau, thở ra thả lỏng vai.","Gồng cổ hoặc ép gối quá sâu khi thấy đau.","Động tác giải áp nhẹ nhàng giúp thư giãn nhóm cơ cạnh sống sau buổi tập cơ lõi."]
+  15:["Tư thế Em bé giãn lưng",[2,5],[6],"Cơ cạnh sống và cơ xô","Hơi thở cơ hoành","Quỳ hạ hông sát gót, mở gối vừa phải|Vươn dài hai tay về trước, hạ trán gần thảm|Thở chậm để lồng ngực sau nở đều","Hít vào sâu mở lồng ngực sau, thở ra thả lỏng vai.","Gồng cổ hoặc ép gối quá sâu khi thấy đau.","Động tác giải áp nhẹ nhàng giúp thư giãn nhóm cơ cạnh sống sau buổi tập cơ lõi."],
+  16:["Hít đất tiêu chuẩn",[3,9,1],[5,6],"Ngực lớn, tay sau và vai trước","Cơ lõi và mông","Chống hai tay rộng hơn vai một chút, thân thẳng một trục|Gập khuỷu mở ~45° hạ ngực gần sàn|Đẩy đều hai tay lên, giữ bụng siết chắc","Hít vào khi hạ, thở ra khi đẩy.","Võng thắt lưng hoặc bè khuỷu ngang 90°.","Xây lực đẩy cân đối mặt trước thân trên đồng thời rèn cơ lõi chống võng lưng dưới."],
+  17:["Squat ôm tạ đơn",[7,6],[2,5,8],"Đùi trước và mông","Lưng trên và cơ lõi (tạ đơn minh họa 5 kg)","Ôm dọc 1 tạ đơn nhẹ (2–5 kg) sát trước xương ức|Đẩy hông ra sau, hạ gối theo hướng mũi chân, lưng thẳng|Đạp đều hai bàn chân đứng dậy, ngực luôn mở","Hít vào khi hạ, thở ra khi đứng lên.","Gập lưng dưới, nhấc gót hoặc chụm gối vào trong.","Khối tạ trước ngực giúp giữ cột sống thẳng tự nhiên và giảm tải nén dọc so với gánh tạ sau vai."],
+  18:["Chèo tạ đơn hai tay",[2,1],[5,6],"Cơ xô, cơ trám và cầu vai giữa","Cơ dựng sống và hông (tạ đơn minh họa 2×5 kg)","Gập bản lề hông khoảng 35–40°, lưng phẳng trung lập, gối mềm|Kéo hai tạ đơn (2–5 kg) sát sườn về phía túi quần|Hạ chậm có kiểm soát, giữ cổ thẳng hàng lưng","Thở ra khi kéo, hít vào khi hạ.","Cong lưng dưới, giật thân người hoặc rụt vai về tai.","Khỏe nhóm cơ kéo phía sau là trụ cột giữ hai vai mở cân đối và chống gù lưng ngồi lâu."],
+  19:["Đẩy vai tạ đơn cân bằng",[1,9],[5,2],"Cơ delta trước/giữa và tay sau","Cơ lõi chống ưỡn lưng (tạ đơn minh họa 2×5 kg)","Cầm hai tạ đơn (2–5 kg) ngang vai trong mặt phẳng bả vai|Siết bụng giữ sườn gọn, đẩy đều hai tạ lên trên đầu|Hạ chậm về vị trí ban đầu không ưỡn thắt lưng","Thở ra khi đẩy lên, hít vào khi hạ.","Ưỡn thắt lưng để lấy đà hoặc đẩy lệch một bên vai.","Tải nhẹ hai tay độc lập giúp nhận ra bên vai yếu hơn và bảo vệ khớp vai trong mặt phẳng an toàn."],
+  20:["Romanian Deadlift tạ đơn",[6,8],[2,5],"Mông lớn và đùi sau","Cơ cạnh sống (tạ đơn minh họa 2×5 kg)","Đứng vững hai chân rộng bằng hông, giữ hai tạ nhẹ (2–5 kg) sát đùi|Đẩy hông ra sau giữ lưng phẳng, tạ trượt dọc xuống giữa ống chân|Siết mông kéo hông về thẳng đứng","Hít vào khi gập hông xuống, thở ra khi đứng lên.","Cong tròn thắt lưng hoặc để tạ rời xa cẳng chân.","Rèn bản lề hông chuẩn để nâng vật hằng ngày bằng chuỗi cơ sau thay vì đè lực vào đĩa đệm lưng dưới."],
+  21:["Nâng tạ ngang vai",[1],[5,2],"Cơ delta giữa","Đai vai và cơ lõi (tạ đơn minh họa 2×5 kg)","Đứng thẳng, vai thả lỏng, khuỷu hơi mềm, cầm tạ nhẹ (2–5 kg)|Nâng đều hai tay chếch trước nhẹ lên ngang tầm vai|Hạ chậm có kiểm soát, không buông rơi tạ","Thở ra khi nâng, hít vào khi hạ.","Nhún cầu vai trên hoặc đung đưa thân người.","Tăng sức bền đai vai hai bên đồng đều, hỗ trợ ổn định tư thế đứng thẳng tự nhiên."],
+  22:["Chùng chân cầm tạ đơn",[7,6],[5,8],"Đùi trước và mông nhỡ","Cơ lõi và ổn định khung chậu (tạ đơn minh họa 2×5 kg)","Đứng so le hai chân, hai tay thả thẳng cầm tạ nhẹ (2–5 kg)|Hạ hông thẳng đứng đến khi hai gối gần vuông góc|Đạp đều bàn chân trước đứng lên rồi đổi bên","Hít vào khi hạ, thở ra khi đứng lên.","Gối trước đổ vào trong, thân gập chúi về trước hoặc lệch chậu.","Bài đơn chân nhẹ giúp phát hiện chênh lệch lực giữa hai bên và củng cố cơ mông nhỡ bảo vệ cột sống thắt lưng."]
 };
 export function describe(id, group) {
   const [,,,main,stabilizer,steps,breath,error,why]=catalog[id];
