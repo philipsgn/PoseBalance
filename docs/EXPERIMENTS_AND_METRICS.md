@@ -911,3 +911,17 @@ Edge headless với Uvicorn, giảm chuyển động và camera giả lập từ
   - `1440×900`: LCP `272–404 ms`, CLS `0.0006–0.0042`, `longTasks` `2`, `load` `239–756 ms`, `1,225,669 bytes`.
 - Edge headless `--pages` (`/PoseBalance/`): `0` tràn ngang, `0` nút `< 44×44 px`, `0` lỗi; `375×812` LCP `188 ms`, CLS `0.074–0.084`; `1280×800` LCP `228–248 ms`, CLS `0.0008–0.0009`; `1440×900` LCP `232–308 ms`, CLS `0.0006`.
 - `tests/check_tab2_upload_ui.py`: `PASS`. Kết quả này chỉ phản ánh tải trang và tương tác giả lập trên laptop dev; hiệu năng webcam người thật, âm thanh và độ lặp lại `n=3` vẫn `UNVERIFIED` cho tới khi chạy phiên AC Branch 5C.
+
+### Phase 5 · Kiểm chứng tài sản minh họa `rehab60v1` (2026-12-23)
+
+- Blender 5.3.0 CLI xác thực Base Mesh nguyên bản `GEO-body_male_realistic` (`human_base_meshes_bundle.blend`): `(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`.
+- Render offline hoàn tất 7 bài tập (`248.0 s` CPU, `min_y = 0.0000` ở mọi frame mẫu và mọi frame mã hóa):
+  - `01-arm-abduction.mp4`: `360` frame, `169,631 B` (`webp`: `11,710 B`)
+  - `02-arm-vw.mp4`: `360` frame, `144,246 B` (`webp`: `10,510 B`)
+  - `03-elevated-pushup.mp4`: `360` frame, `310,434 B` (`webp`: `14,750 B`)
+  - `04-leg-abduction.mp4`: `480` frame, `293,296 B` (`webp`: `11,406 B`, tay chống hông đối xứng, sáng cơ mông nhỡ đúng bên chân đang dang `t<0.5 ⇒ r/x>0`, `t≥0.5 ⇒ l/x<0`)
+  - `05-leg-lunge.mp4`: `480` frame, `483,622 B` (`webp`: `11,072 B`, tay chống hông đối xứng qua wrapper `render_rehab60v1.py`, giữ nguyên `scripts/atlas_m93.py`)
+  - `06-squat.mp4`: `360` frame, `334,856 B` (`webp`: `10,536 B`)
+  - `10-wall-slide.mp4`: `360` frame, `153,428 B` (`webp`: `11,100 B`)
+  - Tổng 7 MP4 `rehab60v1`: `1,889,513 B`.
+- Không phát sinh số liệu ML/lâm sàng mới; các video này không được tính là bằng chứng người thật Branch 5C.

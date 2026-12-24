@@ -991,3 +991,9 @@ Dùng Uvicorn tại 127.0.0.1:8879 với DB thử và Python Playwright chạy t
 2. Khởi động server cô lập: `$env:POSEBALANCE_DB_PATH="exports/branch5c_live.db"; .venv\Scripts\python.exe -m uvicorn web.app:app --host 127.0.0.1 --port 8765`, tùy chọn kiểm tra `--check-server http://127.0.0.1:8765`.
 3. Thực hiện đo `ID-01..03` có đồng thuận; giữa mỗi người bấm **Xóa hồ sơ này** trong modal tài khoản để xóa sạch dữ liệu demo.
 4. Nạp các file JSON xuất từ trình duyệt bằng `scripts/ingest_branch5c_exports.py --input <json...> --participant <ID> --tab <1|3>` (bỏ `gait_score=true` ở Tab 1, giữ frame từ chối ở Tab 3, không tự điền `0` cho chỉ số thiếu), sau đó chạy `scripts/analyze_branch5c_repeatability.py results/branch5c/session_pack`.
+
+### Phase 5 · Tái tạo tài sản `rehab60v1` Offline (2026-12-23)
+
+1. Xác thực Base Mesh nguyên bản bằng Blender 5.3.0 CLI (không sửa `.blend`): đối chiếu `GEO-body_male_realistic` với `.ruff_cache/studio/raw.npz` (`(10582, 3)`, SHA-256 prefix `38989292ed2dd123`).
+2. Chạy `.venv\Scripts\python.exe exports/atlas_blender_archive/render_rehab60v1.py --proof-only` để kiểm tra `exports/rehab60v1/proof_rehab60v1_only.jpg`, sau đó chạy không cờ để xuất 7 cặp `1280×720 · 60 fps` `.mp4` + `.webp` vào `web/static/assets/training/rehab60v1/` và bảng proof `exports/rehab60v1/proof_rehab60v1.jpg`.
+3. Kiểm chứng: `node --check web/static/app.js`, `node --check web/static/museum.js`, `scripts/build_gh_pages.py`, `.venv\Scripts\python.exe -m pytest tests/test_web_api.py -q`, `scripts/verify_docs.py --stage all` và `tests/check_workspace_ui.py`.

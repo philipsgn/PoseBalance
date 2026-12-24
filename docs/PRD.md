@@ -206,3 +206,8 @@ Menu công cụ mở ở tab hiện tại. Dùng phím lên, xuống, Home hoặ
 - Hộp thoại tài khoản bổ sung nút **Đăng xuất** (khi đang đăng nhập email) và **Xóa hồ sơ này** (xác nhận hai bước, xóa dữ liệu hồ sơ hiện tại trên server trước khi đổi người đo).
 - Thay `window.alert` khi xuất PDF bằng banner thông báo inline có nút đóng và thử kết nối lại khi không liên lạc được máy chủ.
 - Mọi biểu mẫu đăng nhập, đăng ký, hỏi đáp an toàn, tải ảnh/clip và X-quang đều khóa nút khi đang gửi, xử lý rõ lỗi `401`, `413` và quá thời gian chờ. Giữ nguyên mọi cảnh báo phi chẩn đoán, nhãn độ nhạy Tab 1 `~0.52`, không hiển thị phần trăm xác suất cá nhân.
+
+### Phase 5 · Đồng bộ minh họa 60fps `rehab60v1` trong Phòng tập và Tab 3 (2026-12-23)
+
+- `Tập phục hồi` (6 bài `REHAB24-6`) và `Gym` (`Trượt tay trên tường`) chuyển sang phát video `1280×720 · 60 fps` đồng bộ chất lượng với 5 bài `Cơ lõi` (`core60v4`), giúp người dùng quan sát rõ điểm cơ chuyển động và giữ bục tựa (`Chống đẩy tựa cao`) trên cùng nền sáng `#e8eceb`.
+- Khung mẫu tham chiếu Tab 3 (`TAB3_EXERCISES`) đồng bộ 6 video `rehab60v1`; giữ nguyên 6 bài `REHAB24-6` phía server, mọi cảnh báo an toàn chuyển khám và ghi chú rằng video chỉ là hình minh họa giáo dục.

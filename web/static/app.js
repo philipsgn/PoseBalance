@@ -16,12 +16,12 @@ const TAB1_LOOPS = {
 };
 
 const TAB3_EXERCISES = {
-  1: { name: "Arm Abduction", path: "/assets/anatomy_loops/arm_abduction.webm", deg: "0° Chính diện" },
-  2: { name: "Arm V-W", path: "/assets/anatomy_loops/arm_v_w.webm", deg: "0° Chính diện" },
-  3: { name: "Elevated Push-ups", path: "/assets/anatomy_loops/elevated_push_ups.webm", deg: "90° Nghiêng bên" },
-  4: { name: "Leg Abduction", path: "/assets/anatomy_loops/leg_abduction.webm", deg: "0° Chính diện" },
-  5: { name: "Leg Lunge", path: "/assets/anatomy_loops/leg_lunge.webm", deg: "0° Chính diện" },
-  6: { name: "Squats", path: "/assets/anatomy_loops/squats.webm", deg: "0° Chính diện" }
+  1: { name: "Arm Abduction", path: "/assets/training/rehab60v1/01-arm-abduction.mp4", deg: "0° Chính diện" },
+  2: { name: "Arm V-W", path: "/assets/training/rehab60v1/02-arm-vw.mp4", deg: "0° Chính diện" },
+  3: { name: "Elevated Push-ups", path: "/assets/training/rehab60v1/03-elevated-pushup.mp4", deg: "90° Nghiêng bên" },
+  4: { name: "Leg Abduction", path: "/assets/training/rehab60v1/04-leg-abduction.mp4", deg: "0° Chính diện" },
+  5: { name: "Leg Lunge", path: "/assets/training/rehab60v1/05-leg-lunge.mp4", deg: "0° Chính diện" },
+  6: { name: "Squats", path: "/assets/training/rehab60v1/06-squat.mp4", deg: "0° Chính diện" }
 };
 
 const FSM_LABELS = {
@@ -1390,7 +1390,7 @@ async function initPortalContent(resetPage = false) {
     const res = await fetch(portalUrl, IS_STATIC_PAGES ? undefined : { cache: "no-store" });
     if (res.ok) {
       state.portalData = await res.json();
-      renderAcademy(state.portalData.academy, await import("./museum.js?v=core60v4"));
+      renderAcademy(state.portalData.academy, await import("./museum.js?v=rehab60v1"));
       const isLive = state.portalData.explore_source_type === "hybrid_live_rss";
       if (exploreBadge) {
         exploreBadge.textContent = state.portalData.explore_source_label || "Cẩm nang Cột sống PoseBalance (Sẵn sàng)";
@@ -4557,7 +4557,7 @@ function initTraining(moves, {mountPlate, catalog, describe}) {
     for (const button of choices.children) button.setAttribute("aria-pressed", String(+button.value === id));
     showFigure(id);
     image.src = atlas.querySelector(".atlas-poster").src;
-    if (atlas.dataset.renderer === "core60v4") current.media_url = image.src.replace(/\.webp$/, ".mp4");
+    if (atlas.dataset.renderer === "core60v4" || atlas.dataset.renderer === "rehab60v1") current.media_url = image.src.replace(/\.webp$/, ".mp4");
     image.alt = current.alt_vi;
     video.setAttribute("aria-label", current.alt_vi);
     $("#trainingName").textContent = current.title;

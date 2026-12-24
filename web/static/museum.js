@@ -15,6 +15,19 @@ function coreAsset(file) {
   return new URL("./assets/training/core60v4/" + file, import.meta.url).href;
 }
 
+const rehabClips = {
+  1: ["01-arm-abduction"],
+  2: ["02-arm-vw"],
+  3: ["03-elevated-pushup"],
+  4: ["04-leg-abduction"],
+  5: ["05-leg-lunge"],
+  6: ["06-squat"],
+  10: ["10-wall-slide"],
+};
+function rehabAsset(file) {
+  return new URL("./assets/training/rehab60v1/" + file, import.meta.url).href;
+}
+
 export function mountPlate(host, training = false) {
   host.classList.add("atlas");
   host.dataset.renderer="m96-vp9-webp";
@@ -39,7 +52,13 @@ export function mountPlate(host, training = false) {
   const credit=$(".legend a");
   credit.href=new URL("./assets/atlas/credits.txt",import.meta.url);
   let move=0, angle=0, visible=false, playing=!reduce.matches, rate=1, at=0, branch="", revision=0;
-  const clip=()=>training && coreClips[move]?.[angle];
+  const clip=()=>{
+    if(!training) return null;
+    if(coreClips[move]?.[angle]) return { kind: "core", file: coreClips[move][angle] };
+    if(rehabClips[move]?.[angle]) return { kind: "rehab", file: rehabClips[move][angle] };
+    return null;
+  };
+  const clipUrl=(c,ext)=>c.kind==="core"?coreAsset(c.file+ext):rehabAsset(c.file+ext);
   const name=()=>training?"m"+move+"-"+angle:"front";
   const eligible=()=>visible && !document.hidden && !document.body.classList.contains("in-workspace")
     && !host.closest("[hidden]") && (training ? room.open && move && !document.querySelector("dialog[open]:not(#training)") : !document.querySelector("dialog[open]"));
@@ -104,7 +123,8 @@ export function mountPlate(host, training = false) {
       poster.hidden=true;
     };
     film.onerror=()=>{if(id===revision)fallback()};
-    film.src=clip()?coreAsset(clip()+".mp4"):asset((resting?stills[angle]+"-rest":name())+".webm");
+    const activeClip = clip();
+    film.src=activeClip?clipUrl(activeClip,".mp4"):asset((resting?stills[angle]+"-rest":name())+".webm");
     film.load();
   }
   film.ontimeupdate=()=>{
@@ -117,7 +137,8 @@ export function mountPlate(host, training = false) {
     const key=training?name():branch||stills[angle];
     poster.alt=training?catalog[move][0]+" · "+labels[angle]:branch?$(".pace").textContent:views[angle];
     film.setAttribute("aria-label",training || resting ? poster.alt : "Toàn thân xoay 360°");
-    poster.src=clip()?coreAsset(clip()+".webp"):asset(key+".webp");
+    const activeClip = clip();
+    poster.src=activeClip?clipUrl(activeClip,".webp"):asset(key+".webp");
     credit.hidden=!branch;
     if(!branch)$(".pace").textContent=training?"Minh họa chuyển động · "+catalog[move][0]:"Minh họa tư thế · PoseBalance";
     if(!training)note.textContent=angle===3?
@@ -181,13 +202,13 @@ export function mountPlate(host, training = false) {
   };
   function start(id){
     if(training){
-      labels=coreClips[id] ? (id===9 ? ["Bên A","Bên B"] : id===12 ? ["Trên sàn","Kê chân"] : ["Góc mẫu"]) : ["Góc mẫu","Góc đối diện","Góc chéo"];
+      labels=coreClips[id] ? (id===9 ? ["Bên A","Bên B"] : id===12 ? ["Trên sàn","Kê chân"] : ["Góc mẫu"]) : rehabClips[id] ? ["Góc mẫu"] : ["Góc mẫu","Góc đối diện","Góc chéo"];
       const bar=$(".angles");
       bar.hidden=labels.length===1;
       bar.innerHTML=buttons(labels);
       bar.setAttribute("aria-label",id===9?"Chọn bên tập":id===12?"Chọn điểm tựa chân":"Góc nhìn");
       stage.setAttribute("aria-label",labels.length===1 ? catalog[id][0] : "Dùng phím trái phải để đổi bên hoặc góc nhìn");
-      host.dataset.renderer=coreClips[id]?"core60v4":"m96-vp9-webp";
+      host.dataset.renderer=coreClips[id]?"core60v4":rehabClips[id]?"rehab60v1":"m96-vp9-webp";
     }
     unload();move=id;angle=0;branch="";at=0;rate=1;
     adjust.hidden=true;playing=training&&!reduce.matches;resting=!training&&!reduce.matches;

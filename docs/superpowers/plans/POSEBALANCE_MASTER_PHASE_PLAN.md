@@ -1109,3 +1109,8 @@ Kiểm tra nhất quán phạm vi phim giữa Tab 2, Advisor, PDF và Tab 3 bằ
 - Đã hoàn tất P0 Privacy (hash SHA-256 token + TTL, `POST /api/auth/logout`, `DELETE /api/profile`, khóa endpoint `rear-bend`/`advisor/*`, giới hạn upload `413`, WS `AUTH_REQUIRED` và Tab 3 server-authoritative), P1 UI Astra hardening (`375×812`, `1280×800`, `1440×900` live + `--pages` + fault-injection), và công cụ Branch 5C (`preflight_branch5c.py`, `ingest_branch5c_exports.py`).
 - Đã dọn dữ liệu demo PII cũ cục bộ và tách 16 script Blender offline khỏi Git (lưu cục bộ tại `exports/atlas_blender_archive/`).
 - Chỉ commit local để khóa `ui_commit` SHA sạch cho Branch 5C (chưa push remote). **Branch 5C vẫn OPEN** cho phiên đo AC `n=3` thực địa.
+
+### Phase 5 · Hoàn thiện gói minh họa 60fps `rehab60v1` (2026-12-23)
+
+- Xác thực Base Mesh nguyên bản qua Blender 5.3.0 CLI (`GEO-body_male_realistic`, `(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`), render 7 bài (`m=1..6, 10`) sang `web/static/assets/training/rehab60v1/` (`1280×720`, `60 fps` H.264 `.mp4` + `.webp`, tổng `1,889,513 B` MP4, đã tinh chỉnh tay chống hông đối xứng cho `m4`/`m5` và xác minh hướng sáng cơ mông nhỡ `m4` khớp chân đang dang) bằng script offline `exports/atlas_blender_archive/render_rehab60v1.py`.
+- Đã nối vào `#training` (`museum.js`), `TAB3_EXERCISES` (`app.js`), `scripts/build_gh_pages.py` và mở rộng kiểm thử `tests/test_web_api.py`. Giữ nguyên `core60v4`, `/assets/anatomy_loops/*.webm`, 6 khóa Phase 4, toàn bộ `.onnx` và trạng thái **Branch 5C OPEN**.

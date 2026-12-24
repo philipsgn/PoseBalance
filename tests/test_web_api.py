@@ -708,7 +708,15 @@ def test_breath_360_video_loop_and_pages_bundle(tmp_path: Path) -> None:
     core = Path("assets/training/core60v4")
     clips = {"01-dead-bug", "02-bird-dog", "03a-side-plank", "03b-side-plank",
              "04-bridge", "05-plank", "plank-level", "PoseBalance-Core-v4"}
-    assert set(site.rglob("*.mp4")) == {site / core / f"{name}.mp4" for name in clips}
+    rehab = Path("assets/training/rehab60v1")
+    rehab_clips = {
+        "01-arm-abduction", "02-arm-vw", "03-elevated-pushup",
+        "04-leg-abduction", "05-leg-lunge", "06-squat", "10-wall-slide",
+    }
+    assert set(site.rglob("*.mp4")) == (
+        {site / core / f"{name}.mp4" for name in clips}
+        | {site / rehab / f"{name}.mp4" for name in rehab_clips}
+    )
     for name in clips:
         rel = core / f"{name}.mp4"
         assert (site / rel).read_bytes() == (source / rel).read_bytes()
@@ -721,6 +729,18 @@ def test_breath_360_video_loop_and_pages_bundle(tmp_path: Path) -> None:
             expected = {"01-dead-bug": 960, "02-bird-dog": 960, "03a-side-plank": 540,
                         "03b-side-plank": 540, "PoseBalance-Core-v4": 3960}
             assert cap.get(cv2.CAP_PROP_FRAME_COUNT) == expected.get(name, 480)
+        finally:
+            cap.release()
+    for name in rehab_clips:
+        rel = rehab / f"{name}.mp4"
+        assert (site / rel).read_bytes() == (source / rel).read_bytes()
+        assert (site / rel.with_suffix(".webp")).is_file()
+        cap = cv2.VideoCapture(str(site / rel))
+        try:
+            assert cap.isOpened()
+            assert cap.get(cv2.CAP_PROP_FPS) == 60
+            expected_frames = 480 if name in {"04-leg-abduction", "05-leg-lunge"} else 360
+            assert cap.get(cv2.CAP_PROP_FRAME_COUNT) == expected_frames
         finally:
             cap.release()
 

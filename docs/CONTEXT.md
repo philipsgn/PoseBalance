@@ -617,3 +617,9 @@ Người dùng không cần tài khoản để sàng lọc. Phiên khách có to
 - Phiên làm việc lưu bản băm SHA-256 của token kèm thời hạn TTL (mặc định 168 giờ), có thu hồi phía server (`POST /api/auth/logout`) và quyền xóa trọn hồ sơ (`DELETE /api/profile`).
 - Kết nối WebSocket Tab 1 và Tab 3 yêu cầu token hợp lệ (trả `AUTH_REQUIRED` khi hết hạn/thu hồi); Tab 3 lấy `cobb_max_deg`, `cobb_uncertainty_deg` và `film_scope_status` trực tiếp từ `ProfileStore` trên server.
 - Đã hoàn thiện công cụ chuẩn bị phiên đo AC `n=3` (`scripts/preflight_branch5c.py`, `scripts/ingest_branch5c_exports.py`); **Branch 5C vẫn OPEN** cho tới khi hoàn thành phiên đo người thật có đồng thuận. Không thay đổi ba mô hình ONNX đóng băng.
+
+### Phase 5 · Đồng bộ minh họa chuyển động 60fps `rehab60v1` (2026-12-23)
+
+- Xác thực **Base Mesh nguyên bản 100%** qua Blender 5.3.0 CLI (`.ruff_cache/studio/human-base-meshes-bundle-v1.4.1/human_base_meshes_bundle.blend`, đối tượng `GEO-body_male_realistic`, CC0) khớp `.ruff_cache/studio/raw.npz`: `(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`, không chỉnh sửa `.blend`.
+- Đã render 7 bài tập còn lại (`rehab60v1`: 6 bài `REHAB24-6` `Dang tay`, `Tay V–W`, `Chống đẩy tựa cao`, `Dang chân ngang`, `Chùng chân`, `Squat` + `Trượt tay trên tường` của `Gym`) ở chuẩn `1280×720`, `60 fps` H.264 `.mp4` + `.webp`, đồng bộ nền `#e8eceb` với `core60v4`.
+- **Phạm vi khoa học:** Chỉ là minh họa chuyển động giáo dục 3D trong giao diện `#training` và khung mẫu Tab 3; KHÔNG mở rộng 6 bài server `REHAB24-6`, KHÔNG sửa `.onnx`/khóa Phase 4 và KHÔNG thay thế kiểm chứng người thật Branch 5C.
