@@ -928,14 +928,14 @@ Edge headless với Uvicorn, giảm chuyển động và camera giả lập từ
 
 ### Phase 5 · Kiểm toán & Render Core v5 (2026-12-24)
 
-- Giữ nguyên **Base Mesh gốc** `GEO-body_male_realistic` (`(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`). Render offline hoàn tất `8` clip sau tinh chỉnh động học & chuẩn hóa bàn tay `refine_hands()` (`min_y = 0.0000` ở mọi frame, sai số xương cứng tối đa `4.44e-16`, `280.0 s` CPU, đối xứng bàn tay trái–phải khớp tới `0.0001`):
-  - `03a-side-plank.mp4`: `540` frame, `723,868 B` (`webp`: `22,262 B`, `raw_wrap_MAD=0.0013`)
-  - `03b-side-plank.mp4`: `540` frame, `727,992 B` (`webp`: `22,772 B`, `raw_wrap_MAD=0.0013`, đối xứng 1:1)
-  - `04-bridge.mp4`: `480` frame, `432,133 B` (`webp`: `18,832 B`, `raw_wrap_MAD=0.0014`)
-  - `05-plank.mp4`: `480` frame, `91,804 B` (`webp`: `14,964 B`, `raw_wrap_MAD=0.0000`, thêm thở isometric)
-  - `plank-level.mp4`: `480` frame, `83,440 B` (`webp`: `13,376 B`, `raw_wrap_MAD=0.0000`, bục vát cạnh + thở isometric)
-  - `06-cat-cow.mp4`: `480` frame, `613,169 B` (`webp`: `21,150 B`, `raw_wrap_MAD=0.1927`, bàn 90°/90° + `WEIGHTS_TIGHT_WRIST`)
-  - `07-pelvic-tilt.mp4`: `480` frame, `236,673 B` (`webp`: `17,884 B`, `raw_wrap_MAD=0.0001`, giữ đầu/mông/chân trên thảm, hạ thắt lưng)
-  - `08-childs-pose.mp4`: `480` frame, `394,245 B` (`webp`: `17,746 B`, `raw_wrap_MAD=0.0002`, đùi trên cẳng chân gọn)
-  - Giữ nguyên `01-dead-bug.mp4` (`828,919 B`) và `02-bird-dog.mp4` (`845,285 B`). Tổng `10` MP4 cá lẻ `core60v4`: `4,977,528 B` (`4.75 MiB`).
+- Giữ nguyên **Base Mesh gốc** `GEO-body_male_realistic` (`(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`). Render offline hoàn tất `8` clip với rig `5` ngón MCP/CMC + bù độ đầy đặn mô mềm theo pháp tuyến mượt (`_vertex_normals()` trên `BASE_RF`, sửa dấu gập `+b` xuống thảm, hạ vòm lòng bàn tay, gỡ móc PIP, khoảng hở liền kề `0.00141 / 0.00147 / 0.00454`), bản lề khuỷu chuẩn hóa `0.044` + mỏm khuỷu `accent_elbows()` và tay nằm ngửa phẳng sàn (`min_y = 0.0000` ở mọi frame, sai số xương cứng tối đa `3.89e-16`, `305.9 s` CPU):
+  - `03a-side-plank.mp4`: `540` frame, `710,252 B` (`webp`: `22,566 B`, `raw_wrap_MAD=0.0006`)
+  - `03b-side-plank.mp4`: `540` frame, `712,183 B` (`webp`: `22,546 B`, `raw_wrap_MAD=0.0006`, đối xứng 1:1)
+  - `04-bridge.mp4`: `480` frame, `423,441 B` (`webp`: `19,284 B`, `raw_wrap_MAD=0.0019`, khuỷu hạ phẳng sàn, `fingers y_min=0.0051`, `palm=0.0073`)
+  - `05-plank.mp4`: `480` frame, `92,634 B` (`webp`: `14,824 B`, `raw_wrap_MAD=0.0001`, thở isometric + mỏm khuỷu `90°` rõ nét)
+  - `plank-level.mp4`: `480` frame, `83,432 B` (`webp`: `12,986 B`, `raw_wrap_MAD=0.0000`, bục vát cạnh + thở isometric)
+  - `06-cat-cow.mp4`: `480` frame, `640,876 B` (`webp`: `21,892 B`, `raw_wrap_MAD=0.2065`, `B_neut=1.40`, `fingers y_min=0.0000`, `palm=0.0051`)
+  - `07-pelvic-tilt.mp4`: `480` frame, `241,671 B` (`webp`: `18,180 B`, `raw_wrap_MAD=0.0001`, khuỷu hạ phẳng sàn, `fingers y_min=0.0047`, `palm=0.0068`)
+  - `08-childs-pose.mp4`: `480` frame, `303,467 B` (`webp`: `18,986 B`, `raw_wrap_MAD=0.0001`, `fingers y_min=0.0000`, `palm=0.0036`, `foot_rot()` hết xoắn chân)
+  - Giữ nguyên `01-dead-bug.mp4` (`828,919 B`) và `02-bird-dog.mp4` (`845,285 B`). Tổng `10` MP4 cá lẻ `core60v4`: `4,882,160 B` (`4.66 MiB`).
 - Không phát sinh số liệu ML/lâm sàng mới; các video này chỉ minh họa giáo dục, không thay thế bằng chứng người thật Branch 5C.
