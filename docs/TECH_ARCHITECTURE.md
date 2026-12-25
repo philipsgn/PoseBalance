@@ -926,3 +926,15 @@ web/static/app.js điều phối tablist dọc với kích hoạt thủ công v�
 - `studio_mat.py`: nâng `apply_contact_shadow()` lên 3 lớp nhân tính (`core` `dy/0.018` `0.46`, `cast` lệch `(+3,+2)*res_s` `dy/0.110` `0.24`, `amb` `dy/0.260` `0.12`, trần `0.56`, `1/2-res float32`, `cv2.MORPH_ELLIPSE`, cắt bởi `clip_mask`); thêm `sculpt_glute_volume()` (6 pass làm mượt Laplacian + vòm mông hai bên `amp = 0.032` + `mid_fill = 0.45` + 2 pass hoàn thiện + `supine_floor_y` đệm mông nằm ngửa) gắn vào `dqs_skin()`, `dqs_skin_rehab()` và `dqs_skin_tr()`.
 - `render_core60v5.py`: thêm `pose_bird_dog(t)` bám sàn (`B = rot_axis(X, 1.46)`, `K_sup[1] = 0.022`, `A_sup[1] = 0.036`, `W_sup[1] = 0.048`, mu bàn chân úp phẳng `foot_rot(s, -Z, Y)`), hạ `pose_childs_pose(t)` (`K_y = 0.024`, `A_y = 0.028`, `W_y = 0.046`), truyền `supine_floor_y = 0.0` và hạ chẩm nhẹ cho `01-dead-bug`.
 - `render_rehab60v1.py` & `render_gym60v1.py`: khóa assertion cứng cho `fa_deg <= 1.0°`, `44° <= hu_deg <= 46°`, `85° <= el_int_deg <= 95°` (`ELEV_ANG_BOT_DEG = 29.4°`, `ang_bot = 3.8°`, `palm_y = 0.026`, `ank_y = 0.187`). Không sửa `scripts/atlas_m93.py`, `atlas_m9.py`, `.onnx` hay khóa Phase 4.
+
+### Phase 5 · Hướng A3 `frame_memo_key`, `blend_trapezius_deltoid` & `pose_side_plank` (2026-12-25)
+
+- `studio_mat.py`: bổ sung `frame_memo_key()` (`blake2b` `8 B` trên `np.round(verts[::64], 4)` + `power` + `extra`) thay thế toàn bộ khóa cache rút gọn dễ trùng trong `render_core60v5.py`, `render_rehab60v1.py` và `render_gym60v1.py`; bổ sung `blend_trapezius_deltoid()` (chỉnh dốc cơ thang trên xuống đường nối cổ–mỏm cùng vai khi nâng tay `> 28°` + `10` pass Laplacian cầu nối trong dải `y >= 1.295`, `|x| >= 0.066`, không chạm cột cổ hay hố nách).
+- `render_core60v5.py` (`pose_side_plank`): bỏ chúi ngón tay `-0.14 * Y` sang phẳng `Z - 0.01 * Y`, cân lại `anchor y = 0.036`, `knee y = 0.030`, `A_off = +0.002`. Không sửa `scripts/atlas_m93.py`, `atlas_m9.py`, `.onnx` hay khóa Phase 4.
+
+### Phase 5 · Helper `seat_floor_contacts()` Cân Mặt Phẳng Sàn Đa Điểm (2026-12-25)
+
+- `studio_mat.py`: thêm `seat_floor_contacts(verts, zones, *, rigid_pair=None, cushion_masks=None, max_tilt_rad=0.09, cushion_h=0.008)` gồm 4 bước (xoay cứng Rodrigues cân 2 điểm tựa chính → hạ mượt từng vùng tựa phụ theo falloff dọc chi/thân → nén đệm mô mềm phẳng tại `[0, cushion_h]` → kẹp `y >= 0.0`).
+- `render_core60v5.py`: định nghĩa mặt nạ vùng chạm/falloff `_FC_*` / `_BW_*` và nối vào `01-dead-bug`, `02-bird-dog`, `03a/03b-side-plank`, `04-bridge`, `05-plank` (`elevated=False`), `06-cat-cow`, `07-pelvic-tilt` (giữ nguyên `plank-level` ở `0.2067`). Không sửa `scripts/atlas_m93.py`, `atlas_m9.py`, `.onnx` hay khóa Phase 4.
+
+- Tinh chỉnh `pose_cat_cow` (thu hẹp `pelv_w` sang `(~arm) & (~leg)` + `3` pass fairing nếp gập hông trước) và `_make_plank_targets` (tay phẳng `Z - 0.005 * Y`, `W = E + FORE * unit(Z - 0.032 * Y)`, cập nhật `PLANK_PLINTH_H = 0.1950`).

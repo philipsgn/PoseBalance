@@ -1149,3 +1149,15 @@ Kiểm tra nhất quán phạm vi phim giữa Tab 2, Advisor, PDF và Tab 3 bằ
 
 - Hoàn tất `/goal` khắc phục **4 lỗi hình thể–tiếp xúc** trên **Base Mesh gốc 100%** (`38989292ed2dd123`): `pose_bird_dog(t)` bám sàn (`hand=0.0000`, `foot=0.0018`, `knee=0.0115–0.0117`), `08-childs-pose` (`shin=0.0011`, `foot=0.0021`, `hand=0.0016`), `01-dead-bug` (`back=0.0000`, `head=0.0197`, `glute=0.0118`), `03-elevated-pushup` (`elbow_int=90.29°`, `chest_gap=0.0634`), `01-pushup` (`elbow_int=86.28°`, `chest_gap=0.1111`), `sculpt_glute_volume()` (khối mông tròn đều trên cả `3` renderer) và bóng vật lý **3 lớp elip** cắt gọn trong `mat_top_mask`.
 - **Tổng `27/27` MP4 cá lẻ mới:** `rehab60v1` `2,889,638 B` (`7`), `core60v4` `5,562,472 B` (`10`), `gym60v1` `3,885,637 B` (`8`), `breath60v1` `904,090 B` (`2`) → **`13,241,837 B` (`12.63 MiB`)**, webp `498,596 B`. Giữ nguyên `6` bài `REHAB24-6` server, `scripts/atlas_m93.py`, `6` khóa Phase 4, toàn bộ `.onnx` và **Branch 5C OPEN**. Chưa commit/push — chờ lệnh xác nhận từ người dùng.
+
+### Phase 5 · Hướng A3 Cầu Cổ–Vai, Mượt `Dead Bug` & `Side Plank` Bám Sàn (`8` clip, 2026-12-25)
+
+- Hoàn tất **Hướng A3** trên **Base Mesh gốc 100%** (`38989292ed2dd123`): `blend_trapezius_deltoid()` (liền mạch cổ–cơ thang–vai ngoài ở `5` bài nâng/dang tay), `frame_memo_key()` (`blake2b` `8 B`, `01-dead-bug` `collisions 23 → 0`, `max_diff 1.439 → 0.342`), và `pose_side_plank` phẳng bàn tay (`Rarm=0.0000`, `Rkn=0.0083–0.0184`, `Rft=0.0015–0.0171`).
+- **Tổng `27/27` MP4 cá lẻ mới:** `rehab60v1` `2,887,160 B` (`7`), `core60v4` `5,541,596 B` (`10`), `gym60v1` `3,885,403 B` (`8`), `breath60v1` `904,090 B` (`2`) → **`13,218,249 B` (`12.61 MiB`)**, webp `497,344 B`. Chưa commit/push — chờ lệnh xác nhận từ người dùng.
+
+### Phase 5 · Khóa Sát Thảm Đa Điểm `seat_floor_contacts` (`8` clip `core60v4`, 2026-12-25)
+
+- Hoàn tất **Hướng A** trên **Base Mesh gốc 100%** (`38989292ed2dd123`): `seat_floor_contacts()` đưa toàn bộ điểm tựa của `8` bài (`01-dead-bug`, `02-bird-dog`, `03a/03b-side-plank`, `04-bridge`, `05-plank`, `06-cat-cow`, `07-pelvic-tilt`) về **`0.0000–0.0020`** trên cả 4 mốc chu kỳ (trước sửa `06-cat-cow` gối hở `0.0585`, `03a-side-plank` gối/chân `0.0184/0.0171`, `01-dead-bug` mông/đầu `0.0118/0.0197`), giữ nguyên `plank-level` (`plinth_gap = -0.0000`).
+- **Tổng `27/27` MP4 cá lẻ mới:** `rehab60v1` `2,887,160 B` (`7`), `core60v4` `5,536,501 B` (`10`), `gym60v1` `3,885,403 B` (`8`), `breath60v1` `904,090 B` (`2`) → **`13,213,154 B` (`12.60 MiB`)**, webp `497,374 B`. Chưa commit/push — chờ lệnh xác nhận từ người dùng.
+
+- Tinh chỉnh bổ sung `06-cat-cow` (hết vồng đùi trước) + `05-plank`/`plank-level` (phẳng khuỷu/cẳng tay/cổ tay/lòng bàn tay, `PLANK_PLINTH_H = 0.1950`). **Tổng `27/27` MP4 cá lẻ hiện hành:** `rehab60v1` `2,887,160 B`, `core60v4` `5,523,816 B`, `gym60v1` `3,885,403 B`, `breath60v1` `904,090 B` → **`13,200,469 B` (`12.59 MiB`)**, webp `495,504 B`. Chưa commit/push.

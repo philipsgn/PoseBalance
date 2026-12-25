@@ -674,3 +674,23 @@ Người dùng không cần tài khoản để sàng lọc. Phiên khách có to
   3. **Vùng mông móp/nhọn khi gập hông sâu:** thêm `sculpt_glute_volume()` (làm mượt Laplacian 6+2 pass, bồi đầy vòm mông hai bên + đường cong xương cùng, và làm phẳng đệm mông nằm ngửa cho `01-dead-bug`) vào cả 3 bộ skinning.
   4. **Bóng tiếp xúc mờ gây cảm giác lơ lửng:** nâng `apply_contact_shadow()` lên **3 lớp bóng vật lý elip** (`core 0.46`, `cast` lệch hướng ánh sáng `0.24`, `amb 0.12`, trần nhân `0.56`), cắt chặt trong `mat_top_mask`.
 - **Tổng dung lượng `27/27` MP4 cá lẻ mới:** `rehab60v1` (`7`) `2,889,638 B` (`2.76 MiB`); `core60v4` (`10`) `5,562,472 B` (`5.30 MiB`); `gym60v1` (`8`) `3,885,637 B` (`3.71 MiB`); `breath60v1` (`2`) `904,090 B` (`0.86 MiB`); **tổng `13,241,837 B` (`12.63 MiB`)**, webp `498,596 B`. Giữ nguyên **Branch 5C OPEN**.
+
+### Phase 5 · Hướng A3 Sửa Cầu Cổ–Vai, Đụng Cache `Dead Bug` & `Side Plank` Bám Sàn (`8` clip, 2026-12-25)
+
+- Xử lý gốc **3 lỗi tiếp theo do người dùng chỉ ra** trên **`8` clip ảnh hưởng** (`1280×720 · 60 fps`, **100% Base Mesh gốc** `38989292ed2dd123`):
+  1. **Khớp nối cổ–cơ thang–vai ngoài (`01-arm-abduction`, `02-arm-vw`, `10-wall-slide`, `04-overhead-press`, `06-lateral-raise`):** thêm `blend_trapezius_deltoid()` trong `studio_mat.py` làm mượt dải AC joint (`y >= 1.295`, `|x| >= 0.066`), hạ gờ vuông cơ thang và nối mượt từ chân cổ sang cơ delta.
+  2. **`01-dead-bug` giật lag (23 đụng khóa cache):** thay khóa `memo` yếu ở cả 3 renderer bằng `frame_memo_key()` (`blake2b` trên `np.round(verts[::64], 4)` + `power` + `extra`) → `collisions = 0` (`460/480` khóa duy nhất), `max_diff` giảm mạnh **`1.439 → 0.342`** (`4.2×` mượt hơn, `big_jumps = 0`).
+  3. **`03a/03b-side-plank` lơ lửng chân/gối trụ:** làm phẳng bàn tay chống (`Z - 0.01 * Y` thay vì chúi ngón `-0.14 * Y`) và cân lại `anchor y = 0.036`, `knee y = 0.030`, `A_off = +0.002` → `Rarm = 0.0000`, `Rkn = 0.0083–0.0184`, `Rft = 0.0015–0.0171` (từ `Rkn = 0.0330`, `Rft = 0.0314`).
+- **Tổng dung lượng `27/27` MP4 cá lẻ mới:** `rehab60v1` (`7`) `2,887,160 B` (`2.75 MiB`); `core60v4` (`10`) `5,541,596 B` (`5.28 MiB`); `gym60v1` (`8`) `3,885,403 B` (`3.71 MiB`); `breath60v1` (`2`) `904,090 B` (`0.86 MiB`); **tổng `13,218,249 B` (`12.61 MiB`)**, webp `497,344 B`. Giữ nguyên **Branch 5C OPEN**.
+
+### Phase 5 · Khóa Tiếp Xúc Đa Điểm Sàn `seat_floor_contacts` (`8` clip `core60v4`, 2026-12-25)
+
+- Xử lý tận gốc lỗi hở điểm tựa do `verts[:, 1] -= verts[:, 1].min()` chỉ đặt 1 điểm thấp nhất xuống thảm trên toàn bộ **`8` clip tựa sàn `core60v4`** (`01-dead-bug`, `02-bird-dog`, `03a/03b-side-plank`, `04-bridge`, `05-plank`, `06-cat-cow`, `07-pelvic-tilt`) trên **100% Base Mesh gốc** (`38989292ed2dd123`).
+- Bổ sung bộ cân mặt phẳng tiếp xúc 4 bước `seat_floor_contacts()` trong `studio_mat.py`: mọi điểm tựa (mông, lưng, chẩm đầu, gối, mu bàn chân, bàn tay, cẳng tay) đều bám sát **`0.0000–0.0020`** trên cả 4 mốc `t = 0.00, 0.25, 0.50, 0.75` (`01-dead-bug` mông/lưng/chẩm `0.0000`, `02-bird-dog` `0.0000`, `03a-side-plank` `0.0000–0.0003`, `06-cat-cow` `0.0000–0.0020`, `plank-level` giữ nguyên `plinth_gap = -0.0000`).
+- **Tổng dung lượng `27/27` MP4 cá lẻ mới:** `rehab60v1` (`7`) `2,887,160 B` (`2.75 MiB`); `core60v4` (`10`) `5,536,501 B` (`5.28 MiB`); `gym60v1` (`8`) `3,885,403 B` (`3.71 MiB`); `breath60v1` (`2`) `904,090 B` (`0.86 MiB`); **tổng `13,213,154 B` (`12.60 MiB`)**, webp `497,374 B`. Giữ nguyên **Branch 5C OPEN**.
+
+### Phase 5 · Tinh chỉnh Đùi trước `Cat-Cow` & Cẳng tay phẳng `Plank` (`3` clip, 2026-12-25)
+
+- `06-cat-cow`: giới hạn `pelv_w` chỉ tác động lên khung chậu (`(~arm) & (~leg)` thay vì kéo theo đùi trước `y = 0.56..0.80`) kèm `3` pass làm mượt nếp gập hông trước → hết vồng đùi trước khỏi quần đen (`650,154 B`).
+- `05-plank` & `plank-level`: bỏ chúi ngón tay `-0.153 * Y` sang nằm phẳng `W = E + FORE * unit(Z - 0.032 * Y)`, `F = W + HAND_LEN * unit(Z - 0.005 * Y)`, `palm_rot(s, Z - 0.005 * Y, -Y)` → khuỷu/cẳng tay/cổ tay/lòng bàn tay áp phẳng mặt thảm (`05-plank` `elbow = 0.0033`, `Lh = 0.0001`, `Rh/Lf/Rf = 0.0000`, `112,455 B`); cập nhật `PLANK_PLINTH_H = 0.1950` khớp đúng mũi chân `plank-level` (`116,335 B`).
+- **Tổng dung lượng `27/27` MP4 cá lẻ mới:** `rehab60v1` (`7`) `2,887,160 B` (`2.75 MiB`); `core60v4` (`10`) `5,523,816 B` (`5.27 MiB`); `gym60v1` (`8`) `3,885,403 B` (`3.71 MiB`); `breath60v1` (`2`) `904,090 B` (`0.86 MiB`); **tổng `13,200,469 B` (`12.59 MiB`)**, webp `495,504 B`. Giữ nguyên **Branch 5C OPEN**.

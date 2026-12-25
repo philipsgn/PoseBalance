@@ -1000,3 +1000,22 @@ Edge headless với Uvicorn, giảm chuyển động và camera giả lập từ
   - `03-elevated-pushup` (`t=0.50`): `elbow_int = 90.29°`, `fore_from_vert = 0.00°`, `hum_to_torso = 45.00°`, `chest_gap = 0.0634` (trước sửa: `0.1415`), `palm_gap = 0.0024`.
   - `01-pushup` (`t=0.50`): `elbow_int = 86.28°`, `fore_from_vert = 0.00°`, `hum_to_torso = 45.00°`, `chest_gap = 0.1111` (trước sửa: `0.1626`), `palm_gap = 0.0002`.
 - **Dung lượng `27/27` MP4 cá lẻ sau sửa 4 lỗi:** `rehab60v1` (`7`) `2,889,638 B` (`2.76 MiB`, webp `114,562 B`); `core60v4` (`10`) `5,562,472 B` (`5.30 MiB`, webp `221,452 B`); `gym60v1` (`8`) `3,885,637 B` (`3.71 MiB`, webp `123,132 B`); `breath60v1` (`2`) `904,090 B` (`0.86 MiB`, webp `39,450 B`) → **`13,241,837 B` (`12.63 MiB`)**, webp `498,596 B`. Không phát sinh số liệu ML/lâm sàng mới; giữ nguyên **Branch 5C OPEN**.
+
+### Phase 5 · Hướng A3 Render lại `8` clip (`1280×720 · 60 fps`, 2026-12-25)
+
+- Kiểm chứng cứng `cv2` & băm bộ đệm trên **Base Mesh gốc** (`38989292ed2dd123`, `1,020.3 s` tuần tự):
+  - `01-dead-bug`: `memo collisions` `23 → 0` (`460/480` khóa duy nhất); `max_diff` khung kế tiếp giảm **`1.439 → 0.342`** (`big_jumps = 0`, `mean_diff = 0.159`).
+  - `03a-side-plank`: `t=0.00` `Rarm=0.0000`, `Rkn=0.0083`, `Rft=0.0015`; `t=0.25/0.75` `Rarm=0.0000`, `Rkn=0.0143`, `Rft=0.0083`; `t=0.50` `Rarm=0.0000`, `Rkn=0.0184`, `Rft=0.0171` (trước sửa: `Rkn=0.0330`, `Rft=0.0314`).
+  - `8` clip render mới: `01-arm-abduction` `267,187 B`, `02-arm-vw` `217,060 B`, `10-wall-slide` `214,200 B`, `04-overhead-press` `361,334 B`, `06-lateral-raise` `335,922 B`, `01-dead-bug` `919,247 B`, `03a-side-plank` `877,067 B`, `03b-side-plank` `878,746 B`.
+- **Tổng `27/27` MP4 cá lẻ sau Hướng A3:** `rehab60v1` `2,887,160 B` (`2.75 MiB`), `core60v4` `5,541,596 B` (`5.28 MiB`), `gym60v1` `3,885,403 B` (`3.71 MiB`), `breath60v1` `904,090 B` (`0.86 MiB`) → **`13,218,249 B` (`12.61 MiB`)**, webp `497,344 B`. Không phát sinh số liệu ML/lâm sàng mới; giữ nguyên **Branch 5C OPEN**.
+
+### Phase 5 · Kiểm toán `seat_floor_contacts` & Render lại `8` clip `core60v4` (2026-12-25)
+
+- Kiểm tra đa mốc `t = 0.00, 0.25, 0.50, 0.75` trên **Base Mesh gốc** (`38989292ed2dd123`, `947.7 s` tuần tự, `max_bone_err <= 4.16e-16`, `big_jumps = 0` trên `01-dead-bug`, `02-bird-dog`, `03a-side-plank`, `06-cat-cow`):
+  - `01-dead-bug`: `worst = 0.0000` (`glute = 0.0000`, `back = 0.0000`, `head = 0.0000`; trước sửa `glute = 0.0118`, `head = 0.0197`). `max_diff = 0.324`, `929,909 B`.
+  - `02-bird-dog`: `worst = 0.0000` (`sup_hand = 0.0000`, `sup_knee = 0.0000`, `sup_foot = 0.0000`; trước sửa `R_knee = 0.0117`). `943,270 B`.
+  - `03a/03b-side-plank`: `worst = 0.0003` (`R_arm = 0.0000`, `R_hand = 0.0003`, `R_knee = 0.0000`, `R_foot = 0.0000`; trước sửa `R_knee = 0.0184`, `R_foot = 0.0171`). `866,825 B` / `867,067 B`.
+  - `04-bridge`: `worst = 0.0003` (`541,126 B`); `05-plank`: `worst = 0.0000` (`113,900 B`); `06-cat-cow`: `worst = 0.0020` (trước sửa `L/R_knee = 0.0585`, `662,049 B`); `07-pelvic-tilt`: `worst = 0.0000` (`258,469 B`); `plank-level`: `plinth_gap = -0.0000`.
+- **Tổng `27/27` MP4 cá lẻ sau khóa sàn:** `rehab60v1` `2,887,160 B` (`2.75 MiB`), `core60v4` `5,536,501 B` (`5.28 MiB`), `gym60v1` `3,885,403 B` (`3.71 MiB`), `breath60v1` `904,090 B` (`0.86 MiB`) → **`13,213,154 B` (`12.60 MiB`)**, webp `497,374 B`. Không phát sinh số liệu ML/lâm sàng mới; giữ nguyên **Branch 5C OPEN**.
+
+- Tinh chỉnh `05-plank` (`112,455 B`, `elbow = 0.0033`, `Lh = 0.0001`, `Rh/Lf/Rf = 0.0000`), `plank-level` (`116,335 B`, `PLANK_PLINTH_H = 0.1950`, `gap = 0.0000`) và `06-cat-cow` (`650,154 B`, `pelv_w` loại `leg`). **Tổng `27/27` MP4 cá lẻ hiện hành:** `rehab60v1` `2,887,160 B` (`2.75 MiB`), `core60v4` `5,523,816 B` (`5.27 MiB`), `gym60v1` `3,885,403 B` (`3.71 MiB`), `breath60v1` `904,090 B` (`0.86 MiB`) → **`13,200,469 B` (`12.59 MiB`)**, webp `495,504 B`.

@@ -246,3 +246,14 @@ Menu công cụ mở ở tab hiện tại. Dùng phím lên, xuống, Home hoặ
 
 - `Bird-Dog`, `Tư thế Em bé giãn lưng` và `Dead Bug` có điểm tựa tay/gối/ống chân/mu bàn chân/lưng bám sát mặt thảm (`02-bird-dog` hết treo chân sau, `08-childs-pose` cẳng chân và bàn tay đều chạm thảm, `01-dead-bug` lưng/chẩm tựa tự nhiên trên thảm).
 - Cả hai bài hít đất (`Chống đẩy cao`, `Hít đất tiêu chuẩn`) hạ ngực sâu hơn rõ rệt với cẳng tay vuông góc `90°`, tay trên gập `~86°–90°` và khép `45°` so với thân; vùng mông tròn đều tự nhiên khi gập hông sâu (hết góc nhọn/móp); và bóng tiếp xúc 3 lớp đậm vừa, gọn trong lòng thảm giúp người tập cảm nhận trọng lượng chân thực. Giữ nguyên nhãn giáo dục phi chẩn đoán và **Branch 5C OPEN**.
+
+### Phase 5 · Hướng A3 Liền mạch Cổ–Vai, Mượt `Dead Bug` & `Side Plank` Bám Sàn (2026-12-25)
+
+- Các bài dang/nâng tay cao (`Dang tay`, `Tay V-W`, `Trượt tay tường`, `Đẩy vai tạ đơn`, `Nâng tạ ngang vai`) nối mượt từ cổ qua cơ thang sang cơ delta (không còn gờ vuông tách rời hai bên cổ).
+- `Dead Bug` phát mượt liên tục `60 fps` (triệt tiêu giật nhảy do trùng bộ đệm khung hình) và `Side Plank chống gối` đặt phẳng bàn tay, hạ gối và bàn chân trụ bám sát mặt thảm. Giữ nguyên nhãn giáo dục phi chẩn đoán và **Branch 5C OPEN**.
+
+### Phase 5 · Khóa Sát Thảm Đa Điểm Tựa trên cả `8` bài `Cơ lõi` (2026-12-25)
+
+- Toàn bộ `8` bài tựa sàn (`Dead Bug`, `Bird-Dog`, `Side Plank` hai bên, `Cầu mông`, `Plank cẳng tay`, `Mèo – Bò`, `Nghiêng chậu nằm ngửa`) đảm bảo mọi điểm chịu lực (mông, lưng, đầu, gối, mu bàn chân, bàn tay, đầu ngón tay và cẳng tay) đều chạm phẳng trực quan vào mặt thảm, không còn cảm giác hở lơ lửng; riêng `Plank kê chân` giữ đúng tiếp xúc bục 3D. Giữ nguyên nhãn giáo dục phi chẩn đoán và **Branch 5C OPEN**.
+
+- Tinh chỉnh bổ sung: đường đùi trước `Mèo – Bò` gọn tự nhiên khi cuộn hông (không bị đẩy vồng khỏi quần); `Plank cẳng tay` và `Plank kê chân` áp phẳng toàn bộ khuỷu, cẳng tay, cổ tay và lòng bàn tay xuống thảm (`PLANK_PLINTH_H = 0.1950`).

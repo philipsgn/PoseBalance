@@ -1039,3 +1039,17 @@ Dùng Uvicorn tại 127.0.0.1:8879 với DB thử và Python Playwright chạy t
 1. Đo định lượng điểm tiếp xúc sàn, độ sâu hạ ngực và góc khuỷu/cẳng tay/tay trên trước khi sửa; khóa assertion cứng trong `render_rehab60v1.py` và `render_gym60v1.py` và chạy `scratch/audit_goal4_proof.py` tạo ảnh zoom `goal4_fix_proof.jpg` để soi trực quan cả 4 lỗi trước khi render toàn bộ.
 2. Render tuần tự `27/27` clip qua `scratch/run_hA_all27.py` (`2,808.6 s`, exit `0`), xác nhận `cv2` `1280×720 · 60 fps` và dung lượng `13,241,837 B` (`12.63 MiB`).
 3. Đồng bộ `6` tài liệu lõi, chạy `scripts/build_gh_pages.py`, `scripts/verify_docs.py --stage all`, `git diff --check`, `pytest tests/test_web_api.py tests/test_atlas_motion.py -q` và kiểm toán Edge Playwright (`audit_hA_edge.py`). Chờ lệnh người dùng trước khi commit/push.
+
+### Phase 5 · Quy trình Hướng A3 Sửa `8` clip (2026-12-25)
+
+1. Đo `frozen_frames`/`memo collisions` trên `01-dead-bug.mp4`, kiểm tọa độ AC joint và `03a-side-plank` (`Rkn`/`Rft`/`Rarm`).
+2. Chạy `scratch/audit_hA3_proof.py` soi trực quan `hA3_fix_proof.jpg` (cầu cổ–cơ thang–vai ngoài ở `t=0.50`, `0` collision trên `01-dead-bug`, tiếp xúc phẳng `03a-side-plank`).
+3. Render tuần tự đúng `8` clip qua `scratch/run_hA3_8clips.py` (`1,020.3 s`, exit `0`), xác nhận `max_diff` `01-dead-bug` giảm `1.439 → 0.342`, đồng bộ `6` tài liệu lõi, chạy `build_gh_pages.py`, `verify_docs.py --stage all`, `git diff --check`, `pytest` và kiểm toán Edge trực tiếp (`audit_hA3_edge.py`). Chờ lệnh người dùng trước khi commit/push.
+
+### Phase 5 · Quy trình Khóa Sát Thảm Đa Điểm `seat_floor_contacts` (2026-12-25)
+
+1. Chạy `scratch/audit_floor_contacts.py` kiểm định cứng `<= 0.0025` trên cả 4 mốc `t = 0.00, 0.25, 0.50, 0.75` của `8` bài tựa sàn + giữ nguyên `plank-level` (`plinth_gap = -0.0000`) và soi ảnh cực cận `floor_contacts_proof.jpg`.
+2. Render tuần tự `8` clip qua `render_core60v5.py --clips 01-dead-bug ... 07-pelvic-tilt` (`947.7 s`, exit `0`), kiểm tra `cv2` `27/27` (`1280×720 · 60 fps`, `13,213,154 B`) và độ mượt `big_jumps = 0`.
+3. Đồng bộ `6` tài liệu lõi, chạy `build_gh_pages.py`, `verify_docs.py --stage all`, `git diff --check`, `pytest` và kiểm toán Edge Playwright (`audit_floor_edge.py`). Chờ lệnh người dùng trước khi commit/push.
+
+- Tinh chỉnh bổ sung (`05-plank`, `plank-level`, `06-cat-cow`): kiểm chứng `scratch/audit_catcow_plank.py` (`catcow_plank_proof.jpg`), render lại `3` clip (`210.5 s`, exit `0`), xác nhận `13,200,469 B` (`12.59 MiB`), chạy đủ cổng test và kiểm toán Edge (`core/12`, `core/13`).
