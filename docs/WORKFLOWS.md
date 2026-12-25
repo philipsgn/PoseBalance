@@ -1015,3 +1015,27 @@ Dùng Uvicorn tại 127.0.0.1:8879 với DB thử và Python Playwright chạy t
 1. Xác thực Base Mesh nguyên bản (`38989292ed2dd123`) bằng `assert np.array_equal` trong `exports/atlas_blender_archive/render_breath60v1.py`.
 2. Chạy `--proof-only` kiểm tra `belly_dZ`, `lat_dX`, `shoulder_max_dY = 0.00000` và soi `breath60v1_proof.jpg` đủ 6 pha (`4–2–6`).
 3. Render `2` cặp `.mp4` + `.webp` vào `web/static/assets/training/breath60v1/`, chạy `node --check`, `node tests/test_breath_timing.mjs`, `scripts/build_gh_pages.py`, `scripts/verify_docs.py --stage all`, `pytest tests/test_web_api.py tests/test_atlas_motion.py -q`, đo trực tiếp `dataset.renderMs` + chụp Edge (`#training/breath` và `#breathingRoom`) và `git diff --check`.
+
+### Phase 5 · Quy trình Batch 1 Thảm tập 3D & Cơ sinh học (2026-12-24)
+
+1. Kiểm tra trước hình học bằng `exports/atlas_blender_archive/studio_mat.py` (thể tích có dấu dương, `y_top = 0.0000`, `y_bot = -0.016`) và xác thực cứng Base Mesh gốc (`38989292ed2dd123`).
+2. Chạy `scratch/audit_batch1_proof.py` tạo `batch1_polish_proof.jpg` và `batch1_detail_zoom.jpg`, kiểm tra định lượng `fore_to_plinth = 90.00°`, `hum_to_torso = 45.00°`, `abd_foot_y > stance_knee_y`, `min_y = 0.0000` và soi ảnh trước khi render đầy đủ.
+3. Chạy `render_rehab60v1.py --moves 1 2 3 4`, `render_gym60v1.py --clips 01-pushup`, `render_core60v5.py --clips 08-childs-pose`, sau đó chạy `scripts/build_gh_pages.py`, `scripts/verify_docs.py --stage all`, `git diff --check`, `pytest tests/test_web_api.py tests/test_atlas_motion.py -q` và chụp Edge cho `6` bài đã cập nhật (`#training/balance/1..4`, `#training/gym/16`, `#training/core/15`). Chờ người dùng duyệt trước khi chạy Batch 2 (`21` clip còn lại) hoặc commit/push.
+
+### Phase 5 · Quy trình Batch 2 Đồng bộ Thảm tập 3D `27/27` clip (2026-12-24)
+
+1. Đo biên `(x, z)` thực tế của `21` clip còn lại và cao độ mũi chân `plank-level` (`0.2067`) qua `scratch/probe_batch2_bounds.py` trước khi định cỡ thảm và bục 3D vát cạnh.
+2. Chạy `scratch/audit_batch2_proof.py` tạo proof sheet 7×3 `batch2_mat_proof.jpg`, xác nhận `min_y = 0.0000`, `plank-level` `gap = -0.0000`, `breath` `sh_dY = 0.00000` và soi trực quan toàn bộ `21` clip trước khi render.
+3. Chạy tuần tự (tránh tranh chấp CPU/cache RAM) bằng `scratch/run_batch2_seq.py` kết hợp cache bit-exact trong `studio_mat.py`, sau đó chạy `scripts/build_gh_pages.py`, `scripts/verify_docs.py --stage all`, `git diff --check`, `pytest tests/test_web_api.py tests/test_atlas_motion.py -q` và chụp Edge kiểm toán đại diện cả 4 tab (`balance`, `gym`, `core`, `breath`). Chờ lệnh người dùng trước khi commit/push.
+
+### Phase 5 · Quy trình Hướng A Làm sạch Bóng, Cơ Đất Sét, Khuỷu Tay & Tab `Thở` (`27/27` clip, 2026-12-25)
+
+1. Chạy proof kiểm chứng trước khi render đầy đủ: `scratch/audit_hA_proof.py` (soi `hA_breath_proof.jpg`, `hA_quality_proof.jpg` — sửa xoắn nách `-97.88°` ở `02-arm-vw`, khâu kín nước 20 đỉnh viền mí mắt chung ở `render_breath60v1.py`, hạ lòng bàn tay lên đầu gối) và kiểm tra nhanh `8/8` clip gym (`scratch/hA_gym_proof.jpg`).
+2. Render tuần tự toàn bộ `27/27` clip `1280×720 · 60 fps` (tránh tranh chấp CPU Numba+libx264) qua `scratch/run_hA_all27.py` (`breath60v1` → `rehab60v1` → `gym60v1` → `core60v5`; do server restart giữa `02-bird-dog`, tiếp nối đúng `9` clip còn lại bằng `--clips 02-bird-dog ... 08-childs-pose`).
+3. Đối chiếu metadata `cv2` (`1280×720 · 60 fps`), dung lượng thực tế (`13,048,127 B` / `12.44 MiB`), đồng bộ `6` tài liệu lõi, chạy `scripts/build_gh_pages.py`, `scripts/verify_docs.py --stage all`, `git diff --check`, `pytest tests/test_web_api.py tests/test_atlas_motion.py -q` và chụp Edge trực tiếp các tab đại diện. Chờ lệnh người dùng trước khi commit/push.
+
+### Phase 5 · Quy trình Kiểm toán & Sửa gốc 4 lỗi Hình thể–Tiếp xúc (2026-12-25)
+
+1. Đo định lượng điểm tiếp xúc sàn, độ sâu hạ ngực và góc khuỷu/cẳng tay/tay trên trước khi sửa; khóa assertion cứng trong `render_rehab60v1.py` và `render_gym60v1.py` và chạy `scratch/audit_goal4_proof.py` tạo ảnh zoom `goal4_fix_proof.jpg` để soi trực quan cả 4 lỗi trước khi render toàn bộ.
+2. Render tuần tự `27/27` clip qua `scratch/run_hA_all27.py` (`2,808.6 s`, exit `0`), xác nhận `cv2` `1280×720 · 60 fps` và dung lượng `13,241,837 B` (`12.63 MiB`).
+3. Đồng bộ `6` tài liệu lõi, chạy `scripts/build_gh_pages.py`, `scripts/verify_docs.py --stage all`, `git diff --check`, `pytest tests/test_web_api.py tests/test_atlas_motion.py -q` và kiểm toán Edge Playwright (`audit_hA_edge.py`). Chờ lệnh người dùng trước khi commit/push.

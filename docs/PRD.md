@@ -226,3 +226,23 @@ Menu công cụ mở ở tab hiện tại. Dùng phím lên, xuống, Home hoặ
 
 - Tab `Thở` (`#breathGuide`) dùng nhân vật 3D ngồi xếp bằng trực quan (`Chính diện` / `Nhìn nghiêng`) đúng nhịp `4–2–6` không vẽ xương/phổi 2D gây rối mắt hay giật hình; ánh sáng ấm dịu chỉ phủ nhẹ vùng bụng–sườn dưới khi hít vào, vai giữ thư giãn.
 - Cửa sổ `Phòng thở` (`#breathingRoom`) đồng bộ nền sáng `#e8eceb`, bỏ hẳn lớp X-quang ngực 2D, giữ nguyên theo dõi nghiêng vai qua webcam, giọng Việt dẫn nhịp và cảnh báo dừng ngay khi đau/chóng mặt.
+
+### Phase 5 · Batch 1 Thảm tập 3D & Chuẩn hóa Tư thế Minh họa (2026-12-24)
+
+- Bổ sung mặt **thảm tập 3D vát cạnh** xám xô lì (`studio_mat.py`) làm điểm chạm trực quan cho `6` bài ưu tiên (`Dang tay`, `Tay V-W`, `Chống đẩy cao`, `Dang chân ngang`, `Hít đất tiêu chuẩn`, `Tư thế Em bé giãn lưng`) trước khi nhân rộng sang `21` bài còn lại ở Batch 2 (sau khi duyệt).
+- Chuẩn hóa hướng dẫn tư thế đúng chuẩn tập luyện: cẳng tay vuông góc `90°` với mặt chạm và cánh tay trên tạo góc `45°` so với thân ở cả hai bài hít đất; nâng biên độ `Dang chân ngang` vượt qua chiều cao đầu gối trụ (`64.8°`) kèm nhấn vùng mông nhỡ và dải sàn chậu–bụng dưới; làm gọn tỷ lệ tay–vai ở `Dang tay` / `Tay V-W`; và hiển thị rõ đường nét cơ vai–bả vai–cơ dựng sống ở `Tư thế Em bé giãn lưng`. Không dùng đơn vị `2D` bị cấm và không thay đổi `6` bài `REHAB24-6` phía server ở Tab 3.
+
+### Phase 5 · Batch 2 Đồng bộ Thảm tập 3D toàn nền tảng `27/27` bài (2026-12-24)
+
+- Nhân rộng **thảm tập 3D vát cạnh** xám xô lì lên toàn bộ **`21` bài/góc nhìn còn lại** ở cả 4 tab (`Tập phục hồi`: `Chùng chân`, `Squat`, `Trượt tay tường`; `Gym`: `Squat ôm tạ đơn` → `Chùng chân cầm tạ đơn` đối xứng 1:1; `Cơ lõi`: `Dead Bug`, `Bird-Dog`, `Side Plank` đối xứng 1:1, `Cầu mông`, `Plank`, `Plank kê chân` với bục 3D vát cạnh thật, `Mèo – Bò`, `Nghiêng chậu nằm ngửa`; `Thở`: `Chính diện`, `Nhìn nghiêng`).
+- Giữ nguyên 100% trải nghiệm giáo dục phi chẩn đoán, tỷ lệ vai–tay gọn cân đối trên mọi bài giơ tay cao, không dùng đơn vị `2D` bị cấm và không thay đổi `6` bài `REHAB24-6` phía server ở Tab 3.
+
+### Phase 5 · Hướng A Tinh chỉnh Độ chân thực Thị giác & Tab `Thở` Ngồi Thiền (2026-12-25)
+
+- Chuẩn hóa bóng tiếp xúc elip mềm gọn trong lòng thảm, nổi rõ đường nét bó cơ đất sét đồng bộ trên toàn bộ **`27/27` bài**, và khóa đúng hướng đóng–mở khớp khuỷu (không lật/xoắn khuỷu tay hay nách) ở cả `Tập phục hồi`, `Gym` và `Cơ lõi` (kể cả `Dead Bug` và `Bird-Dog`).
+- Nâng cấp tab `Thở` (`Chính diện` / `Nhìn nghiêng`) sang tư thế ngồi thiền xếp bằng gọn gàng: bàn tay 5 ngón đặt tự nhiên lên đầu gối, mí mắt khép hiền hòa, chuyển động nhịp nhàng theo chu kỳ `4–2–6` ở bụng–lồng ngực, vai–tay, đầu–cổ, cánh mũi và môi/hàm với ánh sáng ấm dịu hơn. Giữ nguyên nhãn giáo dục phi chẩn đoán, `6` bài `REHAB24-6` phía server ở Tab 3 và **Branch 5C OPEN**.
+
+### Phase 5 · Sửa 4 lỗi Hình thể–Tiếp xúc trên toàn bộ `27/27` bài (2026-12-25)
+
+- `Bird-Dog`, `Tư thế Em bé giãn lưng` và `Dead Bug` có điểm tựa tay/gối/ống chân/mu bàn chân/lưng bám sát mặt thảm (`02-bird-dog` hết treo chân sau, `08-childs-pose` cẳng chân và bàn tay đều chạm thảm, `01-dead-bug` lưng/chẩm tựa tự nhiên trên thảm).
+- Cả hai bài hít đất (`Chống đẩy cao`, `Hít đất tiêu chuẩn`) hạ ngực sâu hơn rõ rệt với cẳng tay vuông góc `90°`, tay trên gập `~86°–90°` và khép `45°` so với thân; vùng mông tròn đều tự nhiên khi gập hông sâu (hết góc nhọn/móp); và bóng tiếp xúc 3 lớp đậm vừa, gọn trong lòng thảm giúp người tập cảm nhận trọng lượng chân thực. Giữ nguyên nhãn giáo dục phi chẩn đoán và **Branch 5C OPEN**.

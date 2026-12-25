@@ -961,3 +961,42 @@ Edge headless với Uvicorn, giảm chuyển động và camera giả lập từ
   - `02-breath-side.mp4`: `720` frame, `129,379 B` (`webp`: `14,698 B`)
   - Tổng `2` MP4 `breath60v1`: `291,065 B` (`0.28 MiB`, nhẹ hơn tổng `10` WebP tĩnh `breath-*.webp`).
 - Không phát sinh số liệu ML/lâm sàng mới; không thay thế kiểm chứng người thật Branch 5C.
+
+### Phase 5 · Render Batch 1 Thảm tập 3D & Cơ sinh học (`6` clip, 2026-12-24)
+
+- Giữ nguyên **Base Mesh gốc** `GEO-body_male_realistic` (`(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`, `max_bone_err <= 3.33e-16`). Kết quả render `1280×720 · 60 fps`:
+  - `rehab60v1/01-arm-abduction.mp4`: `360` frame, `217,932 B` (`webp`: `14,062 B`, `min_y = 0.0000`)
+  - `rehab60v1/02-arm-vw.mp4`: `360` frame, `178,328 B` (`webp`: `12,854 B`, `min_y = 0.0000`)
+  - `rehab60v1/03-elevated-pushup.mp4`: `360` frame, `372,848 B` (`webp`: `19,500 B`, `fore_to_plinth = 90.00°`, `hum_to_torso = 45.00°`, `palm_min_y = 0.5203` trên bục `0.520`, `min_y = 0.0000`)
+  - `rehab60v1/04-leg-abduction.mp4`: `480` frame, `378,917 B` (`webp`: `14,756 B`, `abd_deg = 64.80°`, `abd_foot_y = 0.4616 > stance_knee_y = 0.4535`, `abd_ank_y = 0.5137`, `min_y = 0.0000`)
+  - `gym60v1/01-pushup.mp4`: `480` frame, `492,500 B` (`webp`: `17,926 B`, `ang = [6.5° → 14.0°]`, `fore_from_vert = 0.00°`, `hum_to_torso = 45.00°`, `raw_wrap_MAD = 0.0022`, `min_y = 0.0000`)
+  - `core60v4/08-childs-pose.mp4`: `480` frame, `227,922 B` (`webp`: `17,348 B`, `raw_wrap_MAD = 0.0007`, `min_y = 0.0000`)
+- Tổng MP4 sau Batch 1: `rehab60v1` (`7` clip) `2,119,931 B` (`2.02 MiB`); `gym60v1` (`8` clip) `2,575,600 B` (`2.46 MiB`); `core60v4` (`10` clip cá lẻ) `4,806,615 B` (`4.58 MiB`). Không phát sinh số liệu ML/lâm sàng mới; không thay thế Branch 5C.
+
+### Phase 5 · Render Batch 2 Thảm tập 3D toàn bộ `21` clip còn lại (`27/27`, 2026-12-24)
+
+- Giữ nguyên **Base Mesh gốc** `GEO-body_male_realistic` (`(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`, `min_y = 0.0000`, `plank-level` `toes_min_y = 0.2067` vs `plinth_h = 0.2067` `gap = -0.0000`, `breath` `shoulder_max_dY = 0.00000`, chạy tuần tự hoàn tất `2,584.5 s` CPU):
+  - `breath60v1` (`2`): `01-breath-front` `165,140 B` (`webp`: `18,768 B`), `02-breath-side` `138,476 B` (`webp`: `17,008 B`) → **`303,616 B`** (`0.29 MiB`).
+  - `rehab60v1` (`3` mới, `7` tổng): `05-leg-lunge` `562,061 B`, `06-squat` `396,998 B`, `10-wall-slide` `179,115 B` → **`2,286,199 B`** (`2.18 MiB`).
+  - `gym60v1` (`7` mới, `8` tổng): `02-goblet-squat` `412,114 B`, `03-dumbbell-row` `327,473 B`, `04-overhead-press` `279,881 B`, `05-dumbbell-rdl` `395,461 B`, `06-lateral-raise` `276,344 B`, `07a-dumbbell-lunge` `411,011 B`, `07b-dumbbell-lunge` `408,272 B` → **`3,003,056 B`** (`2.86 MiB`).
+  - `core60v4` (`9` mới, `10` cá lẻ tổng): `01-dead-bug` `731,780 B` (`960f`), `02-bird-dog` `863,468 B` (`960f`), `03a-side-plank` `709,991 B`, `03b-side-plank` `705,268 B`, `04-bridge` `385,199 B`, `05-plank` `94,376 B`, `plank-level` `94,726 B`, `06-cat-cow` `566,808 B`, `07-pelvic-tilt` `209,517 B` → **`4,589,055 B`** (`4.38 MiB`).
+- **Tổng `27/27` MP4 cá lẻ sau Batch 2:** **`10,181,926 B`** (`9.71 MiB`). Không phát sinh số liệu ML/lâm sàng mới; không thay thế kiểm chứng người thật Branch 5C.
+
+### Phase 5 · Render Hướng A toàn bộ `27/27` clip (`1280×720 · 60 fps`, 2026-12-25)
+
+- Giữ nguyên **Base Mesh gốc** `GEO-body_male_realistic` (`(10582, 3)` đỉnh, SHA-256 prefix `38989292ed2dd123`, kiểm tra `cv2` toàn bộ `27/27` file đạt `1280×720 · 60 fps`, `min_y = 0.0000`, `max_bone_err <= 5.55e-16`, `breath` `head_dY = +0.0158`, `nose_flare_dX = +0.00034`, `x = [-0.346, 0.345]`):
+  - `breath60v1` (`2` clip, `720f`): `01-breath-front` `422,921 B` (`webp`: `19,698 B`), `02-breath-side` `477,675 B` (`webp`: `19,270 B`) → **`900,596 B`** (`0.86 MiB`, webp `38,968 B`).
+  - `rehab60v1` (`7` clip): `01-arm-abduction` `266,590 B`, `02-arm-vw` `217,510 B`, `03-elevated-pushup` `471,154 B`, `04-leg-abduction` `455,989 B`, `05-leg-lunge` `692,211 B`, `06-squat` `512,212 B`, `10-wall-slide` `216,135 B` → **`2,831,801 B`** (`2.70 MiB`, webp `115,734 B`).
+  - `gym60v1` (`8` clip): `01-pushup` `607,171 B`, `02-goblet-squat` `556,055 B`, `03-dumbbell-row` `425,157 B`, `04-overhead-press` `360,992 B`, `05-dumbbell-rdl` `512,448 B`, `06-lateral-raise` `336,318 B`, `07a-dumbbell-lunge` `523,220 B`, `07b-dumbbell-lunge` `514,547 B` → **`3,835,908 B`** (`3.66 MiB`, webp `122,056 B`).
+  - `core60v4` (`10` clip cá lẻ): `01-dead-bug` `906,701 B` (`960f`), `02-bird-dog` `928,194 B` (`960f`), `03a-side-plank` `879,252 B`, `03b-side-plank` `878,272 B`, `04-bridge` `448,550 B`, `05-plank` `113,703 B`, `plank-level` `114,888 B`, `06-cat-cow` `726,056 B`, `07-pelvic-tilt` `256,112 B`, `08-childs-pose` `228,094 B` → **`5,479,822 B`** (`5.23 MiB`, webp `220,546 B`).
+- **Tổng `27/27` MP4 cá lẻ sau Hướng A:** **`13,048,127 B`** (`12.44 MiB`), tổng webp poster `497,304 B`. Không phát sinh số liệu ML/lâm sàng mới; giữ nguyên **Branch 5C OPEN**.
+
+### Phase 5 · Kiểm toán Định lượng & Render lại `27/27` clip sau Sửa 4 lỗi (2026-12-25)
+
+- Kiểm chứng cứng **Base Mesh gốc** (`(10582, 3)` đỉnh, SHA-256 `38989292ed2dd123`, `cv2` 27/27 file `1280×720 · 60 fps`, `min_y = 0.0000`, `max_bone_err <= 5.55e-16`, `2,808.6 s` tuần tự):
+  - `02-bird-dog` (`t=0.25/0.75`): `sup_hand = 0.0000`, `sup_foot = 0.0018`, `sup_knee = 0.0115–0.0117` (trước sửa: `L_knee = 0.1364`, `L_foot = 0.2026`).
+  - `08-childs-pose` (`t=0.50`): `shin = 0.0011`, `foot = 0.0021`, `hand = 0.0016` (trước sửa: `shin = 0.0237`, `foot = 0.0186`).
+  - `01-dead-bug` (`t=0.25`): `back = 0.0000`, `head = 0.0197`, `glute = 0.0118` (trước sửa: `head = 0.0550`).
+  - `03-elevated-pushup` (`t=0.50`): `elbow_int = 90.29°`, `fore_from_vert = 0.00°`, `hum_to_torso = 45.00°`, `chest_gap = 0.0634` (trước sửa: `0.1415`), `palm_gap = 0.0024`.
+  - `01-pushup` (`t=0.50`): `elbow_int = 86.28°`, `fore_from_vert = 0.00°`, `hum_to_torso = 45.00°`, `chest_gap = 0.1111` (trước sửa: `0.1626`), `palm_gap = 0.0002`.
+- **Dung lượng `27/27` MP4 cá lẻ sau sửa 4 lỗi:** `rehab60v1` (`7`) `2,889,638 B` (`2.76 MiB`, webp `114,562 B`); `core60v4` (`10`) `5,562,472 B` (`5.30 MiB`, webp `221,452 B`); `gym60v1` (`8`) `3,885,637 B` (`3.71 MiB`, webp `123,132 B`); `breath60v1` (`2`) `904,090 B` (`0.86 MiB`, webp `39,450 B`) → **`13,241,837 B` (`12.63 MiB`)**, webp `498,596 B`. Không phát sinh số liệu ML/lâm sàng mới; giữ nguyên **Branch 5C OPEN**.
