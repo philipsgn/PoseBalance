@@ -1161,3 +1161,34 @@ Kiểm tra nhất quán phạm vi phim giữa Tab 2, Advisor, PDF và Tab 3 bằ
 - **Tổng `27/27` MP4 cá lẻ mới:** `rehab60v1` `2,887,160 B` (`7`), `core60v4` `5,536,501 B` (`10`), `gym60v1` `3,885,403 B` (`8`), `breath60v1` `904,090 B` (`2`) → **`13,213,154 B` (`12.60 MiB`)**, webp `497,374 B`. Chưa commit/push — chờ lệnh xác nhận từ người dùng.
 
 - Tinh chỉnh bổ sung `06-cat-cow` (hết vồng đùi trước) + `05-plank`/`plank-level` (phẳng khuỷu/cẳng tay/cổ tay/lòng bàn tay, `PLANK_PLINTH_H = 0.1950`). **Tổng `27/27` MP4 cá lẻ hiện hành:** `rehab60v1` `2,887,160 B`, `core60v4` `5,523,816 B`, `gym60v1` `3,885,403 B`, `breath60v1` `904,090 B` → **`13,200,469 B` (`12.59 MiB`)**, webp `495,504 B`. Chưa commit/push.
+
+### Phase 5 · Hướng A4 Nhịp Xương Đòn–Bả Vai & Cầu Khớp AC (`5` clip nâng tay, 2026-12-25)
+
+- Hoàn tất **Hướng A4** trên **Base Mesh gốc 100%** (`38989292ed2dd123`): `blend_trapezius_deltoid()` hai chiều + `scapula_rhythm=True` + `WEIGHTS_ELEV_ARM` cho `01-arm-abduction`, `02-arm-vw`, `10-wall-slide`, `04-overhead-press`, `06-lateral-raise` (`01-arm-abduction t=0.50` `-0.029 → +0.0000`, `t=0.25` `-0.0073 → -0.0011`, `02-arm-vw` `-0.0334 → -0.0054`, `10-wall-slide` `-0.0351 → -0.0079`, `04-overhead-press` `-0.0316 → -0.0043`, A-pose `+0.0000` giữ nguyên).
+- **Tổng `27/27` MP4 cá lẻ hiện hành:** `rehab60v1` `2,890,564 B` (`2.76 MiB`), `core60v4` `5,523,816 B` (`5.27 MiB`), `gym60v1` `3,885,710 B` (`3.71 MiB`), `breath60v1` `904,090 B` (`0.86 MiB`) → **`13,204,180 B` (`12.59 MiB`)**, webp **`495,316 B`**. Chưa commit/push — chờ lệnh xác nhận từ người dùng.
+
+### Phase 0–9 Audit Snapshot & Portal `hud19` Design Lock (2026-12-25)
+
+| Giai đoạn | Trạng thái | Ghi chú kiểm chứng |
+| :--- | :--- | :--- |
+| **Phase 0** (Docs, EDA, Frozen Splits) | `CLOSED` | 6 tài liệu cốt lõi, split khóa cứng `745/748`, `481/128`, LOSO/Cross-View |
+| **Phase 1** (Shared Vision Core · Gate B) | `CLOSED` | `MediaPipe full_max640_p1` |
+| **Phase 2** (Tab 1 Posture & Gait · Gate A) | `CLOSED` | Headline `A2 TEST 0.8340` |
+| **Phase 3** (Tab 2 X-Ray Cobb & PII · Gate C) | `CLOSED` | `HRNet-W18 FP32`, `MAE 6.9357°`, `p90 |AE| = 14.15°`, `3/3` lần `p95 <= 1,000 ms/image` |
+| **Phase 4** (Tab 3 REHAB24-6 Coach · FT-1) | `CLOSED` | `6/6` khóa nguồn FT-1 nguyên vẹn |
+| **Phase 5** (Web Platform & 3D Atlas) | `ACTIVE` | `27/27` clip `1280×720 · 60 fps` (`13,204,180 B`, Base Mesh `38989292ed2dd123`), Hướng A4 AC-joint DONE; **Portal `hud19b` Zero-Motion `VERIFIED`** (`snapType=none`, `barBlur=none`, `discAnim=none`, `CONSOLE_ERRORS=0`); **Branch 5C `OPEN`** (`n=1`) |
+| **Phase 6** (Academy & Core Mobility) | `EXIT_GATE_PASSED` | Commit `dac8aa5`, `breath_360.webm`, `posture_levels.webm`, Pages `_site/` |
+| **Phase 7** (AI Finetune & Calibration v2) | `IN_PROGRESS` | `7d` = `HOLD_VERIFIED` (giữ `B0 + FT-1`, không nâng cấp model) |
+| **Phase 8** (Clinical IRB / Volunteers) | `PLANNED / UNVERIFIED` | Chưa thực hiện |
+| **Phase 9** (Cloud Deploy & Observability) | `PLANNED / UNVERIFIED` | Chưa thực hiện |
+
+- **Trạng thái `hud19b` (Hướng B Zero-Motion):** đã tối ưu cuộn FPS tối đa (gỡ `scroll-snap`, `backdrop-filter: blur`, infinite animation, `pointermove` 3D tilt/spotlight; `IntersectionObserver` cho `topHUD` nền đặc theo section), kiểm định Edge (`1280×800` & `375×812`, `CONSOLE_ERRORS=0`, `overflowX=0`, `quickNums=0`). Chưa commit/push.
+- **Trạng thái `hud20` (`#secExplore` Clinical Frosted Obsidian Glass — Hướng 1):** đã đổi tiêu đề `Cột sống chịu tải ra sao?`, thêm mục đích `SHD_norm / PHD_norm / Trunk Tilt` cho 4 góc máy, thẻ kính mờ `.study-card` (`CHỊU TẢI` / `CỘT SỐNG` + 2 nút hành động), cyan pill `68 mốc`, ẩn `#academySpine`. Edge audit `HUD20_EDGE_AUDIT_OK`, `CONSOLE_ERRORS=0`, `media=350×350`, `paceBottom=798`, `subnavBottom=790`, `overflowX=0`. Chưa commit/push.
+- **Trạng thái `hud21` (Tách Giải phẫu & Tự Kiểm Tra):** `#secExplore` mở thẳng cơ cột sống thuần (`region6.webp`, ẩn `.angles`/`.orbit`), `4` tư thế đứng/cúi chuyển sang tab `4 Tư thế tự kiểm tra` trên `#secDemo` (`2×2` + CTA Webcam). Edge audit `HUD21_EDGE_AUDIT_OK`, `CONSOLE_ERRORS=0`, `ctaBottom=704`, `subnavBottom=790`, `overflowX=0`. Chưa commit/push.
+- **Trạng thái `hud22` (`#secDemo` 2 Cột · 1 Nhân vật 3D Tự Xoay & Cúi Liên Tục — Hướng 1):** render `selfcheck-4step.mp4` (`720×840 @ 60 fps`, `960 frames`, `778,104 B`, `webp=16,266 B`, `min_y=0.0000`, `big_jumps=0`, Base Mesh `38989292ed2dd123`), đồng bộ thời gian thực với 4 bước bên phải (`SHD_norm / PHD_norm / Trunk Tilt`, `70°–115°`), `IntersectionObserver`, `Tạm dừng`/`0.5×`, `prefers-reduced-motion`, allowlist Pages + `pytest`. Edge audit `HUD22_EDGE_AUDIT_OK`, `CONSOLE_ERRORS=0`, `overflowX=0`, `minBtnH=44`, `barBlur=none`, `snapType=none`. Chưa commit/push.
+- **Trạng thái `hud23` (Seek tức thì + Nền phẳng `#f2f8f5` + Kính lỏng 2027):** đổi `preload="auto"`, thêm `pendingSeek`/`loadedmetadata`/`canplay` + gọi `video.play()` trực tiếp trong click để cả 4 bước luôn di chuyển ngay; bump `?v=20261225_hud23` / `?v=astra-hud23`; tắt radial `::before`, tối giản chữ/spacing, bỏ mốc `0–3s` và tạo thẻ kính lỏng 2027 (`barBlur=none`, `snapType=none`). Chưa commit/push.
+- **Trạng thái `hud24` (`#secDemo` Bento 3 Cột Kính Lỏng 2027):** gỡ tab ẩn, đưa `3 Công cụ AI` (`tab1..tab3`) ra cột phải ngoài cùng song song cùng nhân vật 3D & 4 bước tự kiểm tra (`?v=20261225_hud24`, `?v=astra-hud24`, responsive `3 → 2 → 1` cột). Chưa commit/push.
+- **Trạng thái `hud25` (`#secDemo` Kính Mỏng Trong Suốt):** chuyển `.selfcheck-rail`, `.tools-rail`, thẻ bước/công cụ và thanh điều khiển từ nền trắng đặc sang kính mờ trong nhẹ (`rgba(255,255,255,0.22..0.36)`, viền `rgba(14,51,59,0.06..0.09)`), bỏ đường kẻ ngang dư, giữ `barBlur=none`, `snapType=none` (`?v=20261225_hud25`). Chưa commit/push.
+- **Trạng thái `hud26` (`#secDemo` Bóng Kính VisionOS):** gỡ hộp lồng hộp, ánh bóng kính chéo + viền specular kép, sát khoảng cách dưới kicker, nút emerald bóng lỏng (`margin-top: auto`), giữ nền phẳng `#f2f8f5`, `barBlur=none`, `snapType=none` (`?v=20261225_hud26`). Chưa commit/push.
+- **Trạng thái `hud27` (`#secDemo` Clinical Bio-Tech Light 1:1:1 + Motion Quay Tới/Lui):** transcode `selfcheck-4step.mp4` `-g 4 -bf 0` (`2,477,517 B`), tắt auto-play & bỏ nút `Tạm dừng`/`0.5×`, thêm 4 chấm trạng thái tối giản, xoay tới/lui mượt (`rAF` + `playbackRate=1.65`) khi bấm từng bước, đưa 3 cột bằng nhau `1:1:1` sát đỉnh header trên nền `#f4faf8` (`?v=20261226_hud27`, `?v=astra-hud27`). Chưa commit/push.
+- **Trạng thái `hud28` (`#secDemo` Tối Giản Không Khung + Điểm Gradient Teal–Cyan):** bỏ hết 3 khung hộp bao ngoài trên nền phẳng `#f2f8f5`, gỡ double `padding-top` (`clamp(20px, 2.8svh, 30px)` sát header), 4 điểm nhấn gradient (vạch dọc mảnh, chấm 3D, thẻ bước active, CTA Webcam, `?v=20261226_hud28`). Chưa commit/push.

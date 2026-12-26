@@ -3,6 +3,12 @@ import {regions} from "./anatomy.js?v=20261222_m96";
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const views = ["Chính diện", "Sau lưng", "Nghiêng", "Cúi 90°"];
 const stills = ["front","back","side","bend"];
+const angleCues = [
+  "Bước 1 · Soi chênh vai (SHD_norm), mào chậu (PHD_norm) & độ nghiêng thân",
+  "Bước 2 · Soi 2 xương bả vai, tam giác eo–tay & rãnh sống lưng",
+  "Bước 3 · Soi trục tai–vai–hông, đầu nhô trước & độ võng lưng",
+  "Bước 4 · Soi độ cong trục lưng khi gập 70°–115° (tránh che khuất 2D)",
+];
 const buttons = list => list.map((v,i)=>'<button type="button" data-index="'+i+'">'+v+'</button>').join("");
 const asset = name => new URL("./assets/atlas_m9/"+name+"?v=20261222_m96",import.meta.url).href;
 
@@ -155,10 +161,8 @@ export function mountPlate(host, training = false) {
     const activeClip = clip();
     poster.src=activeClip?clipUrl(activeClip,".webp"):asset(key+".webp");
     credit.hidden=!branch;
-    if(!branch)$(".pace").textContent=training?"Minh họa chuyển động · "+catalog[move][0]:"Minh họa tư thế · PoseBalance";
-    if(!training)note.textContent=angle===3?
-      "Quan sát hai bên lưng khi cúi. Hình này không đo độ gồ hay góc Cobb.":
-      "So hai bên cơ thể từ nhiều góc. Webcam không đo được góc Cobb.";
+    if(!branch)$(".pace").textContent=training?"Minh họa chuyển động · "+catalog[move][0]:angleCues[angle];
+    if(!training)note.textContent="Chọn từng vùng để xem nhóm cơ bám quanh cột sống, vai trò giữ trục và bài tập bảo vệ tương ứng.";
     if (training && move===12) $(".pace").textContent = angle ? "Kê chân trên bục · thân ngang" : "Trên sàn · thân thẳng, nghiêng nhẹ";
     status.textContent="";
     controls();
@@ -241,10 +245,13 @@ export function mountPlate(host, training = false) {
   reduce.addEventListener("change",()=>{if(reduce.matches){playing=false;resting=false;unload();controls()}});
   if(!training){
     start(0);
+    $(".angles").hidden=true;
+    $(".orbit").hidden=true;
 
     const panel=document.querySelector("#atlasRegions"),branches=document.querySelector("#atlasBranches");
     const link=document.querySelector("#atlasLink"),info=document.querySelector("#atlasInfo");
     panel.innerHTML=buttons(regions.map(r=>r[0]));
+    [...panel.children].forEach((b,k)=>{if(regions[k][1]===null)b.dataset.kind="xray"});
     function showRegion(i,preview){
       const [,id,tip,items]=regions[i];
       [...panel.children].forEach((b,k)=>b.setAttribute("aria-pressed",k===i));
@@ -253,10 +260,12 @@ export function mountPlate(host, training = false) {
       function choose(j,show){
         const [tag,name,fibre,cue,view]=items[j];
         [...branches.children].forEach((b,k)=>b.setAttribute("aria-pressed",j===k));
-        info.innerHTML="<p><strong>"+fibre+"</strong> · "+cue+"</p><p>"+tip+"</p>";
+        info.innerHTML=
+          "<div class=\"atlas-row\"><span class=\"atlas-kicker\">Chịu tải</span><p><strong>"+fibre+"</strong> · "+cue+"</p></div>"+
+          "<div class=\"atlas-row\"><span class=\"atlas-kicker\">Cột sống</span><p>"+tip+"</p></div>";
         if(!show)return;
         unload();playing=false;resting=false;branch="region"+tag;angle=0;at=0;adjust.hidden=true;
-        $(".pace").textContent=name+" · ";
+        $(".pace").textContent=name+" · "+fibre;
         picture();
       }
       choose(0,preview);
@@ -265,7 +274,7 @@ export function mountPlate(host, training = false) {
       link.href=id===null?"#spine":"#training/"+(!id?"breath":(id===10||id>=16)?"gym":id>6?"core":"balance")+(id?"/"+id:"");
     }
     panel.onclick=e=>{if(e.target.matches("button"))showRegion(+e.target.dataset.index,true)};
-    showRegion(0,false);
+    showRegion(0,true);
   }
   return start;
 }

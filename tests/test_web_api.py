@@ -726,6 +726,7 @@ def test_breath_360_video_loop_and_pages_bundle(tmp_path: Path) -> None:
         | {site / rehab / f"{name}.mp4" for name in rehab_clips}
         | {site / gym / f"{name}.mp4" for name in gym_clips}
         | {site / breath / f"{name}.mp4" for name in breath_clips}
+        | {site / "assets/atlas_m9/selfcheck-4step.mp4"}
     )
     for name in clips:
         rel = core / f"{name}.mp4"

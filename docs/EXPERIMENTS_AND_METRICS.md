@@ -1019,3 +1019,13 @@ Edge headless với Uvicorn, giảm chuyển động và camera giả lập từ
 - **Tổng `27/27` MP4 cá lẻ sau khóa sàn:** `rehab60v1` `2,887,160 B` (`2.75 MiB`), `core60v4` `5,536,501 B` (`5.28 MiB`), `gym60v1` `3,885,403 B` (`3.71 MiB`), `breath60v1` `904,090 B` (`0.86 MiB`) → **`13,213,154 B` (`12.60 MiB`)**, webp `497,374 B`. Không phát sinh số liệu ML/lâm sàng mới; giữ nguyên **Branch 5C OPEN**.
 
 - Tinh chỉnh `05-plank` (`112,455 B`, `elbow = 0.0033`, `Lh = 0.0001`, `Rh/Lf/Rf = 0.0000`), `plank-level` (`116,335 B`, `PLANK_PLINTH_H = 0.1950`, `gap = 0.0000`) và `06-cat-cow` (`650,154 B`, `pelv_w` loại `leg`). **Tổng `27/27` MP4 cá lẻ hiện hành:** `rehab60v1` `2,887,160 B` (`2.75 MiB`), `core60v4` `5,523,816 B` (`5.27 MiB`), `gym60v1` `3,885,403 B` (`3.71 MiB`), `breath60v1` `904,090 B` (`0.86 MiB`) → **`13,200,469 B` (`12.59 MiB`)**, webp `495,504 B`.
+
+### Phase 5 · Hướng A4 Kiểm Định Mặt Cắt Khớp AC (`5` clip nâng tay, 2026-12-25)
+
+- Đo độ sâu rãnh AC (`min_valley` so với đường nối tuyến tính `rest_x=0.12 → 0.22`) trên **Base Mesh gốc** (`38989292ed2dd123`):
+  - `01-arm-abduction t=0.0` (`elev_deg = 10.09°`): `+0.0000` (A-pose giữ nguyên `100%`).
+  - `01-arm-abduction t=0.25`: `-0.0011` (từ `-0.0073`); `t=0.50`: **`+0.0000`** (từ **`-0.029`**).
+  - `06-lateral-raise t=0.0 / t=0.50`: `+0.0000 / +0.0000` (`err = 4.44e-16`, `raw_wrap_MAD = 0.0008`).
+  - `02-arm-vw t=0.50`: `-0.0054` (từ `-0.0334`); `10-wall-slide t=0.50`: `-0.0079` (từ `-0.0351`); `04-overhead-press t=0.50`: `-0.0043` (từ `-0.0316`, `mid_bicep_W_sh_min = 0.9989`, `err = 5.00e-16`, `raw_wrap_MAD = 0.0007`).
+- Kiểm tra `cv2` `1280×720 · 60 fps`, `big_jumps = 0`: `01-arm-abduction` `272,624 B` (`max=0.378`, `wrap=0.132`), `02-arm-vw` `215,746 B` (`max=0.165`, `wrap=0.111`), `10-wall-slide` `213,481 B` (`max=0.162`, `wrap=0.121`), `04-overhead-press` `356,624 B` (`max=0.120`, `wrap=0.117`), `06-lateral-raise` `340,939 B` (`max=0.176`, `wrap=0.135`).
+- **Tổng `27/27` MP4 cá lẻ sau Hướng A4:** `rehab60v1` `2,890,564 B` (`2.76 MiB`, webp `114,250 B`), `core60v4` `5,523,816 B` (`5.27 MiB`, webp `218,768 B`), `gym60v1` `3,885,710 B` (`3.71 MiB`, webp `122,848 B`), `breath60v1` `904,090 B` (`0.86 MiB`, webp `39,450 B`) → **`13,204,180 B` (`12.59 MiB`)**, webp **`495,316 B`**. Không phát sinh số liệu ML/lâm sàng mới; giữ nguyên **Branch 5C OPEN**.

@@ -4307,28 +4307,50 @@ function initPortalHud() {
   window.addEventListener("resize", syncActiveIndicator, { passive: true });
   document.fonts?.ready?.then(syncActiveIndicator);
 
-  // Adaptive ink color while keeping the topHUD 100% transparent over every section.
-  const darkSections = Array.from(document.querySelectorAll("#secExplore, #academy"));
-  let darkRaf = null;
-  const updateContrast = () => {
-    darkRaf = null;
+  // Static section-adaptive topHUD surface via IntersectionObserver (0 scroll layout thrash).
+  const surfaceSections = Array.from(document.querySelectorAll("#portalView > [data-hud-surface]"));
+  const applySurface = (surface) => {
     if (portal.classList.contains("is-hidden")) {
       bar.classList.remove("on-dark");
+      delete bar.dataset.hudSurface;
       return;
     }
-    const midY = Math.max(24, bar.getBoundingClientRect().height * 0.5 + bar.getBoundingClientRect().top);
-    const overDark = darkSections.some((sec) => {
+    const next = surface || "daylight";
+    bar.dataset.hudSurface = next;
+    bar.classList.toggle("on-dark", next === "obsidian");
+  };
+  const syncInitialSurface = () => {
+    if (portal.classList.contains("is-hidden")) {
+      applySurface(null);
+      return;
+    }
+    const barRect = bar.getBoundingClientRect();
+    const probeY = Math.min(window.innerHeight * 0.35, barRect.bottom + 42);
+    let activeSurface = "daylight";
+    for (const sec of surfaceSections) {
       const r = sec.getBoundingClientRect();
-      return r.top <= midY && r.bottom >= midY;
-    });
-    bar.classList.toggle("on-dark", overDark);
+      if (r.top <= probeY && r.bottom >= probeY) {
+        activeSurface = sec.dataset.hudSurface || "daylight";
+        break;
+      }
+    }
+    applySurface(activeSurface);
   };
-  const scheduleContrast = () => {
-    if (darkRaf === null) darkRaf = requestAnimationFrame(updateContrast);
-  };
-  window.addEventListener("scroll", scheduleContrast, { passive: true });
-  window.addEventListener("resize", scheduleContrast, { passive: true });
-  updateContrast();
+  if ("IntersectionObserver" in window && surfaceSections.length) {
+    const surfaceIo = new IntersectionObserver((entries) => {
+      if (portal.classList.contains("is-hidden")) {
+        applySurface(null);
+        return;
+      }
+      const visible = entries.filter((e) => e.isIntersecting);
+      if (!visible.length) return;
+      visible.sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+      applySurface(visible[0].target.dataset.hudSurface || "daylight");
+    }, { rootMargin: "-14% 0px -78% 0px", threshold: 0 });
+    surfaceSections.forEach((sec) => surfaceIo.observe(sec));
+  }
+  window.addEventListener("resize", syncInitialSurface, { passive: true });
+  syncInitialSurface();
 }
 initPortalHud();
 
@@ -4382,17 +4404,6 @@ function initChapterRailAndSpotlight() {
     sections.forEach(sec => io.observe(sec));
   }
   setActive(0);
-
-  // Specular cursor spotlight (desktop pointer devices only, zero touch/motion overhead)
-  if (!reduce.matches && window.matchMedia("(pointer: fine)").matches) {
-    portal.addEventListener("pointermove", (e) => {
-      const card = e.target.closest?.("#secNews .news-item, #secDemo .quick-row");
-      if (!card) return;
-      const r = card.getBoundingClientRect();
-      card.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`);
-      card.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`);
-    }, { passive: true });
-  }
 }
 initChapterRailAndSpotlight();
 
@@ -4414,6 +4425,180 @@ function initCommunityTabs() {
   tabNews.addEventListener("click", () => activate("news"));
 }
 initCommunityTabs();
+
+function initDemoDeckTabs() {
+  const secDemo = $("#secDemo");
+  const video = $("#selfcheckVideo");
+  const poseLbl = $("#lblSelfcheckPose");
+  const stepBtns = $$("#secDemo .selfcheck-step");
+  const dotBtns = $$("#secDemo .selfcheck-dot");
+  if (!secDemo && !video) return;
+
+  const TARGETS = [0.6, 5.2, 8.6, 12.5];
+  const LABELS = ["Chính diện", "Sau lưng", "Nghiêng", "Cúi 90°"];
+  const SPEED = 1.65;
+  const WRAP_END = 15.94;
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+
+  let activeStep = 0;
+  let rafId = 0;
+  let animToken = 0;
+  let pendingStep = null;
+
+  const cancelAnim = () => {
+    animToken += 1;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  };
+
+  const setActiveUi = (idx) => {
+    activeStep = idx;
+    stepBtns.forEach((btn, i) => {
+      if (i === idx) btn.setAttribute("aria-current", "step");
+      else btn.removeAttribute("aria-current");
+    });
+    dotBtns.forEach((dot, i) => {
+      dot.setAttribute("aria-selected", String(i === idx));
+    });
+    if (poseLbl && LABELS[idx]) poseLbl.textContent = LABELS[idx];
+  };
+
+  const clampPose = (t) => {
+    if (!video) return;
+    try {
+      video.pause();
+      video.currentTime = t;
+    } catch (_) {
+      // Ignore before metadata ready
+    }
+  };
+
+  const animateToStep = (targetIdx) => {
+    const idx = Math.max(0, Math.min(TARGETS.length - 1, Number(targetIdx)));
+    const target = TARGETS[idx];
+    cancelAnim();
+    setActiveUi(idx);
+    if (!video) return;
+
+    if (reducedMotion) {
+      pendingStep = null;
+      clampPose(target);
+      return;
+    }
+
+    if (video.readyState < 1) {
+      pendingStep = idx;
+      video.load();
+      return;
+    }
+
+    pendingStep = null;
+    const curStart = Number.isFinite(video.currentTime) ? video.currentTime : TARGETS[0];
+    if (Math.abs(target - curStart) < 0.08) {
+      clampPose(target);
+      return;
+    }
+
+    const token = animToken;
+
+    // Wrap-forward naturally from Cúi 90° -> Chính diện (unroll + turn back through 15.96s -> 0.6s)
+    if (curStart >= 11.0 && idx === 0) {
+      let wrapped = false;
+      video.playbackRate = SPEED;
+      const p = video.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+      const tickWrap = () => {
+        if (token !== animToken) return;
+        const ct = video.currentTime;
+        if (!wrapped && (ct >= WRAP_END || video.ended)) {
+          wrapped = true;
+          try {
+            video.currentTime = 0.0;
+          } catch (_) {
+            clampPose(target);
+            return;
+          }
+          const p2 = video.play();
+          if (p2 && typeof p2.catch === "function") p2.catch(() => {});
+        } else if (wrapped && ct >= target - 0.03) {
+          clampPose(target);
+          return;
+        }
+        rafId = requestAnimationFrame(tickWrap);
+      };
+      rafId = requestAnimationFrame(tickWrap);
+      return;
+    }
+
+    // Smooth forward playback to target posture
+    if (target > curStart) {
+      video.playbackRate = SPEED;
+      const p = video.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+      const tickFwd = () => {
+        if (token !== animToken) return;
+        if (video.currentTime >= target - 0.03 || video.ended) {
+          clampPose(target);
+          return;
+        }
+        rafId = requestAnimationFrame(tickFwd);
+      };
+      rafId = requestAnimationFrame(tickFwd);
+      return;
+    }
+
+    // Smooth reverse scrub (quay lui) using rAF & keyframe-dense video
+    video.pause();
+    let virtTime = curStart;
+    let lastTs = performance.now();
+    const tickRev = (now) => {
+      if (token !== animToken) return;
+      const dt = Math.min(0.05, Math.max(0.0, (now - lastTs) / 1000));
+      lastTs = now;
+      virtTime = Math.max(target, virtTime - dt * SPEED);
+      if (virtTime <= target + 0.03) {
+        clampPose(target);
+        return;
+      }
+      if (!video.seeking) {
+        try {
+          video.currentTime = virtTime;
+        } catch (_) {
+          clampPose(target);
+          return;
+        }
+      }
+      rafId = requestAnimationFrame(tickRev);
+    };
+    rafId = requestAnimationFrame(tickRev);
+  };
+
+  setActiveUi(0);
+
+  if (video) {
+    const onMeta = () => {
+      if (pendingStep !== null) {
+        const nextIdx = pendingStep;
+        pendingStep = null;
+        animateToStep(nextIdx);
+      } else if (animToken === 0) {
+        clampPose(TARGETS[activeStep]);
+      }
+    };
+    if (video.readyState >= 1) onMeta();
+    else video.addEventListener("loadedmetadata", onMeta, { once: true });
+  }
+
+  stepBtns.forEach((btn) => {
+    btn.addEventListener("click", () => animateToStep(Number(btn.dataset.step ?? 0)));
+  });
+  dotBtns.forEach((dot) => {
+    dot.addEventListener("click", () => animateToStep(Number(dot.dataset.step ?? 0)));
+  });
+}
+initDemoDeckTabs();
 
 function initPortalMobileMenu() {
   const trigger = $("#btnPortalMenuMobile");

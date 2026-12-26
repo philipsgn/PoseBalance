@@ -116,6 +116,10 @@ def build_site(out_dir: Path) -> None:
     breath = Path("assets/training/breath60v1")
     for name in ("01-breath-front", "02-breath-side"):
         shutil.copy2(STATIC_SRC / breath / f"{name}.mp4", out_dir / breath)
+    shutil.copy2(
+        STATIC_SRC / "assets" / "atlas_m9" / "selfcheck-4step.mp4",
+        out_dir / "assets" / "atlas_m9",
+    )
 
     hub = _load_content_hub()
     portal_payload = _rewrite_json_asset_urls(hub.get_portal_content(True))

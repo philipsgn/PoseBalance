@@ -6542,3 +6542,2269 @@ body:not(.in-workspace) #btnEnterWorkspaceTop:focus-visible {
     transform: none;
   }
 }
+
+/* =========================================================================
+   HUD19B: ZERO-MOTION STATIC EDITORIAL (MAX SCROLL FPS, 0 GPU BLUR READBACK)
+   Disables scroll-snap, backdrop-filter blur, infinite animations, 3D tilt,
+   and spotlight gradients on #portalView while preserving chromatic palettes,
+   edge-dissolve mask-image, icon-first layout, and Zero-Clip 100svh framing.
+   ========================================================================= */
+
+:root {
+  --hud19-terracotta-a: #f3e8df;
+  --hud19-terracotta-b: #ede0d4;
+  --hud19-terracotta-ink: #2b1e19;
+  --hud19-terracotta-accent: #8f4b38;
+  --hud19-sage-a: #f2f8f5;
+  --hud19-sage-b: #e8f3ee;
+  --hud19-porcelain-a: #fbfdfc;
+  --hud19-porcelain-b: #edf6f3;
+}
+
+/* --- 0. Free Native Scrolling & Zero Portal Motion --- */
+html:has(#portalView:not(.is-hidden)):not(:has(dialog[open])) {
+  scroll-snap-type: none !important;
+  scroll-behavior: auto !important;
+}
+#portalView > section,
+#portalView > #academy {
+  scroll-snap-align: none !important;
+  scroll-snap-stop: normal !important;
+}
+#portalView,
+#portalView *,
+#portalView *::before,
+#portalView *::after {
+  animation: none !important;
+}
+#portalView .chapter-in,
+#portalView .chapter-in * {
+  animation: none !important;
+}
+
+/* --- 1. Static Section-Adaptive topHUD (0 backdrop-filter, 0 transition) --- */
+body:not(.in-workspace) .topbar,
+body:not(.in-workspace) .topbar.past-hero {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid transparent !important;
+  box-shadow: none !important;
+  color: #0e333b !important;
+  transition: none !important;
+}
+body:not(.in-workspace) .topbar[data-hud-surface="daylight"],
+body:not(.in-workspace) .topbar.past-hero[data-hud-surface="daylight"] {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom-color: transparent !important;
+  color: #0e333b !important;
+}
+body:not(.in-workspace) .topbar[data-hud-surface="terracotta-cream"],
+body:not(.in-workspace) .topbar.past-hero[data-hud-surface="terracotta-cream"] {
+  background: #f2e8e0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid rgba(143, 75, 56, 0.14) !important;
+  box-shadow: none !important;
+  color: var(--hud19-terracotta-ink) !important;
+}
+body:not(.in-workspace) .topbar[data-hud-surface="terracotta-cream"] .nav-link:hover,
+body:not(.in-workspace) .topbar[data-hud-surface="terracotta-cream"] .nav-link.is-active {
+  color: var(--hud19-terracotta-accent) !important;
+}
+body:not(.in-workspace) .topbar[data-hud-surface="terracotta-cream"] .nav-hairline-indicator {
+  background: var(--hud19-terracotta-accent) !important;
+}
+body:not(.in-workspace) .topbar[data-hud-surface="obsidian"],
+body:not(.in-workspace) .topbar.past-hero[data-hud-surface="obsidian"],
+body:not(.in-workspace) .topbar.on-dark,
+body:not(.in-workspace) .topbar.past-hero.on-dark {
+  background: #0a1a1d !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid rgba(166, 245, 220, 0.14) !important;
+  box-shadow: none !important;
+  color: #ecf7f4 !important;
+}
+body:not(.in-workspace) .topbar[data-hud-surface="mist-sage"],
+body:not(.in-workspace) .topbar.past-hero[data-hud-surface="mist-sage"] {
+  background: #f2f8f5 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid rgba(15, 54, 64, 0.08) !important;
+  color: #0e333b !important;
+}
+body:not(.in-workspace) .topbar[data-hud-surface="porcelain"],
+body:not(.in-workspace) .topbar.past-hero[data-hud-surface="porcelain"] {
+  background: #fafcfb !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid rgba(15, 54, 64, 0.08) !important;
+  color: #0e333b !important;
+}
+
+/* --- 2. Static Chromatic Section Atmospheres (no oversized animated layers) --- */
+#portalView #discovery,
+#portalView #secFaq {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(155deg, var(--hud19-terracotta-a) 0%, var(--hud19-terracotta-b) 55%, #f5ede6 100%) !important;
+}
+#portalView #discovery::before,
+#portalView #secFaq::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 42% at 16% 24%, rgba(205, 134, 110, 0.14), transparent 68%),
+    radial-gradient(ellipse 42% 38% at 84% 78%, rgba(24, 128, 116, 0.08), transparent 70%);
+}
+#portalView #community {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--hud19-sage-a) 0%, var(--hud19-sage-b) 100%) !important;
+}
+#portalView #community::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 44% 40% at 82% 18%, rgba(42, 148, 130, 0.12), transparent 66%),
+    radial-gradient(ellipse 40% 36% at 14% 85%, rgba(196, 152, 132, 0.09), transparent 68%);
+}
+#portalView #secDemo {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(165deg, var(--hud19-porcelain-a) 0%, var(--hud19-porcelain-b) 100%) !important;
+}
+#portalView #secDemo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 48% 42% at 76% 32%, rgba(20, 142, 128, 0.09), transparent 66%),
+    radial-gradient(ellipse 36% 34% at 18% 72%, rgba(178, 118, 98, 0.07), transparent 68%);
+}
+
+/* --- 3. Organic Edge-Dissolve Media (static GPU-friendly alpha mask) --- */
+#portalView #discovery .guide-intro img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.95;
+  max-height: min(44svh, 350px);
+  object-fit: cover;
+  object-position: center 22%;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin-top: 14px;
+  background: transparent;
+  mix-blend-mode: multiply;
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.78) 14%, #000 28%, #000 74%, rgba(0, 0, 0, 0.62) 89%, transparent 100%),
+    linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.78) 14%, #000 28%, #000 74%, rgba(0, 0, 0, 0.62) 89%, transparent 100%),
+    linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  mask-composite: intersect;
+}
+#portalView #community .community-spine-mark {
+  mix-blend-mode: multiply;
+  transition: none !important;
+}
+#portalView #community .community-split-head:hover .community-spine-mark {
+  transform: none !important;
+}
+#portalView #secFaq .referral-visual-img {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  object-fit: cover;
+  object-position: 50% 20%;
+  mix-blend-mode: multiply;
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0%, #000 16%, #000 78%, transparent 100%),
+    linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0%, #000 16%, #000 78%, transparent 100%),
+    linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* --- 4. Static Icon-First Paths, DriftTabs & Number-Free CommandDeck --- */
+#portalView #discovery .guide-paths a {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 22px;
+  gap: 14px;
+  align-items: center;
+  padding: 20px 14px;
+  border-radius: 12px;
+  color: var(--hud19-terracotta-ink);
+  transform: none !important;
+  transition: none !important;
+  overflow: hidden;
+}
+#portalView #discovery .guide-paths a::before {
+  content: none !important;
+}
+#portalView #discovery .guide-paths a::after {
+  content: "↗";
+  grid-column: 3;
+  grid-row: 1;
+  align-self: center;
+  justify-self: end;
+  font-size: 19px;
+  color: var(--hud19-terracotta-accent);
+  opacity: 0.78;
+  transition: none !important;
+}
+#portalView #discovery .guide-paths a:hover {
+  background: rgba(255, 251, 247, 0.56);
+}
+#portalView #discovery .guide-paths a:hover::after {
+  opacity: 1;
+  transform: none !important;
+}
+#portalView #discovery .guide-paths a + a {
+  border-top: 1px solid rgba(112, 62, 48, 0.14);
+}
+#portalView #discovery .guide-paths a > .path-icon {
+  grid-column: 1;
+  grid-row: 1;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(143, 75, 56, 0.10);
+  color: var(--hud19-terracotta-accent);
+  flex-shrink: 0;
+}
+#portalView #discovery .guide-paths a > .path-copy {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+#portalView #discovery .guide-paths a > .path-copy strong {
+  grid-column: auto;
+  font-size: clamp(16.5px, 1.35vw, 19.5px);
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+  color: var(--hud19-terracotta-ink);
+}
+#portalView #discovery .guide-paths a > .path-copy span {
+  grid-column: auto;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: rgba(43, 30, 25, 0.72);
+}
+
+#portalView #community .community-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+#portalView #secDemo .quick-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 42px 1fr 18px;
+  gap: 14px;
+  align-items: center;
+  padding: 15px 18px;
+  border-radius: 14px;
+  background: #ffffff;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(15, 54, 64, 0.08);
+  box-shadow: none;
+  overflow: hidden;
+  transform: none !important;
+  transition: none !important;
+}
+#portalView #secDemo .quick-row::after {
+  content: none !important;
+}
+#portalView #secDemo .quick-row:hover {
+  background: #f5fbf9;
+  border-color: rgba(0, 124, 108, 0.28);
+  transform: none !important;
+}
+#portalView #secDemo .quick-icon-wrap {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 124, 108, 0.07);
+}
+#portalView #secDemo .quick-copy {
+  min-width: 0;
+}
+#portalView #secDemo .quick-copy h3 {
+  margin: 0 0 2px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0e333b;
+}
+#portalView #secDemo .quick-copy p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: rgba(14, 51, 59, 0.72);
+}
+
+#portalView #community .article-col {
+  position: relative;
+  transform: none !important;
+  transition: none !important;
+}
+#portalView #community .article-col img,
+#portalView #community .article-thumb-img {
+  border-radius: 10px;
+  transition: none !important;
+}
+#portalView #community .article-col:hover img,
+#portalView #community .article-col:hover .article-thumb-img {
+  transform: none !important;
+}
+
+/* --- 5. Zero-Clip 100svh Compression (Fixes Images 4–7 on 1280×800 & 1440×900) --- */
+@media (min-width: 960px) and (min-height: 680px) {
+  #portalView > #discovery {
+    padding-block: 68px 14px;
+  }
+  #portalView > #discovery .guide-intro img {
+    max-height: min(44svh, 330px);
+    margin-top: 10px;
+  }
+  #portalView > #discovery .guide-intro p {
+    margin-bottom: 4px;
+  }
+
+  #portalView > #community.band-explore {
+    justify-content: flex-start;
+    padding-top: 72px;
+    padding-bottom: 12px;
+  }
+  #portalView > #community .community-split-head {
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+  }
+  #portalView > #community .article-col img,
+  #portalView > #community .article-thumb-img {
+    height: min(19svh, 152px);
+  }
+  #portalView > #community .article-col h3 {
+    font-size: 16.5px;
+    line-height: 1.28;
+    margin: 8px 0 4px;
+  }
+  #portalView > #community .article-col p {
+    font-size: 13px;
+    line-height: 1.42;
+    margin: 0 0 6px;
+  }
+  #portalView > #community #articlesPagination {
+    margin-top: 8px;
+  }
+
+  #portalView > #secFaq.band-faq {
+    justify-content: flex-start;
+    padding-top: 70px;
+    padding-bottom: 12px;
+  }
+  #portalView > #secFaq .section-head.faq-head-row {
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+  }
+  #portalView > #secFaq .referral-visual-img {
+    height: min(15.5svh, 122px);
+    margin-bottom: 8px;
+  }
+  #portalView > #secFaq .referral-block h3 {
+    font-size: 17px;
+    margin: 0 0 6px;
+  }
+  #portalView > #secFaq .referral-block p,
+  #portalView > #secFaq .referral-block li {
+    font-size: 13px;
+    line-height: 1.44;
+  }
+  #portalView > #secFaq .referral-block ul {
+    margin: 6px 0 8px;
+    padding-left: 18px;
+  }
+  #portalView > #secFaq .referral-block li + li {
+    margin-top: 4px;
+  }
+  #portalView > #secFaq .faq-trigger {
+    padding: 10px 0;
+    font-size: 14.5px;
+  }
+
+  #portalView > #secDemo.band-demo {
+    justify-content: center;
+    padding-top: 64px;
+    padding-bottom: 16px;
+  }
+  #portalView > #secDemo .quick-index {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 959px) {
+  #portalView #discovery .guide-paths a {
+    padding: 14px 10px;
+  }
+  #portalView #secDemo .quick-row {
+    padding: 14px;
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #portalView #discovery::before,
+  #portalView #secFaq::before,
+  #portalView #community::before,
+  #portalView #secDemo::before,
+  #portalView #portalTop .tide use,
+  #portalView #community .community-spine-mark {
+    animation: none !important;
+  }
+  #portalView #discovery .guide-paths a,
+  #portalView #secDemo .quick-row,
+  #portalView #community .article-col,
+  #portalView #community .article-col img,
+  #portalView #community .article-thumb-img {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* =========================================================================
+   HUD20: #secExplore CLINICAL FROSTED OBSIDIAN GLASS (HƯỚNG 1)
+   Static frosted glass scoped strictly to #secExplore — keeps topHUD blur=none,
+   scroll-snap=none, and zero infinite animations across the entire portal.
+   ========================================================================= */
+
+#portalView > #academy {
+  background: #071316 !important;
+  padding: 0 !important;
+  margin-top: 0 !important;
+  border-radius: 0 !important;
+}
+
+#portalView #secExplore.obsidian {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100svh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 76px 14px;
+  margin-top: 0 !important;
+  border-radius: 0 !important;
+  background:
+    radial-gradient(ellipse 46% 54% at 27% 52%, rgba(28, 128, 120, 0.22), transparent 68%),
+    radial-gradient(ellipse 38% 42% at 78% 24%, rgba(56, 152, 168, 0.14), transparent 70%),
+    linear-gradient(160deg, #071316 0%, #091d22 52%, #071418 100%) !important;
+}
+
+#portalView #secExplore #anatomy {
+  width: min(1260px, 92%);
+  margin: 0 auto;
+}
+
+#portalView #secExplore .study-duo {
+  display: grid;
+  grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 52px);
+  align-items: center;
+}
+
+/* Left stage: museum.js grid (.angles / .specimen / .orbit / .legend .pace) */
+#portalView #academy #academyPosture {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+}
+
+#portalView #academyPosture .angles {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(16, 40, 48, 0.64);
+  border: 1px solid rgba(166, 245, 220, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+#portalView #academyPosture .angles button {
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(218, 240, 236, 0.78);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+#portalView #academyPosture .angles button[aria-pressed="true"] {
+  background: rgba(141, 245, 204, 0.14);
+  border-color: rgba(141, 245, 204, 0.42);
+  color: #dffef2;
+  font-weight: 600;
+}
+
+#portalView #academyPosture .specimen {
+  width: 100%;
+  max-width: 460px;
+  height: min(44svh, 350px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+#portalView #academyPosture .specimen figure {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  display: grid;
+  place-items: center;
+}
+
+#portalView #academyPosture .specimen :is(img.atlas-poster, video.atlas-motion) {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: 100%;
+  object-fit: contain;
+}
+
+#portalView #academyPosture .orbit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(16, 40, 48, 0.72);
+  border: 1px solid rgba(166, 245, 220, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+#portalView #academyPosture .legend {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 460px;
+  margin: 0;
+  text-align: center;
+}
+
+#portalView #academyPosture .legend .pace {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(13, 34, 42, 0.78);
+  border: 1px solid rgba(166, 245, 220, 0.18);
+  color: #bceee2;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* Right column: concise heading + glass region pills + frosted obsidian card */
+#portalView #secExplore .study-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+#portalView #secExplore .study-notes .chapter {
+  color: #8ce5cf;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+#portalView #secExplore .study-notes h2 {
+  margin: 0;
+  color: #f1faf7;
+  font-size: clamp(30px, 3vw, 44px);
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+
+#portalView #secExplore #atlasNote {
+  margin: 0;
+  color: rgba(206, 232, 227, 0.78);
+  font-size: 13.5px;
+  line-height: 1.44;
+  max-width: 56ch;
+}
+
+#portalView #atlasRegions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#portalView #atlasRegions button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(18, 44, 52, 0.56);
+  border: 1px solid rgba(166, 245, 220, 0.15);
+  color: rgba(226, 243, 240, 0.86);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+#portalView #atlasRegions button:hover {
+  background: rgba(26, 62, 72, 0.72);
+  border-color: rgba(166, 245, 220, 0.30);
+}
+
+#portalView #atlasRegions button[aria-pressed="true"] {
+  background: rgba(141, 245, 204, 0.15);
+  border-color: rgba(141, 245, 204, 0.52);
+  color: #ecfff7;
+  font-weight: 600;
+}
+
+#portalView #atlasRegions button[data-kind="xray"] {
+  background: rgba(14, 52, 72, 0.58);
+  border-color: rgba(125, 211, 252, 0.30);
+  color: #bae6fd;
+}
+
+#portalView #atlasRegions button[data-kind="xray"][aria-pressed="true"] {
+  background: rgba(56, 189, 248, 0.20);
+  border-color: rgba(125, 211, 252, 0.65);
+  color: #e0f2fe;
+}
+
+/* Single static frosted obsidian glass card (zero scroll readback!) */
+#portalView #secExplore .study-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(18, 46, 54, 0.72), rgba(9, 24, 30, 0.86));
+  backdrop-filter: blur(10px) saturate(1.22);
+  -webkit-backdrop-filter: blur(10px) saturate(1.22);
+  border: 1px solid rgba(166, 245, 220, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 24px 48px -30px rgba(0, 0, 0, 0.75);
+}
+
+#portalView #atlasBranches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(166, 245, 220, 0.12);
+}
+
+#portalView #atlasBranches button {
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: rgba(206, 232, 227, 0.70);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+#portalView #atlasBranches button[aria-pressed="true"] {
+  border-bottom-color: #f4a46a;
+  color: #ffe3cc;
+  font-weight: 600;
+}
+
+#portalView #atlasInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#portalView #atlasInfo .atlas-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+#portalView #atlasInfo .atlas-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8df5cc;
+  padding-top: 3px;
+}
+
+#portalView #atlasInfo p {
+  margin: 0;
+  color: rgba(226, 243, 240, 0.88);
+  font-size: 13.2px;
+  line-height: 1.46;
+}
+
+#portalView #atlasInfo p strong {
+  color: #a6f5dc;
+  font-weight: 600;
+}
+
+#portalView #secExplore .atlas-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+#portalView #secExplore .atlas-link-btn,
+#portalView #secExplore .atlas-scan-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+#portalView #secExplore .atlas-link-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(166, 245, 220, 0.22);
+  color: #e6faf3;
+}
+
+#portalView #secExplore .atlas-link-btn:hover {
+  background: rgba(141, 245, 204, 0.14);
+}
+
+#portalView #secExplore .atlas-scan-btn {
+  background: rgba(46, 212, 168, 0.18);
+  border: 1px solid rgba(141, 245, 204, 0.46);
+  color: #d6fff0;
+}
+
+#portalView #secExplore .atlas-scan-btn:hover {
+  background: rgba(46, 212, 168, 0.28);
+}
+
+#portalView #secExplore .atlas-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+#portalView #secExplore .atlas-subnav a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: rgba(166, 245, 220, 0.80);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+#portalView #secExplore .atlas-subnav a:hover {
+  color: #ffffff;
+}
+
+#portalView #academySpine[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 959px) {
+  #portalView #secExplore .study-duo {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  #portalView #academyPosture .specimen {
+    height: min(46svh, 360px);
+  }
+  #portalView #secExplore .study-card {
+    padding: 14px 16px;
+  }
+  #portalView #atlasInfo .atlas-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  #portalView #secExplore .atlas-actions {
+    flex-direction: column;
+  }
+  #portalView #secExplore .atlas-link-btn,
+  #portalView #secExplore .atlas-scan-btn {
+    width: 100%;
+  }
+}
+
+/* =========================================================================
+   HUD21: PURE SPINE ANATOMY (#secExplore) + 2-TAB SELF-CHECK DECK (#secDemo)
+   Zero-Motion, 0 scroll-snap, 0 topHUD blur, Zero-Clip 100svh.
+   ========================================================================= */
+
+#portalView #academy #academyPosture .angles[hidden],
+#portalView #academy #academyPosture .orbit[hidden] {
+  display: none !important;
+}
+
+#portalView #academy #academyPosture .specimen {
+  height: min(52svh, 420px);
+}
+
+#portalView #secDemo .demo-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+#portalView #secDemo .demo-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(14, 51, 59, 0.06);
+  border: 1px solid rgba(14, 51, 59, 0.09);
+}
+
+#portalView #secDemo .demo-tabs button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(14, 51, 59, 0.72);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#portalView #secDemo .demo-tabs button[aria-selected="true"] {
+  background: #ffffff;
+  color: #0e333b;
+  box-shadow: 0 2px 8px -4px rgba(10, 44, 48, 0.18);
+}
+
+#portalView #secDemo .selfcheck-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#portalView #secDemo .selfcheck-card {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 54, 64, 0.08);
+}
+
+#portalView #secDemo .selfcheck-card img {
+  width: 76px;
+  height: 92px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #eef6f4;
+}
+
+#portalView #secDemo .selfcheck-card h3 {
+  margin: 0 0 3px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0e333b;
+}
+
+#portalView #secDemo .selfcheck-card p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: rgba(14, 51, 59, 0.72);
+}
+
+#portalView #secDemo .selfcheck-cta {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 18px;
+  border: 1px solid rgba(0, 92, 85, 0.25);
+  border-radius: 12px;
+  background: #005c55;
+  color: #f3fbf9;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#portalView #secDemo .selfcheck-cta:hover {
+  background: #004943;
+}
+
+@media (max-width: 959px) {
+  #portalView #secDemo .selfcheck-grid {
+    grid-template-columns: 1fr;
+  }
+  #portalView #secDemo .demo-tabs {
+    width: 100%;
+  }
+  #portalView #secDemo .demo-tabs button {
+    flex: 1;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+
+/* =========================================================================
+   HUD22: 2-COLUMN CONTINUOUS 3D SELF-CHECK STAGE (#secDemo)
+   Seamless #f2f8f5 backdrop, zero WebGL, Zero-Motion 60 FPS scroll.
+   ========================================================================= */
+
+#portalView > #secDemo.band-demo {
+  padding-top: clamp(64px, 7.5svh, 84px);
+  padding-bottom: clamp(22px, 3svh, 34px);
+}
+
+#portalView #secDemo [hidden] {
+  display: none !important;
+}
+
+#portalView #secDemo .demo-shell {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 2.2svh, 22px);
+  width: 100%;
+  min-width: 0;
+}
+
+#portalView #secDemo .demo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+#portalView #secDemo .demo-head-copy {
+  min-width: 0;
+}
+
+#portalView #secDemo .demo-head h2 {
+  margin: 0 0 6px;
+  font-size: clamp(28px, 3.2vw, 42px);
+  line-height: 1.08;
+}
+
+#portalView #secDemo .demo-head .hero-lead {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+#portalView #secDemo .demo-head .hero-trust-row {
+  padding-top: 0;
+  margin: 0;
+  gap: 6px 16px;
+  border-top: 0;
+  font-size: 12.5px;
+}
+
+#portalView #secDemo .selfcheck-duo {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(20px, 3.2vw, 44px);
+  align-items: center;
+  min-width: 0;
+}
+
+#portalView #secDemo .selfcheck-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+#portalView #secDemo .selfcheck-media {
+  position: relative;
+  width: min(100%, 400px);
+  aspect-ratio: 6 / 7;
+  max-height: min(60svh, 480px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+
+#portalView #secDemo .selfcheck-media video,
+#portalView #secDemo .selfcheck-media .selfcheck-fallback {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 0;
+  background: transparent;
+  mix-blend-mode: normal;
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0%, #000 5%, #000 94%, transparent 100%),
+    linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0%, #000 5%, #000 94%, transparent 100%),
+    linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%);
+  mask-composite: intersect;
+}
+
+#portalView #secDemo .selfcheck-media .selfcheck-fallback {
+  display: none;
+}
+
+#portalView #secDemo .selfcheck-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 340px);
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 51, 59, 0.14);
+  background: #ffffff;
+  color: #0e333b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn:hover {
+  background: #ebf5f2;
+  border-color: rgba(0, 92, 85, 0.34);
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn[aria-pressed="true"] {
+  background: #0e333b;
+  border-color: #0e333b;
+  color: #f3fbf9;
+}
+
+#portalView #secDemo .selfcheck-prog {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  min-width: 56px;
+}
+
+#portalView #secDemo .selfcheck-prog-seg {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(14, 51, 59, 0.12);
+}
+
+#portalView #secDemo .selfcheck-prog-seg[data-active="true"] {
+  background: #005c55;
+}
+
+#portalView #secDemo .selfcheck-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+#portalView #secDemo .selfcheck-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#portalView #secDemo .selfcheck-step {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(14, 51, 59, 0.08);
+  border-left: 3px solid transparent;
+  background: rgba(255, 255, 255, 0.62);
+  color: #0e333b;
+  text-align: left;
+  cursor: pointer;
+}
+
+#portalView #secDemo .selfcheck-step:hover {
+  background: #ffffff;
+  border-color: rgba(0, 92, 85, 0.24);
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] {
+  background: #ffffff;
+  border-color: rgba(0, 92, 85, 0.24);
+  border-left-color: #005c55;
+  box-shadow: 0 10px 26px -20px rgba(10, 44, 48, 0.35);
+}
+
+#portalView #secDemo .selfcheck-step-dot {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 92, 85, 0.07);
+  color: #0e333b;
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] .selfcheck-step-dot {
+  background: #005c55;
+  color: #f3fbf9;
+}
+
+#portalView #secDemo .selfcheck-step-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#portalView #secDemo .selfcheck-step-copy strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0e333b;
+  line-height: 1.25;
+}
+
+#portalView #secDemo .selfcheck-step-copy small {
+  font-size: 12.8px;
+  line-height: 1.38;
+  color: rgba(14, 51, 59, 0.72);
+}
+
+#portalView #secDemo .selfcheck-step-time {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(14, 51, 59, 0.50);
+  white-space: nowrap;
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] .selfcheck-step-time {
+  color: #005c55;
+}
+
+#portalView #secDemo .selfcheck-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+#portalView #secDemo .selfcheck-actions .selfcheck-cta {
+  width: auto;
+  flex: 1 1 240px;
+  margin-top: 0;
+  min-height: 46px;
+}
+
+#portalView #secDemo .selfcheck-alt-btn {
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(14, 51, 59, 0.16);
+  background: transparent;
+  color: #0e333b;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#portalView #secDemo .selfcheck-alt-btn:hover {
+  background: rgba(255, 255, 255, 0.80);
+  border-color: rgba(0, 92, 85, 0.32);
+}
+
+#portalView #secDemo .quick-index-3col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#portalView #secDemo .quick-index-3col .quick-row {
+  height: 100%;
+  margin-bottom: 0;
+}
+
+@media (max-width: 959px) {
+  #portalView #secDemo .selfcheck-duo {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  #portalView #secDemo .selfcheck-media {
+    width: min(100%, 300px);
+    max-height: min(44svh, 340px);
+  }
+  #portalView #secDemo .selfcheck-controls {
+    width: min(100%, 300px);
+  }
+  #portalView #secDemo .selfcheck-step {
+    grid-template-columns: 36px minmax(0, 1fr);
+    padding: 10px 12px;
+  }
+  #portalView #secDemo .selfcheck-step-time {
+    display: none;
+  }
+  #portalView #secDemo .selfcheck-actions .selfcheck-cta,
+  #portalView #secDemo .selfcheck-alt-btn {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  #portalView #secDemo .quick-index-3col {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #portalView #secDemo .selfcheck-media video,
+  #portalView #secDemo .selfcheck-controls {
+    display: none !important;
+  }
+  #portalView #secDemo .selfcheck-media .selfcheck-fallback {
+    display: block;
+  }
+}
+
+/* =========================================================================
+   HUD23: FLAT SEAMLESS #f2f8f5 + 2027 LIQUID GLASS SELF-CHECK (#secDemo)
+   Ultra-minimal copy, tight spacing, instant step-seek, zero scroll lag.
+   ========================================================================= */
+
+#portalView #secDemo {
+  background: #f2f8f5 !important;
+}
+
+#portalView #secDemo::before {
+  display: none !important;
+}
+
+#portalView > #secDemo.band-demo {
+  padding-top: clamp(54px, 6svh, 70px);
+  padding-bottom: clamp(18px, 2.5svh, 28px);
+}
+
+#portalView #secDemo .demo-shell {
+  gap: 14px;
+}
+
+#portalView #secDemo .demo-head {
+  gap: 10px 20px;
+  align-items: center;
+}
+
+#portalView #secDemo .demo-head h2 {
+  margin: 0 0 4px;
+  font-size: clamp(26px, 2.8vw, 38px);
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+
+#portalView #secDemo .demo-head .hero-lead {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: rgba(14, 51, 59, 0.68);
+}
+
+#portalView #secDemo .demo-tabs {
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 26px -18px rgba(10, 44, 48, 0.22);
+}
+
+#portalView #secDemo .demo-tabs button[aria-selected="true"] {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(235, 250, 245, 0.92));
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 14px -10px rgba(0, 92, 85, 0.28);
+}
+
+#portalView #secDemo .selfcheck-duo {
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: clamp(18px, 2.8vw, 38px);
+}
+
+#portalView #secDemo .selfcheck-media {
+  width: min(100%, 390px);
+  max-height: min(62svh, 470px);
+  background: transparent;
+}
+
+#portalView #secDemo .selfcheck-media video,
+#portalView #secDemo .selfcheck-media .selfcheck-fallback {
+  mix-blend-mode: normal;
+  -webkit-mask-image: none;
+  mask-image: none;
+  background: #f2f8f5;
+}
+
+#portalView #secDemo .selfcheck-controls {
+  width: min(100%, 320px);
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 14px 30px -20px rgba(10, 44, 48, 0.24);
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 4px 10px -8px rgba(10, 44, 48, 0.25);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(0, 124, 108, 0.28);
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn:active {
+  transform: scale(0.97);
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, #0d3c41, #005c55);
+  border-color: rgba(0, 92, 85, 0.65);
+  color: #f3fbf9;
+}
+
+#portalView #secDemo .selfcheck-rail {
+  gap: 10px;
+  padding: 12px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 18px 40px -28px rgba(10, 44, 48, 0.22);
+}
+
+#portalView #secDemo .selfcheck-steps {
+  gap: 6px;
+}
+
+#portalView #secDemo .selfcheck-step {
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 11px;
+  min-height: 50px;
+  padding: 9px 13px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.90);
+  background: rgba(255, 255, 255, 0.70);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#portalView #secDemo .selfcheck-step:hover {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(0, 124, 108, 0.22);
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(232, 250, 244, 0.90));
+  border-color: rgba(0, 124, 108, 0.34);
+  border-left: 1px solid rgba(0, 124, 108, 0.34);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 10px 24px -18px rgba(0, 92, 85, 0.34);
+}
+
+#portalView #secDemo .selfcheck-step-dot {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: rgba(0, 92, 85, 0.06);
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] .selfcheck-step-dot {
+  background: linear-gradient(135deg, #007268, #00554f);
+  color: #f3fbf9;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+#portalView #secDemo .selfcheck-step-copy strong {
+  font-size: 14.5px;
+}
+
+#portalView #secDemo .selfcheck-step-copy small {
+  font-size: 12.5px;
+  color: rgba(14, 51, 59, 0.68);
+}
+
+#portalView #secDemo .selfcheck-actions {
+  gap: 8px;
+}
+
+#portalView #secDemo .selfcheck-actions .selfcheck-cta {
+  border-radius: 14px;
+  min-height: 44px;
+  background: linear-gradient(135deg, #006f66, #00534d);
+  border: 1px solid rgba(0, 92, 85, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 12px 24px -16px rgba(0, 92, 85, 0.45);
+}
+
+#portalView #secDemo .selfcheck-alt-btn {
+  border-radius: 14px;
+  min-height: 44px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 14px -12px rgba(10, 44, 48, 0.22);
+}
+
+#portalView #secDemo .selfcheck-alt-btn:hover {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(0, 124, 108, 0.26);
+}
+
+#portalView #secDemo .quick-index-3col .quick-row {
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 18px;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 16px 34px -26px rgba(10, 44, 48, 0.24);
+}
+
+@media (max-width: 959px) {
+  #portalView #secDemo .selfcheck-duo {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  #portalView #secDemo .selfcheck-rail {
+    padding: 10px;
+    border-radius: 18px;
+  }
+  #portalView #secDemo .selfcheck-controls {
+    width: min(100%, 320px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #portalView #secDemo .selfcheck-ctrl-btn,
+  #portalView #secDemo .selfcheck-step {
+    transition: none !important;
+  }
+}
+
+/* =========================================================================
+   HUD24: 3-COLUMN 2027 LIQUID GLASS BENTO (#secDemo)
+   Col 1: 3D character | Col 2: 4 postures + Webcam | Col 3: 3 AI tools
+   Flat #f2f8f5, zero hidden tab, zero scroll lag.
+   ========================================================================= */
+
+#portalView #secDemo .demo-trio {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.90fr) minmax(0, 1.02fr) minmax(0, 1.08fr);
+  gap: clamp(14px, 1.8vw, 22px);
+  align-items: stretch;
+  min-width: 0;
+  width: 100%;
+}
+
+#portalView #secDemo .selfcheck-stage {
+  justify-content: center;
+}
+
+#portalView #secDemo .selfcheck-media {
+  width: min(100%, 340px);
+  max-height: min(56svh, 420px);
+}
+
+#portalView #secDemo .selfcheck-rail,
+#portalView #secDemo .tools-rail {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 18px 40px -28px rgba(10, 44, 48, 0.22);
+  min-width: 0;
+}
+
+#portalView #secDemo .rail-kicker {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(14, 51, 59, 0.54);
+  padding: 2px 4px 0;
+}
+
+#portalView #secDemo .selfcheck-rail .selfcheck-cta {
+  width: 100%;
+  margin-top: 0;
+  min-height: 44px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #006f66, #00534d);
+  border: 1px solid rgba(0, 92, 85, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 12px 24px -16px rgba(0, 92, 85, 0.45);
+}
+
+#portalView #secDemo .tools-rail .quick-index {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  justify-content: space-between;
+}
+
+#portalView #secDemo .tools-rail .quick-row {
+  flex: 1;
+  margin-bottom: 0;
+  min-height: 76px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#portalView #secDemo .tools-rail .quick-row:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(232, 250, 244, 0.88));
+  border-color: rgba(0, 124, 108, 0.30);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 10px 24px -18px rgba(0, 92, 85, 0.32);
+}
+
+#portalView #secDemo .tools-rail .quick-copy h3 {
+  margin: 0 0 2px;
+  font-size: 14.5px;
+  line-height: 1.25;
+}
+
+#portalView #secDemo .tools-rail .quick-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: rgba(14, 51, 59, 0.68);
+}
+
+@media (max-width: 1079px) {
+  #portalView #secDemo .demo-trio {
+    grid-template-columns: 1fr 1fr;
+  }
+  #portalView #secDemo .tools-rail {
+    grid-column: 1 / -1;
+  }
+  #portalView #secDemo .tools-rail .quick-index {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  #portalView #secDemo .demo-trio {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  #portalView #secDemo .tools-rail {
+    grid-column: auto;
+  }
+  #portalView #secDemo .tools-rail .quick-index {
+    display: flex;
+    flex-direction: column;
+  }
+  #portalView #secDemo .selfcheck-media {
+    width: min(100%, 280px);
+    max-height: min(42svh, 320px);
+  }
+  #portalView #secDemo .selfcheck-controls {
+    width: min(100%, 310px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #portalView #secDemo .tools-rail .quick-row {
+    transition: none !important;
+  }
+}
+
+/* =========================================================================
+   HUD25: SHEER AIRY MINIMALIST GLASS (#secDemo)
+   Replaces heavy white slabs with soft translucent mint-tinted glass.
+   Preserves flat #f2f8f5, barBlur: none, snapType: none, Zero-Motion FPS.
+   ========================================================================= */
+
+#portalView #secDemo .selfcheck-rail,
+#portalView #secDemo .tools-rail {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.36) 0%, rgba(220, 238, 233, 0.26) 100%);
+  border: 1px solid rgba(14, 51, 59, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.80),
+    0 16px 36px -28px rgba(10, 44, 48, 0.18);
+}
+
+#portalView #secDemo .tools-rail .quick-index {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+  margin-top: 0 !important;
+}
+
+#portalView #secDemo .selfcheck-step,
+#portalView #secDemo .tools-rail .quick-row {
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(14, 51, 59, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.62);
+}
+
+#portalView #secDemo .selfcheck-step:hover,
+#portalView #secDemo .tools-rail .quick-row:hover {
+  background: rgba(255, 255, 255, 0.46);
+  border-color: rgba(0, 112, 102, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 8px 18px -14px rgba(0, 92, 85, 0.22);
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] {
+  background: linear-gradient(135deg, rgba(206, 240, 231, 0.54), rgba(255, 255, 255, 0.48));
+  border-color: rgba(0, 112, 102, 0.30);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 8px 20px -16px rgba(0, 92, 85, 0.28);
+}
+
+#portalView #secDemo .selfcheck-controls {
+  background: rgba(255, 255, 255, 0.30);
+  border: 1px solid rgba(14, 51, 59, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 12px 26px -22px rgba(10, 44, 48, 0.20);
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn {
+  background: rgba(255, 255, 255, 0.30);
+  border: 1px solid rgba(14, 51, 59, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.56);
+  border-color: rgba(0, 112, 102, 0.24);
+}
+
+/* =========================================================================
+   HUD26: GLOSSY VISIONOS LIQUID GLASS ("BÓNG KÍNH") ON FLAT #f2f8f5
+   Removes box-inside-box clutter, tightens kicker spacing, adds diagonal
+   specular glass sheen & double-rim bevel. barBlur: none, snapType: none.
+   ========================================================================= */
+
+#portalView #secDemo .selfcheck-rail,
+#portalView #secDemo .tools-rail {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 24px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.28) 44%,
+    rgba(202, 236, 228, 0.30) 74%,
+    rgba(255, 255, 255, 0.62) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 0 0 1px rgba(14, 51, 59, 0.06),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 1px 0 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(0, 92, 85, 0.08),
+    0 22px 44px -28px rgba(10, 56, 60, 0.24),
+    0 4px 12px -6px rgba(10, 56, 60, 0.07);
+}
+
+#portalView #secDemo .rail-kicker {
+  padding: 2px 8px 0;
+  color: rgba(14, 51, 59, 0.56);
+}
+
+#portalView #secDemo .selfcheck-steps {
+  gap: 4px;
+}
+
+#portalView #secDemo .tools-rail .quick-index {
+  gap: 4px;
+  justify-content: flex-start;
+}
+
+#portalView #secDemo .selfcheck-step,
+#portalView #secDemo .tools-rail .quick-row {
+  position: relative;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+#portalView #secDemo .selfcheck-step:not(:last-child)::after,
+#portalView #secDemo .tools-rail .quick-row:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 58px;
+  right: 12px;
+  bottom: -2px;
+  height: 1px;
+  background: rgba(14, 51, 59, 0.06);
+  pointer-events: none;
+}
+
+#portalView #secDemo .selfcheck-step:hover::after,
+#portalView #secDemo .selfcheck-step[aria-current="step"]::after,
+#portalView #secDemo .tools-rail .quick-row:hover::after {
+  opacity: 0;
+}
+
+#portalView #secDemo .selfcheck-step:hover,
+#portalView #secDemo .tools-rail .quick-row:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(235, 249, 245, 0.56));
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 8px 18px -14px rgba(10, 56, 60, 0.22);
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(204, 242, 232, 0.62));
+  border-color: rgba(0, 124, 108, 0.28);
+  box-shadow:
+    inset 0 1.5px 0 #ffffff,
+    0 10px 22px -16px rgba(0, 92, 85, 0.34);
+}
+
+#portalView #secDemo .selfcheck-step-dot,
+#portalView #secDemo .tools-rail .quick-icon-wrap {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.85), rgba(214, 238, 232, 0.52));
+  border: 1px solid rgba(255, 255, 255, 0.90);
+  box-shadow: inset 0 1px 0 #ffffff, 0 4px 10px -8px rgba(10, 56, 60, 0.22);
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] .selfcheck-step-dot {
+  background: linear-gradient(180deg, #0b7d73 0%, #00554e 100%);
+  border-color: rgba(0, 92, 85, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 6px 14px -8px rgba(0, 88, 81, 0.48);
+}
+
+#portalView #secDemo .selfcheck-rail .selfcheck-cta {
+  margin-top: auto;
+  background: linear-gradient(180deg, #0b7d73 0%, #005b54 54%, #004c46 100%);
+  border: 1px solid rgba(0, 88, 81, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 14px 26px -16px rgba(0, 88, 81, 0.52);
+}
+
+#portalView #secDemo .selfcheck-rail .selfcheck-cta:hover {
+  background: linear-gradient(180deg, #0d8d82 0%, #00665e 56%, #00544e 100%);
+}
+
+#portalView #secDemo .selfcheck-controls {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.30) 52%,
+    rgba(206, 238, 230, 0.38) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 0 0 1px rgba(14, 51, 59, 0.06),
+    inset 0 1.5px 0 #ffffff,
+    0 14px 28px -20px rgba(10, 56, 60, 0.24);
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86), rgba(235, 248, 244, 0.52));
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow: inset 0 1px 0 #ffffff, 0 4px 10px -8px rgba(10, 56, 60, 0.22);
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn:hover {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(226, 246, 240, 0.78));
+  border-color: rgba(0, 124, 108, 0.24);
+}
+
+#portalView #secDemo .selfcheck-ctrl-btn[aria-pressed="true"] {
+  background: linear-gradient(180deg, #0b7d73 0%, #00554e 100%);
+  border-color: rgba(0, 92, 85, 0.50);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+
+/* =========================================================================
+   HUD27: CLINICAL BIO-TECH LIGHT 1:1:1 EQUAL BENTO (#secDemo)
+   Zero dead top air, equal 1:1:1 columns, teal/cyan luminous glass rims,
+   on-demand forward/reverse motion, minimalist 4-dot posture bar.
+   ========================================================================= */
+
+#portalView > #secDemo.band-demo {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  align-items: stretch !important;
+  align-content: flex-start !important;
+  height: auto !important;
+  min-height: auto !important;
+  padding-top: clamp(82px, 9.5svh, 96px) !important;
+  padding-bottom: clamp(44px, 5svh, 64px) !important;
+  background: #f4faf8 !important;
+}
+
+#portalView #secDemo::before {
+  display: none !important;
+}
+
+#portalView #secDemo .demo-shell {
+  gap: 18px;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+#portalView #secDemo .demo-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(204, 244, 236, 0.62));
+  border: 1px solid rgba(13, 148, 136, 0.22);
+  box-shadow: inset 0 1px 0 #ffffff, 0 6px 14px -10px rgba(13, 148, 136, 0.32);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0b6e68;
+}
+
+#portalView #secDemo .demo-head h2 {
+  margin: 0 0 4px;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.06;
+  color: #092c34;
+}
+
+#portalView #secDemo .demo-head .hero-lead {
+  font-size: 14px;
+  color: rgba(9, 44, 52, 0.66);
+}
+
+#portalView #secDemo .demo-trio {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 2vw, 24px);
+  align-items: stretch;
+}
+
+/* Column 1: Matching Bio-Tech stage card seamlessly framing the #f2f8f5 video */
+#portalView #secDemo .selfcheck-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 24px;
+  background: #f2f8f5;
+  border: 1px solid rgba(13, 148, 136, 0.16);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    0 20px 44px -28px rgba(6, 78, 86, 0.16);
+  min-width: 0;
+}
+
+#portalView #secDemo .selfcheck-media {
+  width: min(100%, 310px);
+  max-height: min(50svh, 380px);
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f2f8f5;
+}
+
+#portalView #secDemo .selfcheck-media video,
+#portalView #secDemo .selfcheck-media .selfcheck-fallback {
+  background: #f2f8f5;
+}
+
+#portalView #secDemo .selfcheck-dots-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.86), rgba(226, 247, 243, 0.56));
+  border: 1px solid rgba(13, 148, 136, 0.16);
+  box-shadow: inset 0 1px 0 #ffffff, 0 8px 18px -14px rgba(6, 78, 86, 0.22);
+}
+
+#portalView #secDemo .selfcheck-pose-lbl {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0b5d58;
+  white-space: nowrap;
+}
+
+#portalView #secDemo .selfcheck-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#portalView #secDemo .selfcheck-dot {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: -12px -13px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+#portalView #secDemo .selfcheck-dot::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.24);
+  transition: width 0.22s ease, background 0.22s ease;
+}
+
+#portalView #secDemo .selfcheck-dot[aria-selected="true"]::after {
+  width: 22px;
+  background: linear-gradient(90deg, #0d9488, #0891b2);
+  box-shadow: 0 2px 8px -2px rgba(13, 148, 136, 0.55);
+}
+
+/* Columns 2 & 3: Fresh Bio-Tech Light luminous glass docks */
+#portalView #secDemo .selfcheck-rail,
+#portalView #secDemo .tools-rail {
+  padding: 16px;
+  border-radius: 24px;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(232, 250, 246, 0.52) 60%,
+    rgba(220, 247, 250, 0.44) 100%
+  );
+  border: 1px solid rgba(20, 184, 166, 0.18);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 1px 0 0 rgba(255, 255, 255, 0.72),
+    0 20px 44px -28px rgba(6, 78, 86, 0.18),
+    0 4px 14px -8px rgba(8, 145, 178, 0.08);
+}
+
+#portalView #secDemo .selfcheck-step:hover,
+#portalView #secDemo .tools-rail .quick-row:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.90), rgba(226, 248, 244, 0.72));
+  border-color: rgba(20, 184, 166, 0.28);
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(204, 246, 238, 0.70));
+  border-color: rgba(13, 148, 136, 0.36);
+  box-shadow:
+    inset 0 1.5px 0 #ffffff,
+    0 10px 22px -16px rgba(13, 148, 136, 0.38);
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] .selfcheck-step-dot {
+  background: linear-gradient(135deg, #0d9488 0%, #0891b2 100%);
+  border-color: rgba(13, 148, 136, 0.45);
+  color: #f4fdfc;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 6px 14px -8px rgba(8, 145, 178, 0.48);
+}
+
+#portalView #secDemo .selfcheck-rail .selfcheck-cta {
+  background: linear-gradient(135deg, #0d9488 0%, #0891b2 100%);
+  border: 1px solid rgba(13, 148, 136, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 12px 24px -14px rgba(8, 145, 178, 0.50);
+}
+
+#portalView #secDemo .selfcheck-rail .selfcheck-cta:hover {
+  background: linear-gradient(135deg, #0f766e 0%, #0e7490 100%);
+}
+
+@media (max-width: 1079px) {
+  #portalView #secDemo .demo-trio {
+    grid-template-columns: 1fr 1fr;
+  }
+  #portalView #secDemo .tools-rail {
+    grid-column: 1 / -1;
+  }
+  #portalView #secDemo .tools-rail .quick-index {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  #portalView #secDemo .demo-trio {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  #portalView #secDemo .tools-rail {
+    grid-column: auto;
+  }
+  #portalView #secDemo .tools-rail .quick-index {
+    display: flex;
+    flex-direction: column;
+  }
+  #portalView #secDemo .selfcheck-media {
+    width: min(100%, 270px);
+    max-height: min(40svh, 310px);
+  }
+  #portalView #secDemo .selfcheck-dot {
+    margin: -10px -8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #portalView #secDemo .selfcheck-dot::after {
+    transition: none !important;
+  }
+  #portalView #secDemo .selfcheck-dots-bar {
+    display: none !important;
+  }
+}
+
+/* =========================================================================
+   HUD28: FRAMELESS MINIMALIST 1:1:1 BENTO ON FLAT #f2f8f5
+   Zero outer card boxes, zero dead top air, 4 refined teal-cyan gradient
+   accents (active step, 3D dots, vertical hairlines, primary Webcam CTA).
+   ========================================================================= */
+
+#portalView > #secDemo.band-demo {
+  padding-top: clamp(20px, 2.8svh, 30px) !important;
+  padding-bottom: clamp(28px, 3.8svh, 42px) !important;
+  background: #f2f8f5 !important;
+}
+
+#portalView #secDemo .demo-shell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  gap: 14px;
+}
+
+#portalView #secDemo .demo-trio {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(22px, 2.8vw, 38px);
+  align-items: stretch;
+}
+
+#portalView #secDemo .selfcheck-stage,
+#portalView #secDemo .selfcheck-rail,
+#portalView #secDemo .tools-rail {
+  position: relative;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+
+/* Accent 1: Subtle vertical teal -> cyan gradient hairlines between columns */
+@media (min-width: 1080px) {
+  #portalView #secDemo .selfcheck-rail,
+  #portalView #secDemo .tools-rail {
+    padding-left: clamp(18px, 2.2vw, 28px) !important;
+  }
+  #portalView #secDemo .selfcheck-rail::before,
+  #portalView #secDemo .tools-rail::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 6%;
+    bottom: 6%;
+    width: 1px;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(13, 148, 136, 0.26) 24%,
+      rgba(8, 145, 178, 0.18) 76%,
+      transparent 100%
+    );
+    pointer-events: none;
+  }
+}
+
+/* Accent 2: Frameless minimalist 3D dots bar with teal-cyan active dot */
+#portalView #secDemo .selfcheck-dots-bar {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 4px 2px !important;
+  max-width: 310px;
+}
+
+#portalView #secDemo .selfcheck-dot[aria-selected="true"]::after {
+  background: linear-gradient(90deg, #0d9488, #0891b2);
+  box-shadow: 0 2px 10px -2px rgba(13, 148, 136, 0.55);
+}
+
+/* Frameless idle rows + Accent 3: Luminous teal-cyan active step pill */
+#portalView #secDemo .selfcheck-step,
+#portalView #secDemo .tools-rail .quick-row {
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  border-radius: 14px;
+}
+
+#portalView #secDemo .selfcheck-step:hover,
+#portalView #secDemo .tools-rail .quick-row:hover {
+  background: rgba(255, 255, 255, 0.52);
+  border-color: rgba(13, 148, 136, 0.16);
+  box-shadow: none;
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] {
+  background: linear-gradient(135deg, rgba(204, 246, 238, 0.72), rgba(224, 247, 250, 0.62));
+  border-color: rgba(13, 148, 136, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 8px 20px -16px rgba(13, 148, 136, 0.32);
+}
+
+#portalView #secDemo .selfcheck-step[aria-current="step"] .selfcheck-step-dot {
+  background: linear-gradient(135deg, #0d9488 0%, #0891b2 100%);
+  border-color: rgba(13, 148, 136, 0.45);
+  color: #f4fdfc;
+}
+
+/* Accent 4: Primary Webcam CTA with teal-cyan gradient & specular top rim */
+#portalView #secDemo .selfcheck-rail .selfcheck-cta {
+  background: linear-gradient(135deg, #0d9488 0%, #0891b2 100%);
+  border: 1px solid rgba(13, 148, 136, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 12px 24px -14px rgba(8, 145, 178, 0.48);
+}
+
+@media (max-width: 1079px) {
+  #portalView #secDemo .demo-trio {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  #portalView #secDemo .selfcheck-rail,
+  #portalView #secDemo .tools-rail {
+    padding-left: 0 !important;
+  }
+  #portalView #secDemo .selfcheck-rail::before,
+  #portalView #secDemo .tools-rail::before {
+    display: none;
+  }
+  #portalView #secDemo .tools-rail {
+    grid-column: 1 / -1;
+    padding-top: 14px !important;
+    border-top: 1px solid rgba(13, 148, 136, 0.16) !important;
+  }
+}
+
+@media (max-width: 767px) {
+  #portalView #secDemo .demo-trio {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  #portalView #secDemo .tools-rail {
+    grid-column: auto;
+  }
+  #portalView #secDemo .selfcheck-rail {
+    padding-top: 14px !important;
+    border-top: 1px solid rgba(13, 148, 136, 0.16) !important;
+  }
+}

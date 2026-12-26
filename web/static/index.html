@@ -6,7 +6,7 @@
   <title>PoseBalance — Cổng Kiến thức & Sàng lọc Cột sống</title>
   <link rel="icon" type="image/png" href="/assets/posebalance-logo.png">
   <link rel="stylesheet" href="/vendor/fonts/museum.css?v=20261222_m96">
-  <link rel="stylesheet" href="/static/styles.css?v=20261224_breath60v1">
+  <link rel="stylesheet" href="/static/styles.css?v=20261226_hud28b">
   <script src="/vendor/chart.umd.min.js" defer></script>
 </head>
 <body>
@@ -114,7 +114,7 @@
 
   <!-- ==================== SPACE 1: FULL-BLEED EDITORIAL PORTAL ==================== -->
   <main id="portalView" class="portal-main">
-    <section id="portalTop" class="daylight" aria-labelledby="dayTitle">
+    <section id="portalTop" class="daylight" data-hud-surface="daylight" aria-labelledby="dayTitle">
       <svg class="tide" viewBox="0 0 1440 720" preserveAspectRatio="none" aria-hidden="true">
         <defs><path id="waveLine" d="M-30 550 C350 410 470 870 830 508 S1270 320 1500 40"/></defs>
         <use href="#waveLine" transform="translate(0 0) scale(1 1.0)"/>
@@ -173,41 +173,50 @@
       </div>
     </section>
 
-    <section id="discovery" aria-labelledby="discoveryTitle">
+    <section id="discovery" data-hud-surface="terracotta-cream" aria-labelledby="discoveryTitle">
       <div class="folio calm-guide">
         <div class="guide-intro">
           <h2 id="discoveryTitle">Mình nên bắt đầu từ đâu?</h2>
-          <p>Bạn có thể tìm hiểu trước, chưa cần bật camera hay tải phim lên.</p>
-          <img loading="lazy" decoding="async" src="/assets/discovery_start_editorial.webp?v=hud11" alt="Góc nhìn từ phía sau minh họa cột sống và ba điểm quan sát cổ, ngực, thắt lưng">
+          <p>Tìm hiểu trước — chưa cần bật camera hay tải phim.</p>
+          <img loading="lazy" decoding="async" src="/assets/discovery_start_editorial.webp?v=hud19" alt="Góc nhìn từ phía sau minh họa cột sống và ba điểm quan sát cổ, ngực, thắt lưng">
         </div>
         <div class="guide-paths">
-          <a href="#anatomy"><strong>Tôi thấy hai vai không đều</strong>
-            <span>Xem cách quan sát vai và hông khi đứng tự nhiên. Một bức ảnh chưa đủ để kết luận về cột sống.</span></a>
-          <a href="#secFaq"><strong>Tôi đang cầm một phim X-quang</strong>
-            <span>Tìm hiểu góc Cobb và vì sao phim ngực có thể thiếu những mốc cần thiết để đo.</span></a>
-          <a href="#training"><strong>Tôi muốn tập luyện &amp; học nguyên lý đối xứng</strong>
-            <span>Chọn Tập phục hồi, Cơ lõi, Gym hoặc Thở kèm mục đích và kiến thức bảo vệ cột sống.</span></a>
+          <a href="#anatomy">
+            <span class="path-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="2.2"/><path d="M5 10.5c2.2 1 4.6 1.5 7 1.5s4.8-.5 7-1.5M12 12v8.5M8.5 16.5h7"/></svg></span>
+            <span class="path-copy"><strong>Hai vai không đều</strong><span>Quan sát trục vai–hông khi đứng tự nhiên; một ảnh chưa đủ kết luận.</span></span>
+          </a>
+          <a href="#secFaq">
+            <span class="path-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M12 7c1.3 1.4-.6 3 .2 4.6.6 1.2-.2 2.8-.6 4.4M8.5 10h7M8.5 14h7"/></svg></span>
+            <span class="path-copy"><strong>Đang cầm phim X-quang</strong><span>Hiểu góc Cobb và lý do phim ngực có thể thiếu mốc đo toàn trục.</span></span>
+          </a>
+          <a href="#training">
+            <span class="path-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><path d="M5.5 9.5c2 2 4.2 3 6.5 3s4.5-1 6.5-3M12 12.5v4.5M8 21l4-4 4 4"/></svg></span>
+            <span class="path-copy"><strong>Tập đối xứng mỗi ngày</strong><span>Chọn Phục hồi, Cơ lõi, Gym nhẹ hoặc Thở kèm bảo vệ cột sống.</span></span>
+          </a>
         </div>
       </div>
     </section>
 
-    <div id="academy" aria-busy="true">
-      <section id="secExplore" class="obsidian">
+    <div id="academy" data-hud-surface="obsidian" aria-busy="true">
+      <section id="secExplore" class="obsidian" data-hud-surface="obsidian">
         <div class="folio" id="anatomy">
           <div class="study-duo">
             <div id="academyPosture"><img src="/assets/atlas_m9/front.webp?v=20261222_m96" alt="Tư thế chính diện" width="1280" height="1280"></div>
             <section class="study-notes">
-              <div class="chapter">Giải phẫu trực quan</div>
-              <h2>Trục cân bằng</h2>
-              <p id="atlasNote">So hai bên cơ thể từ nhiều góc. Webcam không đo được góc Cobb.</p>
+              <div class="chapter">Giải phẫu trực quan · Hệ cơ chịu tải</div>
+              <h2>Cột sống chịu tải ra sao?</h2>
+              <p id="atlasNote">Chọn từng vùng để xem nhóm cơ bám quanh cột sống, vai trò giữ trục và bài tập bảo vệ tương ứng.</p>
               <div id="atlasRegions" role="group" aria-label="Chọn vùng cơ thể"></div>
               <div class="study-card">
                 <div id="atlasBranches" role="group" aria-label="Chọn nhánh cơ"></div>
                 <div id="atlasInfo" aria-live="polite"></div>
-                <a id="atlasLink" href="#training">Xem động tác ↗</a>
+                <div class="atlas-actions">
+                  <a id="atlasLink" class="atlas-link-btn" href="#training">Xem động tác ↗</a>
+                  <a href="#secDemo" id="btnAtlasToSelfCheck" class="atlas-scan-btn">Tự kiểm tra tại nhà →</a>
+                </div>
               </div>
-              <div id="academySpine"></div>
-              <nav aria-label="Xem thêm về tư thế"><a href="#postures">Tư thế sàng lọc ↗</a><a href="#spine">Bản đồ cột sống ↗</a></nav>
+              <div id="academySpine" hidden></div>
+              <nav class="atlas-subnav" aria-label="Xem thêm về tư thế"><a href="#postures">4 bước sàng lọc ↗</a><a href="#spine">Bản đồ 68 mốc ↗</a></nav>
             </section>
           </div>
         </div>
@@ -231,20 +240,26 @@
         </div>
       </div>
     </dialog>
-    <section id="community" class="band band-explore">
+    <section id="community" class="band band-explore" data-hud-surface="mist-sage">
       <div class="band-inner">
         <div class="community-split-head">
           <div class="section-head" style="margin-bottom:0;">
             <div>
               <h2>Cẩm nang cột sống</h2>
-              <p id="communitySubcopy">Tìm hiểu tư thế thường ngày và cập nhật chứng cứ y khoa.</p>
+              <p id="communitySubcopy">Tư thế hằng ngày &amp; chứng cứ y khoa.</p>
             </div>
           </div>
           <div class="community-head-right">
-            <img loading="lazy" src="/assets/news_biomechanics_editorial.webp?v=hud17" alt="Mô hình đốt sống gốm tối giản" class="community-spine-mark" aria-hidden="true">
+            <img loading="lazy" src="/assets/news_biomechanics_editorial.webp?v=hud19" alt="Mô hình đốt sống gốm tối giản" class="community-spine-mark" aria-hidden="true">
             <div class="community-tabs" role="tablist" aria-label="Chuyên mục Cẩm nang">
-              <button id="tabBtnArticles" type="button" role="tab" aria-selected="true" aria-controls="panelArticles">Bài viết</button>
-              <button id="tabBtnNews" type="button" role="tab" aria-selected="false" aria-controls="panelNews">Tin nghiên cứu</button>
+              <button id="tabBtnArticles" type="button" role="tab" aria-selected="true" aria-controls="panelArticles">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22.5z"/><path d="M8 7h8M8 11h6"/></svg>
+                <span>Bài viết</span>
+              </button>
+              <button id="tabBtnNews" type="button" role="tab" aria-selected="false" aria-controls="panelNews">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v5.5l-4.6 8.2A2 2 0 0 0 7.1 19.5h9.8a2 2 0 0 0 1.7-2.8L14 8.5V3"/><path d="M8.5 14h7"/></svg>
+                <span>Nghiên cứu</span>
+              </button>
             </div>
           </div>
         </div>
@@ -262,7 +277,7 @@
     </section>
 
     <div class="spinal-node" aria-hidden="true"></div>
-    <section id="secFaq" class="band band-faq">
+    <section id="secFaq" class="band band-faq" data-hud-surface="terracotta-cream">
       <div class="band-inner">
         <div class="section-head faq-head-row">
           <div>
@@ -299,91 +314,150 @@
       </div>
     </section>
 
-    <!-- BAND 6: CRISP WHITE DEDICATED DEMO SECTION (#FFFFFF) AT BOTTOM OF PAGE -->
-    <section id="secDemo" class="band band-demo">
-      <div class="band-inner demo-grid">
-        <div>
-          <h2>Công cụ sàng lọc và hướng dẫn tập</h2>
-          <p class="hero-lead">
-            PoseBalance hỗ trợ sàng lọc, không thay thế chẩn đoán y khoa.
-          </p>
-          <div class="hero-cta-row">
-            <button id="btnHeroStartAi" class="btn btn-primary btn-lg" type="button">Bắt đầu sàng lọc</button>
-          </div>
-          <div class="hero-trust-row">
-            <span class="trust-item">
-              <svg class="art-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M4.5 13.5c0-4.8 4.2-8.5 9.5-8.5 3.6 0 6 2.1 6 5.5 0 4.8-4.2 9-9.5 9-3.6 0-6-2.4-6-6z" fill="#CFE6D8"/>
-                <path d="M8 12.6l2.8 2.8 5.7-6.4" stroke="#0F2942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              Không cần đăng nhập
-            </span>
-            <span class="trust-item">
-              <svg class="art-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M5 11.5c0-4.4 3.6-7.5 8.5-7.5 3.8 0 6.5 2.4 6.5 6.2 0 4.6-4.2 8.8-9 8.8-3.6 0-6-2.7-6-7.5z" fill="#BAE6FD"/>
-                <path d="M8 12.6l2.8 2.8 5.7-6.4" stroke="#0F2942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              Tự động che PII 4 góc phim
-            </span>
-            <span class="trust-item">
-              <svg class="art-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M4.5 13c0-4.6 4.4-8.2 9.4-8.2 3.8 0 6.1 2.2 6.1 5.6 0 4.8-4.3 9.1-9.5 9.1-3.6 0-6-2.6-6-6.5z" fill="#CFE6D8"/>
-                <path d="M8 12.6l2.8 2.8 5.7-6.4" stroke="#0F2942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              Khuyến nghị chuyển khám AAFP kèm độ bất định Cobb
-            </span>
+    <!-- BAND 6: CLINICAL BIO-TECH LIGHT 1:1:1 BENTO (#f4faf8) -->
+    <section id="secDemo" class="band band-demo" data-hud-surface="porcelain">
+      <div class="band-inner demo-shell">
+        <div class="demo-head">
+          <div class="demo-head-copy">
+            <span class="demo-eyebrow">Sàng lọc thông minh · 3 mô hình AI</span>
+            <h2>Tự kiểm tra &amp; Công cụ AI</h2>
+            <p class="hero-lead">Sàng lọc tham khảo, không thay thế chẩn đoán y khoa.</p>
           </div>
         </div>
 
-        <div class="quick-index" aria-label="Chọn nhanh công cụ Demo AI">
-          <button class="quick-row" data-launch-tab="tab1" type="button">
-            <span class="quick-num mono">01</span>
-            <div>
-              <div class="quick-head-row">
-                <svg class="art-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="14.5" cy="13.5" r="6.5" fill="#CFE6D8"/>
-                  <circle cx="11" cy="6.2" r="2.4" stroke="#0F2942" stroke-width="1.75"/>
-                  <path d="M6 19.8c.7-3.4 2.5-5.2 5-5.2s4.3 1.8 5 5.2M6.8 11.4c2.6 1 5.8 1 8.4 0" stroke="#0F2942" stroke-width="1.75" stroke-linecap="round"/>
-                </svg>
-                <h3>Sàng lọc Tư thế &amp; Dáng đi</h3>
-              </div>
-              <p>Quét Webcam 5 bước hoặc tải ảnh, clip đi bộ 5–10s.</p>
+        <div class="demo-trio">
+          <div class="selfcheck-stage">
+            <div class="selfcheck-media">
+              <video
+                id="selfcheckVideo"
+                muted
+                playsinline
+                preload="auto"
+                width="720"
+                height="840"
+                poster="/assets/atlas_m9/selfcheck-4step.webp?v=20261226_hud27"
+                aria-label="Nhân vật 3D xoay tới và xoay lui qua 4 tư thế tự kiểm tra cột sống tại nhà"
+              >
+                <source src="/assets/atlas_m9/selfcheck-4step.mp4?v=20261226_hud27" type="video/mp4">
+              </video>
+              <img
+                class="selfcheck-fallback"
+                src="/assets/atlas_m9/selfcheck-4step.webp?v=20261226_hud27"
+                width="720"
+                height="840"
+                alt="Nhân vật 3D hướng dẫn 4 tư thế tự kiểm tra cột sống"
+                loading="lazy"
+              >
             </div>
-            <svg class="quick-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m0 0-4.5-4.5M18 12l-4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
 
-          <button class="quick-row" data-launch-tab="tab2" type="button">
-            <span class="quick-num mono">02</span>
-            <div>
-              <div class="quick-head-row">
-                <svg class="art-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <rect x="7" y="5" width="12" height="15.5" rx="3" fill="#BAE6FD"/>
-                  <rect x="4.5" y="3.2" width="12.5" height="16.8" rx="2.6" stroke="#0F2942" stroke-width="1.75"/>
-                  <path d="M10.8 7c1.4 1.6-.6 3.3.2 5 .7 1.3-.1 3-.6 4.4M8.5 9.5h4.6M8.2 13.5h5" stroke="#0891B2" stroke-width="1.65" stroke-linecap="round"/>
-                </svg>
-                <h3>Soi phim X-Quang &amp; Bảo vệ PII</h3>
+            <div class="selfcheck-dots-bar" aria-label="Tiến trình 4 tư thế">
+              <span id="lblSelfcheckPose" class="selfcheck-pose-lbl">Chính diện</span>
+              <div class="selfcheck-dots" role="tablist" aria-label="Chọn nhanh góc tư thế 3D">
+                <button type="button" class="selfcheck-dot" data-step="0" aria-label="Xem tư thế Chính diện" aria-selected="true"></button>
+                <button type="button" class="selfcheck-dot" data-step="1" aria-label="Xem tư thế Sau lưng" aria-selected="false"></button>
+                <button type="button" class="selfcheck-dot" data-step="2" aria-label="Xem tư thế Nghiêng" aria-selected="false"></button>
+                <button type="button" class="selfcheck-dot" data-step="3" aria-label="Xem tư thế Cúi 90 độ" aria-selected="false"></button>
               </div>
-              <p>Tự động che PII 4 viền, lọc phim và đo góc Cobb tham khảo.</p>
             </div>
-            <svg class="quick-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m0 0-4.5-4.5M18 12l-4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+          </div>
 
-          <button class="quick-row" data-launch-tab="tab3" type="button">
-            <span class="quick-num mono">03</span>
-            <div>
-              <div class="quick-head-row">
-                <svg class="art-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="14" cy="11" r="6.5" fill="#CFE6D8"/>
-                  <path d="M5 9.8c2.2 3.2 5 4.8 7 4.8s4.8-1.6 7-4.8" stroke="#0891B2" stroke-width="1.9" stroke-linecap="round"/>
-                  <circle cx="12" cy="7.2" r="2.2" stroke="#0F2942" stroke-width="1.75"/>
-                  <path d="M9.5 19.8l2.5-4.8 2.5 4.8" stroke="#0F2942" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <h3>Gương tập Phục hồi Hằng ngày</h3>
-              </div>
-              <p>6 bài đối xứng kèm mẫu 3D, đếm nhịp và khuyến nghị chuyển khám AAFP.</p>
+          <div class="selfcheck-rail">
+            <span class="rail-kicker">4 Tư thế tự kiểm tra</span>
+            <div class="selfcheck-steps" role="list" aria-label="4 tư thế tự kiểm tra tại nhà">
+              <button type="button" class="selfcheck-step" role="listitem" data-step="0" data-seek="0.6" aria-current="step">
+                <span class="selfcheck-step-dot" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.4"/><path d="M7 20l1.6-6.5h6.8L17 20M6 12.2c2-.8 4-1.2 6-1.2s4 .4 6 1.2"/></svg>
+                </span>
+                <span class="selfcheck-step-copy">
+                  <strong>Chính diện</strong>
+                  <small>Cân vai, hông &amp; trục thân</small>
+                </span>
+              </button>
+
+              <button type="button" class="selfcheck-step" role="listitem" data-step="1" data-seek="5.2">
+                <span class="selfcheck-step-dot" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M8.5 7.5c1 2.2 1 4.2 0 6M15.5 7.5c-1 2.2-1 4.2 0 6"/></svg>
+                </span>
+                <span class="selfcheck-step-copy">
+                  <strong>Sau lưng</strong>
+                  <small>Hai bả vai &amp; rãnh sống lưng</small>
+                </span>
+              </button>
+
+              <button type="button" class="selfcheck-step" role="listitem" data-step="2" data-seek="8.6">
+                <span class="selfcheck-step-dot" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v17"/><circle cx="12" cy="6.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="17.5" r="1.4" fill="currentColor"/></svg>
+                </span>
+                <span class="selfcheck-step-copy">
+                  <strong>Nghiêng</strong>
+                  <small>Trục tai – vai – hông</small>
+                </span>
+              </button>
+
+              <button type="button" class="selfcheck-step" role="listitem" data-step="3" data-seek="12.5">
+                <span class="selfcheck-step-dot" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 19.5V12c0-1.5 1-2.5 2.5-2.5h6c1.5 0 2.5 1 2.5 2.5v3.5"/><circle cx="17.8" cy="10.2" r="1.9"/><path d="M13 9.5v8"/></svg>
+                </span>
+                <span class="selfcheck-step-copy">
+                  <strong>Cúi 90°</strong>
+                  <small>Độ cong lưng gập 70°–115°</small>
+                </span>
+              </button>
             </div>
-            <svg class="quick-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m0 0-4.5-4.5M18 12l-4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+
+            <button id="btnHeroStartAi" class="btn btn-primary selfcheck-cta" type="button">Quét bằng Webcam →</button>
+          </div>
+
+          <div class="tools-rail" aria-label="3 Công cụ AI sàng lọc">
+            <span class="rail-kicker">3 Công cụ AI</span>
+            <div class="quick-index" aria-label="Chọn nhanh công cụ Demo AI">
+              <button class="quick-row" data-launch-tab="tab1" type="button">
+                <span class="quick-icon-wrap" aria-hidden="true">
+                  <svg class="art-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="14.5" cy="13.5" r="6.5" fill="#CFE6D8"/>
+                    <circle cx="11" cy="6.2" r="2.4" stroke="#0F2942" stroke-width="1.75"/>
+                    <path d="M6 19.8c.7-3.4 2.5-5.2 5-5.2s4.3 1.8 5 5.2M6.8 11.4c2.6 1 5.8 1 8.4 0" stroke="#0F2942" stroke-width="1.75" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div class="quick-copy">
+                  <h3>Tư thế &amp; Dáng đi</h3>
+                  <p>Webcam 5 bước, ảnh tĩnh hoặc clip đi bộ.</p>
+                </div>
+                <svg class="quick-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m0 0-4.5-4.5M18 12l-4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+
+              <button class="quick-row" data-launch-tab="tab2" type="button">
+                <span class="quick-icon-wrap" aria-hidden="true">
+                  <svg class="art-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="7" y="5" width="12" height="15.5" rx="3" fill="#BAE6FD"/>
+                    <rect x="4.5" y="3.2" width="12.5" height="16.8" rx="2.6" stroke="#0F2942" stroke-width="1.75"/>
+                    <path d="M10.8 7c1.4 1.6-.6 3.3.2 5 .7 1.3-.1 3-.6 4.4M8.5 9.5h4.6M8.2 13.5h5" stroke="#0891B2" stroke-width="1.65" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div class="quick-copy">
+                  <h3>X-Quang &amp; Bảo vệ PII</h3>
+                  <p>Che PII 4 viền, lọc phim ngực, đo Cobb.</p>
+                </div>
+                <svg class="quick-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m0 0-4.5-4.5M18 12l-4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+
+              <button class="quick-row" data-launch-tab="tab3" type="button">
+                <span class="quick-icon-wrap" aria-hidden="true">
+                  <svg class="art-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="14" cy="11" r="6.5" fill="#CFE6D8"/>
+                    <path d="M5 9.8c2.2 3.2 5 4.8 7 4.8s4.8-1.6 7-4.8" stroke="#0891B2" stroke-width="1.9" stroke-linecap="round"/>
+                    <circle cx="12" cy="7.2" r="2.2" stroke="#0F2942" stroke-width="1.75"/>
+                    <path d="M9.5 19.8l2.5-4.8 2.5 4.8" stroke="#0F2942" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <div class="quick-copy">
+                  <h3>Gương tập Phục hồi</h3>
+                  <p>6 bài đối xứng kèm mẫu 3D &amp; mốc AAFP.</p>
+                </div>
+                <svg class="quick-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m0 0-4.5-4.5M18 12l-4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1254,6 +1328,6 @@
     </div>
   </div>
 
-  <script type="module" src="/static/app.js?v=astra-breath60v1"></script>
+  <script type="module" src="/static/app.js?v=astra-hud27"></script>
 </body>
 </html>

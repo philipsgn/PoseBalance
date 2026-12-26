@@ -257,3 +257,29 @@ Menu công cụ mở ở tab hiện tại. Dùng phím lên, xuống, Home hoặ
 - Toàn bộ `8` bài tựa sàn (`Dead Bug`, `Bird-Dog`, `Side Plank` hai bên, `Cầu mông`, `Plank cẳng tay`, `Mèo – Bò`, `Nghiêng chậu nằm ngửa`) đảm bảo mọi điểm chịu lực (mông, lưng, đầu, gối, mu bàn chân, bàn tay, đầu ngón tay và cẳng tay) đều chạm phẳng trực quan vào mặt thảm, không còn cảm giác hở lơ lửng; riêng `Plank kê chân` giữ đúng tiếp xúc bục 3D. Giữ nguyên nhãn giáo dục phi chẩn đoán và **Branch 5C OPEN**.
 
 - Tinh chỉnh bổ sung: đường đùi trước `Mèo – Bò` gọn tự nhiên khi cuộn hông (không bị đẩy vồng khỏi quần); `Plank cẳng tay` và `Plank kê chân` áp phẳng toàn bộ khuỷu, cẳng tay, cổ tay và lòng bàn tay xuống thảm (`PLANK_PLINTH_H = 0.1950`).
+
+### Phase 5 · Hướng A4 Đường Vai AC Liền Mạch Khi Dang & Giơ Tay Cao (`5` clip, 2026-12-25)
+
+- Ở `5` bài nâng/dang tay (`Dang tay`, `Tay V-W`, `Trượt tay tường`, `Đẩy vai tạ đơn`, `Nâng tạ ngang vai`), đường vai từ cổ qua cầu vai sang cơ delta giữ liền mạch khi tay nâng ngang `90°` đến quá đầu `160°` (xóa vết lún chữ V ở khớp cùng–đòn, hết cục gồ vuông hai bên cổ), đồng thời giữ nguyên dáng A-pose chuẩn khi tay buông nghỉ. Giữ nguyên nhãn giáo dục phi chẩn đoán và **Branch 5C OPEN**.
+
+### Phase 5 · Đặc tả Thiết kế Tối giản & Kiến trúc Giải quyết Vấn đề Portal (`hud19b` Zero-Motion — `IMPLEMENTED & VERIFIED`, 2026-12-25)
+
+- **Ma trận Giải quyết Vấn đề theo từng Section (mọi khung hình phục vụ đúng 1 câu hỏi thật của người dùng, không trang trí dư thừa):**
+  - **Hero (`#portalTop`):** *"Mình có cần lo lắng hay cài ứng dụng phức tạp không?"* → Thông điệp 1 dòng + nút sàng lọc trực tiếp + dải biểu tượng tin cậy không cần chữ dài.
+  - **Discovery (`#discovery`):** *"Mình thấy vai lệch / đang cầm phim X-quang / muốn tập, nên bắt đầu từ đâu?"* → 3 làn phân luồng vấn đề + ảnh giải phẫu lưng hòa tan viền trên/dưới vào nền.
+  - **Giải phẫu & Phòng tập (`#secExplore`, `#academy`):** *"Cột sống vận hành ra sao và động tác nào an toàn?"* → Mô hình 3D tương tác + thư viện `27/27` clip cơ sinh học.
+  - **Cẩm nang & Nghiên cứu (`#community`):** *"Thông tin này có bằng chứng khoa học hay chỉ là mẹo trên mạng?"* → Hợp nhất bài viết biên tập và bằng chứng đã kiểm chứng `[1]–[6]` gọn trong 1 khung hình.
+  - **Hỏi đáp & Phân tầng đi khám (`#faq`):** *"Khi nào tự theo dõi được và khi nào phải gặp bác sĩ?"* → 3 câu hỏi thu gọn dạng accordion + cột checklist icon (AAFP `>= 20°`, `p90 |AE| = 14.15°`, `CHEST_INCOMPLETE`, dấu hiệu báo động).
+  - **Cổng Sàng lọc (Section cuối):** *"Mình chọn công cụ nào ngay bây giờ?"* → 3 thẻ công cụ **bỏ đánh số `01/02/03`** (Tab 1 Tư thế & Dáng đi · Tab 2 X-Quang Cobb/PII · Tab 3 Gương tập Phục hồi).
+- **5 Quy tắc Thiết kế Tối giản Bắt buộc (`hud19`):**
+  1. **Nén chữ ưu tiên Icon (`Icon-First Copy Compression`):** thay nhãn lặp, số chỉ mục `01/02/03` và câu phụ dài bằng icon SVG sắc nét + tiêu đề ngắn (`<= 6–8` từ).
+  2. **Thu gọn lề ngoài, giữ nhịp thở trong (`Zero-Clip 100svh`):** cắt khoảng trống thừa trên/dưới để mọi chapter (`#community`, `#faq`, cổng sàng lọc cuối) nằm trọn `100%` trong 1 màn hình `100svh`, không cắt nửa thẻ thứ 3 hay tách dòng đoạn văn.
+  3. **Hòa tan viền ảnh hữu cơ (`Organic Edge-Dissolve`, sửa lỗi Hình 1–2):** dùng gradient alpha `mask-image` mờ dần trên và dưới để ảnh biên tập hòa vào nền section thay vì hiện mép chữ nhật cứng.
+  4. **Nền `topHUD` thích ứng theo Section (`Section-Adaptive Surface`, sửa lỗi Hình 3):** bỏ ghi đè nền trắng cố định `#f8fcf6` ở `.topbar.past-hero`; `topHUD` giữ trong suốt hoặc chuyển mượt theo biến màu section đang hoạt động (kem ấm / kem đỏ đất / sương sáng / xanh rừng tối).
+  5. **Bất biến An toàn & Tiếp cận:** giữ nguyên nhãn phi chẩn đoán tiếng Việt, vùng chạm `>= 44×44 px`, `0 px` tràn ngang và tôn trọng `prefers-reduced-motion: reduce`.
+
+### Phase 5 · Định vị lại Section Giải phẫu Trực quan (`hud20` — Hướng 1, 2026-12-25)
+
+- **Tiêu đề & kết nối 2 chiều:** đổi thành **`Cột sống chịu tải ra sao?`**, giải thích rõ **4 góc sàng lọc** (`Chính diện`: `SHD_norm / PHD_norm / Trunk Tilt`; `Sau lưng`: bả vai/eo–tay/rãnh sống lưng; `Nghiêng`: trục tai–vai–hông; `Cúi 90°`: gập `70°–115°` tránh tự che khuất 2D) đi đôi với **6 vùng cơ chịu tải** và cầu nối **`68 mốc` X-quang**.
+- **Giao diện kính mờ tối giản (`Clinical Frosted Obsidian Glass`):** tái cấu trúc thẻ chi tiết thành 2 hàng ngắn (`CHỊU TẢI` / `CỘT SỐNG`) kèm 2 nút (`Xem động tác ↗` & `Soi góc này bằng Webcam →`), ẩn 3 FAQ trùng (`#academySpine hidden`). Giữ nguyên nhãn phi chẩn đoán và **Branch 5C OPEN**.
+- **Tách riêng vai trò `hud21` (2026-12-25):** `#secExplore` chỉ hiển thị **hệ cơ chịu tải bám quanh cột sống** (mở thẳng ảnh écorché `region6.webp`, bỏ 4 tư thế đứng khỏi khung giải phẫu); `4` tư thế tự kiểm tra tại nhà (`Chính diện / Sau lưng / Nghiêng / Cúi 90°`) chuyển về tab **`4 Tư thế tự kiểm tra`** ngay trong `#secDemo`, gắn trực tiếp với CTA quét Webcam 4 bước.
